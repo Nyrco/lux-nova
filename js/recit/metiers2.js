@@ -1,49 +1,69 @@
-import { Corde, Tas, prises, TENUES } from './objets.js';
+import { Corde, prises, TENUES } from './objets.js';
 import { TONS, Vitre, eclat, famille } from './vitrail.js';
-import { devant, maillet } from './gestes.js';
-import { maconner, tailler } from './metiers.js';
-import { lerp, rng } from '../core/util.js';
-const { PI, sin, cos, min, floor } = Math;
+import { brandit, campe, elan, fil, mains } from './mouvement.js';
+import { clamp, lerp, rng } from '../core/util.js';
+const { PI, sin, cos, min, max, floor, hypot, atan2 } = Math;
 
-// Les gestes du verre et de la pierre sculptée, à refaire autant de fois qu'il faut.
+// Les gestes du verre, à refaire autant de fois qu'il faut. Même façon de faire que dans metiers.js : des coups brefs, qui s'enchaînent.
 
 /** La feuille de verre : le trait de craie qui la partage, et ses coins. u vers la droite, v vers le fond de la table. */
 const trait = t => [-.20 + .40 * t, .030 + .032 * sin((t - .12) * 5.4)], TRAIT = Array.from({ length: 25 }, (_, i) => trait(i / 24)), COINS = [[-.20, -.24], [.20, -.24], [.20, .25], [-.20, .25]];
 const place = (B, a) => { const c = cos(a), s = sin(a); return (u, v, h = 0) => [B.x + c * u - s * v, B.y + h, B.z - s * u - c * v]; };
 
-/** Coupe une feuille de verre : le fer rouge suit la craie, une goutte d'eau, et le verre s'ouvre. B : { x, y, z, a }, la table. */
-export async function couper(R, B, ton = 'bleu') {
-  const M = R.M, a = B.a, W = place(B, a), r = rng(31), q = devant(R, B.x, B.y, B.z, .70, { a, h: 1.5, t: .6 }), v = P => R.suit(new Vitre(M, eclat(P, r, .005), TONS[ton])).pose(B.x, B.y, B.z, a), A = v([COINS[0], COINS[1], ...TRAIT.slice().reverse()]), D = v([COINS[2], COINS[3], ...TRAIT]);
-  const cr = R.suit(new Corde(M, .0024, 24, 'craieF')), fe = R.suit(new Corde(M, .0010, 24, 'craieF')).montre(false), sur = L => L.map(([x, y]) => W(x, y, .007)); cr.file(sur(TRAIT), 0); const fer = R.chose('ferV'); let t = 0, h = 1;
-  R.mainsScene = () => { const p = W(...trait(t), .006 + .16 * h), i = .46, y = -.022 * cos(i) - .375 * sin(i), z = .022 * sin(i) - .375 * cos(i), b = a + .95 - .35 * t; fer.pose(p[0] - sin(b) * z, p[1] - y, p[2] - cos(b) * z, b, -i); return { d: prises(fer, TENUES.ferV).d }; };
-  R.but('Suivez la craie avec le fer rouge.'); await R.toc('Suivre la craie', 'main'); await R.anime(.18, k => { h = 1 - k; }); R.J.son('raye'); let sn = 0;
-  await R.anime(1.25, k => { t = k; const n = min(23, floor(t * 24)); cr.file(sur(TRAIT.slice(n)), 0); if (n > 1) fe.montre(true).file(sur(TRAIT.slice(0, n + 1)), 0); if (k > .5 && !sn) { sn = 1; R.J.son('raye'); } }); cr.montre(false); await R.anime(.2, k => { h = k; }); R.jette(fer); R.mainsScene = null;
-  let g = 0; R.mainsScene = () => { const p = W(-.19, .005, .075 + .16 * (1 - g)), s = sin(a), c = cos(a), e = .14 + .12 * (1 - g); return { d: { g: [p[0] + s * e, p[1], p[2] + c * e], ax: [.3, .75, .3], dn: [-s * .12, -.62, -c] } }; };
-  R.but('Une goutte d’eau, une seule.'); await R.toc('Une goutte d’eau', 'main'); await R.anime(.2, k => { g = k; }); R.J.son('eau'); await R.anime(.2, k => { g = 1 - k; }); R.mainsScene = null; R.but(null); R.J.son('craque'); R.J.son('verre'); fe.montre(false); await R.anime(.2, k => { const p = W(0, .036 * k); D.pose(p[0], p[1], p[2], a + .018 * k); }); await R.attend(.4);
-  for (const o of [A, D, cr, fe]) R.jette(o); R.Ma.defige(q.x, q.z);
-}
+/** Coupe le verre : le fer rouge suit la craie d'un trait, une goutte d'eau, et la feuille s'ouvre. ton(T) : la couleur du morceau. */
+export const couper = ton => async function* (R, T, j) {
+  const M = R.M, B = T.B, a = B.a, W = place(B, a), s = sin(a), c = cos(a), sur = L => L.map(([x, y]) => W(x, y, .007)), fer = R.chose('ferV'); let L = [], t = 0, h = 1, g = 0, ph = 0; const ote = () => { for (const o of L) R.jette(o); L = []; };
+  await campe(R, B.x, B.y, B.z, .70, { a, h: 1.5 });
+  R.mainsScene = mains(() => {
+    if (ph) { const p = W(-.19, .005, .075 + .16 * (1 - g)), e = .14 + .12 * (1 - g); return { d: { g: [p[0] + s * e, p[1], p[2] + c * e], ax: [.3, .75, .3], dn: [-s * .12, -.62, -c] } }; }
+    const p = W(...trait(t), .006 + .16 * h), i = .46, y = -.022 * cos(i) - .375 * sin(i), z = .022 * sin(i) - .375 * cos(i), b = a + .95 - .35 * t; fer.pose(p[0] - sin(b) * z, p[1] - y, p[2] - cos(b) * z, b, -i); return { d: prises(fer, TENUES.ferV).d };
+  });
+  try {
+    for (; ;) {
+      if (!T.engage(j)) return; const teinte = TONS[ton(T)], r = rng(31 + T.d[j]), v = P => R.suit(new Vitre(M, eclat(P, r, .005), teinte)), A = v([COINS[0], COINS[1], ...TRAIT.slice().reverse()]), D = v([COINS[2], COINS[3], ...TRAIT]), cr = R.suit(new Corde(M, .0024, 24, 'craieF')), fe = R.suit(new Corde(M, .0010, 24, 'craieF')).montre(false); L = [A, D, cr, fe];
+      ph = 0; t = 0; h = 1; g = 0; fer.montre(true); let dit = 0; const met = (o, k) => { const p = W(0, .30 * (1 - k)); o.pose(p[0], p[1], p[2], a); }; cr.file(sur(TRAIT), 0).montre(false);
+      await R.anime(1.30, k => {
+        const une = (n, at, f) => { if (dit < n && k >= at) { dit = n; f(); } }, e = fil(k, [[0, 0], [.13, 1], [1, 1]]); if (e < 1 || dit < 1) { met(A, e); met(D, e); }
+        une(1, .13, () => { met(A, 1); met(D, 1); cr.montre(true); R.J.son('raye'); }); h = fil(k, [[0, 1], [.15, 0], [.60, 0], [.70, 1]]); t = clamp((k - .15) / .45);
+        if (dit === 1 && t > 0) { const n = min(23, floor(t * 24)); cr.file(sur(TRAIT.slice(n)), 0); if (n > 1) fe.montre(true).file(sur(TRAIT.slice(0, n + 1)), 0); } une(2, .60, () => { cr.montre(false); }); une(3, .66, () => { ph = 1; fer.montre(false); });
+        if (ph) g = fil(k, [[.66, 0], [.78, 1], [.90, .2]]); une(4, .78, () => R.J.son('eau')); une(5, .84, () => { R.J.son('craque'); R.J.son('verre'); fe.montre(false); }); if (dit === 5) { const q = fil(k, [[.84, 0], [.95, 1]]), p = W(0, .036 * q); D.pose(p[0], p[1], p[2], a + .018 * q); }
+      }, false); T.depuis = [[...W(0, .15), a]]; ote(); yield 1;
+    }
+  } finally { R.mainsScene = null; ote(); R.jette(fer); R.Ma.defige(); }
+};
 /** Un morceau de verre coupé, tel qu'on le range. */
 export const morceau = (ton, i = 0) => R => new Vitre(R.M, eclat([[-.10, -.07], [.09, -.09], [.11, .06], [-.07, .08]], rng(40 + i)), TONS[ton]);
 
-/** Assemble un panneau : le dernier verre, le plomb autour, deux clous pour le tenir. k : 0 rouges, 1 bleus. */
-export async function sertir(R, B, k = 0) {
-  const M = R.M, a = B.a, W = place(B, a), q = devant(R, B.x, B.y, B.z, .74, { a, h: 1.52, t: .6 }), rond = (r, n = 22) => Array.from({ length: n }, (_, i) => [cos(i / n * 2 * PI) * r, sin(i / n * 2 * PI) * r]), C = [], pose = (o, u, v, h, w = 0) => o.pose(...W(u, v, h), a + w), p = famille(M, k); R.suit(p).pose(...W(0, 0, .006), a, -PI / 2);
-  const trou = pose(R.suit(new Vitre(M, rond(.092), [.86, .80, .66], .003)), 0, 0, .006), v = R.suit(new Vitre(M, rond(.082), TONS[k ? 'blanc' : 'rouge'])), pb = R.suit(new Corde(M, .0052, 28, 'plombF')).montre(false); C.push(p, trou, v, pb); let g = 0; R.mainsScene = () => { pose(v, lerp(.32, 0, g), lerp(-.42, 0, g), .012 + .16 * sin((.25 + .75 * g) * PI), .5 * (1 - g)); const P = [v.x, v.y, v.z], s = sin(a), c = cos(a); return { d: { g: [P[0] + c * .07 + s * .05, P[1] + .03, P[2] - s * .07 + c * .05], ax: [.2, .5, .3], dn: [-c * .5, -.6, s * .5] } }; };
-  R.but('Il manque le verre du milieu.'); await R.toc('Poser le verre', 'pose'); await R.anime(.42, u => { g = u; }); R.J.son('verre'); R.mainsScene = null; pose(v, 0, 0, .010); R.but('Entourez-le de plomb.'); let t = 0;
-  R.mainsScene = () => { const w = -PI / 2 + t * 2 * PI, P = W(cos(w) * .088, sin(w) * .088, .05), s = sin(a), c = cos(a); return { d: { g: [P[0] + s * .06 + c * .03, P[1] + .02, P[2] + c * .06 - s * .03], ax: [.2, .6, .3], dn: [-s * .4, -.8, -c * .4] } }; };
-  await R.toc('Glisser le plomb', 'main'); pb.montre(true); R.J.son('raclage'); await R.anime(.95, u => { t = u; const n = Math.max(2, Math.round(28 * u)); pb.file(Array.from({ length: n + 1 }, (_, i) => { const w = -PI / 2 + i / n * u * 2 * PI; return W(cos(w) * .088, sin(w) * .088, .017); }), 0); }); R.mainsScene = null;
-  const mt = maillet(R, q, null, 'marteau'); R.but('Un clou de chaque côté, pour que rien ne bouge.'); for (const u of [.35, -.35]) { const P = W(u, .02, .005), c = R.chose('clouP').pose(P[0], P[1] + .012, P[2], a); C.push(c); mt.vers([P[0], P[1] + .09, P[2]]); await R.toc('Clouer', 'frappe'); await mt.bat(() => c.pose(P[0], P[1] - .028, P[2], a), 'clair'); }
-  R.but(null); mt.ote(); R.J.son('fini'); await R.attend(.3); for (const o of C) R.jette(o); R.Ma.defige(q.x, q.z);
-}
+const rond = (r, n = 22) => Array.from({ length: n }, (_, i) => [cos(i / n * 2 * PI) * r, sin(i / n * 2 * PI) * r]);
+/** Assemble un panneau, en trois temps : le dernier verre, le plomb autour, deux clous. Il reste sur la table comme on l'a laissé. teinte(T) : 0 rouges, 1 bleus. */
+export const sertir = teinte => async function* (R, T, j) {
+  const M = R.M, B = T.C, a = B.a, W = place(B, a), s = sin(a), c = cos(a), pose = (o, u, v, h, w = 0) => o.pose(...W(u, v, h), a + w); let ph = 0, g = 0, t = 0, u = .42, P = [0, 0, 0];
+  const mt = R.chose('marteau').montre(false), file = k => { const n = max(2, Math.round(28 * k)); S.pb.montre(true).file(Array.from({ length: n + 1 }, (_, i) => { const w = -PI / 2 + i / n * k * 2 * PI; return W(cos(w) * .088, sin(w) * .088, .017); }), 0); }; let S = T.pn;
+  const neuf = () => { const k = teinte(T); S = T.pn = { k: 0, p: R.suit(famille(M, k)).pose(...W(0, 0, .006), a, -PI / 2), trou: pose(R.suit(new Vitre(M, rond(.092), [.86, .80, .66], .003)), 0, 0, .006), v: R.suit(new Vitre(M, rond(.082), TONS[k ? 'blanc' : 'rouge'])).montre(false), pb: R.suit(new Corde(M, .0052, 28, 'plombF')).montre(false), cl: [] }; if (T.t.f[j] % 3) { S.k = 1; pose(S.v.montre(true), 0, 0, .010); } if (T.t.f[j] % 3 > 1) { S.k = 2; file(1); } }, ote = () => { for (const o of [S.p, S.trou, S.v, S.pb, ...S.cl]) R.jette(o); T.pn = null; };
+  await campe(R, B.x, B.y, B.z, .74, { a, h: 1.52 });
+  R.mainsScene = mains(() => {
+    if (ph === 3) return { d: brandit(mt, { a }, P, u) }; if (ph === 1) { const v = S.v; pose(v, lerp(.32, 0, g), lerp(-.42, 0, g), .012 + .16 * sin((.25 + .75 * g) * PI), .5 * (1 - g)); return { d: { g: [v.x + c * .07 + s * .05, v.y + .03, v.z - s * .07 + c * .05], ax: [.2, .5, .3], dn: [-c * .5, -.6, s * .5] } }; }
+    if (ph === 2) { const w = -PI / 2 + t * 2 * PI, p = W(cos(w) * .088, sin(w) * .088, .05); return { d: { g: [p[0] + s * .06 + c * .03, p[1] + .02, p[2] + c * .06 - s * .03], ax: [.2, .6, .3], dn: [-s * .4, -.8, -c * .4] } }; } return {};
+  });
+  try {
+    for (; ;) {
+      if (!T.engage(j)) return; if (!S || S.p.mort) neuf();
+      if (S.k === 0) { ph = 1; g = 0; S.v.montre(true); await R.anime(.42, k => { g = k; }); R.J.son('verre'); pose(S.v, 0, 0, .010); S.k = 1; ph = 2; t = 0; yield 1; }
+      else if (S.k === 1) { ph = 2; t = 0; R.J.son('raclage'); await R.anime(.66, k => { t = k; file(max(.05, k)); }); S.k = 2; yield 1; }
+      else {
+        for (const x of [.35, -.35]) { const q = W(x, .02, .005), o = R.chose('clouP').pose(q[0], q[1] + .012, q[2], a); S.cl.push(o); P = [q[0], q[1] + .09, q[2]]; ph = 3; mt.montre(true); let dit = 0; await R.anime(.34, k => { u = elan(k); if (k >= .5 && !dit) { dit = 1; R.J.son('clair'); o.pose(q[0], q[1] - .028, q[2], a); } }, false); if (x > 0) yield 0; }
+        mt.montre(false); ph = 0; R.J.son('fini'); T.depuis = [[...W(0, 0, .02), a]]; ote(); yield 1; if (T.peut(j)) neuf();
+      }
+    }
+  } finally { R.mainsScene = null; R.jette(mt); if (S && S.k === 0 && !S.p.mort) S.v.montre(false); R.Ma.defige(); }
+};
 
 /** Là-haut, dans la baie : un panneau de verre entre les barres de fer, et deux clavettes pour le tenir. */
-export async function sceller(R, F, oeil, { t = .6, k = 0 } = {}) {
-  const M = R.M, m = R.Ma, a = Math.atan2(oeil[0] - F.x, oeil[2] - F.z), c = cos(a), s = sin(a), W = (x, y, z) => [F.x + c * x + s * z, F.y + y, F.z - s * x + c * z], C = [R.chose('armature').pose(F.x, F.y, F.z, a)], met = (x, y, j) => { const o = R.suit(famille(M, j)).pose(...W(x, y, .022), a); C.push(o); return o; }; met(0, -.79, 1 - k); met(-.71, -.79, k); met(.71, -.79, k); met(-.71, 0, 1 - k); m.fige(oeil, [F.x, F.y - .02, F.z], t); await R.attend(t * .8);
-  const p = R.suit(famille(M, k)); C.push(p); let g = 0; const T = p.tenue; R.mainsScene = () => { p.pose(...W(lerp(.10, 0, g), lerp(-.62, 0, g), lerp(.42, .022, g)), a, -.5 * (1 - g)); return prises(p, T); }; R.but('Posez le panneau entre les barres.'); await R.anime(.25, u => { g = .16 * u; }); await R.toc('Poser le panneau', 'pose'); await R.anime(.55, u => { g = lerp(.16, 1, u); }); R.J.son('verre'); R.mainsScene = null; await R.attend(.1);
-  const mt = maillet(R, { a, x: oeil[0], z: oeil[2] }, null, 'marteau'); R.but('Bloquez-le avec deux clavettes.'); for (const u of [.355, -.355]) { const P = W(u, .10, .055), o = R.chose('clavette').pose(P[0], P[1] + .05, P[2], a); C.push(o); mt.vers([P[0], P[1] + .13, P[2]]); await R.toc('Enfoncer', 'frappe'); await mt.bat(() => o.pose(P[0], P[1] - .01, P[2], a), 'clair'); } R.but(null); mt.ote(); return Object.fromEntries(C.map((o, i) => ['o' + i, o]));
+export async function* sceller(R, T, j, q, { t = .3, L = [] } = {}) {
+  const M = R.M, m = R.Ma, F = q.f, k = floor(T.n / T.lot) & 1, a = atan2(q.oeil[0] - F.x, q.oeil[2] - F.z), c = cos(a), s = sin(a), W = (x, y, z) => [F.x + c * x + s * z, F.y + y, F.z - s * x + c * z], met = (x, y, i) => L.push(R.suit(famille(M, i)).pose(...W(x, y, .022), a)); L.push(R.chose('armature').pose(F.x, F.y, F.z, a)); met(0, -.79, 1 - k); met(-.71, -.79, k); met(.71, -.79, k); met(-.71, 0, 1 - k); if (!T.engage(j)) return; m.poste(q.oeil, [F.x, F.y - .02, F.z], t);
+  const p = R.suit(famille(M, k)), mt = R.chose('marteau').montre(false); L.push(p); let g = 0, ph = 0, u = .42, P = null; R.mainsScene = mains(() => { if (ph) return { d: brandit(mt, { a }, P, u) }; p.pose(...W(lerp(.10, 0, g), lerp(-.62, 0, g), lerp(.42, .022, g)), a, -.5 * (1 - g)); return prises(p, p.tenue); });
+  try {
+    await R.anime(.52, e => { g = e; }); R.J.son('verre'); yield 0;
+    for (const x of [.355, -.355]) { const w = W(x, .10, .055), o = R.chose('clavette').pose(w[0], w[1] + .05, w[2], a); L.push(o); P = [w[0], w[1] + .13, w[2]]; ph = 1; mt.montre(true); let dit = 0; await R.anime(.36, e => { u = elan(e); if (e >= .5 && !dit) { dit = 1; R.J.son('clair'); o.pose(w[0], w[1] - .01, w[2], a); } }, false); yield x > 0 ? 0 : 1; }
+  } finally { R.mainsScene = null; R.jette(mt); }
 }
-
-/** Sculpte un claveau : la même pierre que les autres, avec des feuilles. */
-export const sculpter = (R, B, n = 4) => tailler(R, B, n, 'Faites sortir les feuilles de la pierre.', { fini: 'claveau' });
-/** Pose un claveau sculpté sur un cintre. */
-export async function claveler(R, F, oeil, o = {}) { const a = Math.atan2(oeil[0] - F.x, oeil[2] - F.z), c = R.chose('arceau').pose(F.x, F.y, F.z, a), r = await maconner(R, F, oeil, { ...o, type: 'claveau', w: [.19, .13] }); return { ...r, c }; }

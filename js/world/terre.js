@@ -34,10 +34,11 @@ export const NMOTTES = NC * F.lits; export const MOTTE = 41.55 / NC * F.h;
 
 const VERT = /* glsl */`in vec3 position;uniform sampler2D tDig;uniform vec4 uCarre;out vec3 vP;
 void main(){float h=texelFetch(tDig,ivec2(position.xy),0).r-.01;vP=vec3(uCarre.x+position.x*uCarre.z,${GND.toFixed(2)}+h-.012,uCarre.y+position.y*uCarre.z);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
+/** Mottes et cailloux posés sur la terre : pente (xy), hauteur, tirage. */
+export const MIETTES = /* glsl */`vec4 miettes(vec2 p,float f,float dens){vec2 q=p*f,ip=floor(q),fp=q-ip;vec4 r=vec4(0.);float ht=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y);float h=hash12(ip+g+f);if(h>dens)continue;vec2 v=fp-g-(hash22(ip+g+11.+f)*.8+.1);float rr=fract(h*37.),an=h*57.,R=mix(.20,.56,rr*rr);vec2 e=mat2(cos(an),-sin(an),sin(an),cos(an))*v*vec2(1.,1.35);float th=atan(e.y,e.x),d=length(e)/(R*(1.+.17*sin(th*3.+h*90.)+.11*sin(th*5.+h*40.)));if(d<1.){float z=sqrt(1.-d*d*.92)*R;if(z>ht){ht=z;r=vec4(v/R*(.35+.95*d*d),z,fract(h*91.));}}}return r;}`;
 const FRAG = /* glsl */`in vec3 vP;uniform highp sampler2D tDig;uniform sampler2D tNoise;uniform vec4 uDigBox;
 float H(vec2 p){return textureLod(tDig,(p-uDigBox.xy)/uDigBox.zw,0.).r-.01;}
-// Mottes et cailloux posés sur la terre : pente (xy), hauteur, tirage
-vec4 miettes(vec2 p,float f,float dens){vec2 q=p*f,ip=floor(q),fp=q-ip;vec4 r=vec4(0.);float ht=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y);float h=hash12(ip+g+f);if(h>dens)continue;vec2 v=fp-g-(hash22(ip+g+11.+f)*.8+.1);float rr=fract(h*37.),an=h*57.,R=mix(.20,.56,rr*rr);vec2 e=mat2(cos(an),-sin(an),sin(an),cos(an))*v*vec2(1.,1.35);float th=atan(e.y,e.x),d=length(e)/(R*(1.+.17*sin(th*3.+h*90.)+.11*sin(th*5.+h*40.)));if(d<1.){float z=sqrt(1.-d*d*.92)*R;if(z>ht){ht=z;r=vec4(v/R*(.35+.95*d*d),z,fract(h*91.));}}}return r;}
+${MIETTES}
 void main(){
  vec2 p=vP.xz;float h=H(p),ds=length(cameraPosition-vP);vec3 V=(cameraPosition-vP)/ds;const float e=.032;
  float hx=H(p+vec2(e,0.))-H(p-vec2(e,0.)),hz=H(p+vec2(0.,e))-H(p-vec2(0.,e));vec3 Ng=normalize(vec3(-hx,2.*e,-hz));float raide=smoothstep(.80,.42,Ng.y);
@@ -72,7 +73,7 @@ const matM = vert => litMaterial({ name: 'motte', vert, frag: FRAG_M, uniforms: 
 let mLibre = null; export const terreLibre = () => mLibre ||= matM(VFREE);
 
 /** Ajoute à un maillage une boule de terre cabossée. a, b, c : ses demi-tailles ; gr : grosseur du grain. */
-function boule(M, X, Y, Z, a, b, c, seed, n, m, plat = -2, gr = 1) {
+export function boule(M, X, Y, Z, a, b, c, seed, n, m, plat = -2, gr = 1) {
   M.stone(1, WM.EARTH); const R = (x, y, z) => .84 + .30 * noise2(x * 1.7 + seed * 3.1, z * 1.7 + y * 2.3) + .16 * noise2(x * 4.1 + y * 3, z * 4.1 + seed), P = (i, j) => { const t = i % n / n * 2 * PI, q = j / m * PI, x = sin(q) * cos(t), y = cos(q), z = sin(q) * sin(t), r = R(x, y, z); return [x * r * a, max(plat, y * r) * b, z * r * c]; };
   const L = []; for (let j = 0; j <= m; j++) { const l = []; for (let i = 0; i <= n; i++) { const p = P(i, j), q = P(i + 1, j), r = P(i, min(m, j + 1)), s = P(i + n - 1, j), t = P(i, max(0, j - 1)), u = [q[0] - s[0], q[1] - s[1], q[2] - s[2]], v = [r[0] - t[0], r[1] - t[1], r[2] - t[2]]; let N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], k = hypot(...N); if (k < 1e-7 || j === 0 || j === m) { N = [0, j ? -1 : 1, 0]; k = 1; } if (N[0] * p[0] + N[1] * p[1] + N[2] * p[2] < 0) k = -k; l.push(M.v(X + p[0], Y + p[1], Z + p[2], N[0] / k, N[1] / k, N[2] / k, clamp(p[0] / a * .9 + 1.6, 0, 3.9), clamp(p[1] / b * .9 + 1.6, 0, 3.9), clamp(p[2] / c * .9 + 1.6, 0, 3.9), gr)); } L.push(l); }
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) M.quadI(L[j][i], L[j][i + 1], L[j + 1][i + 1], L[j + 1][i], 0);

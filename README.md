@@ -25,7 +25,7 @@ La partie se garde toute seule dans le navigateur. Le jeu choisit la finesse de 
 
 ## Régler les prix
 
-Tout est dans [`js/reglages-outils.js`](js/reglages-outils.js) : prix et puissance des outils, prix de chaque ouvrier. Changez les nombres, rechargez la page.
+Tout est dans [`js/reglages-outils.js`](js/reglages-outils.js) : prix et puissance des outils, prix de chaque ouvrier, vitesse des ouvriers. Changez les nombres, rechargez la page.
 
 ## Où trouver quoi
 

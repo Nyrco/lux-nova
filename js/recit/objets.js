@@ -6,6 +6,8 @@ import { WM, pole, ladderGeo } from '../world/works.js';
 import { beam } from '../arch/roof.js';
 import { Props } from '../world/site.js';
 import { freeCraft } from '../world/pool.js';
+import { chassis, roue, roule } from '../world/brouette.js';
+import { charges } from './charges.js';
 import { beastLook } from '../world/people.js';
 import { GND, DIG, DIG_GLSL } from '../world/terrain.js';
 import { clamp, damp, lerp } from '../core/util.js';
@@ -72,7 +74,8 @@ export const FORMES = {
   craie: b => { b.stone(1, WM.LIME); b.lathe(0, 0, [st([[.001, 0], [.0085, .004], [.010, .03], [.0095, .075], [.001, .078]])], { n: 8, g: 0 }); },
   mat: b => { beam(b, [0, -3.3, -.02], [0, .42, -.02], .20, .20, 1); for (const s of [-1, 1]) beam(b, [s * .9, -3.2, -.1], [0, -1.7, -.1], .11, .11, 1); },
   /* un bout de cintre sous la grande voûte, avec les voussoirs déjà posés */
-  arceau: b => { const y = x => -.02 + .10 * x - .05 * x * x, N = 8; for (let i = 0; i < N; i++) { const a = -1.7 + 3.4 * i / N, c = a + 3.4 / N; for (const z of [-.13, .13]) beam(b, [a - .01, y(a) - .13, z], [c + .01, y(c) - .13, z], .07, .26, 1); beam(b, [(a + c) / 2, y((a + c) / 2) - .012, -.20], [(a + c) / 2, y((a + c) / 2) - .012, .20], 3.3 / N, .025, 1); } for (const x of [-1.35, 1.35]) { beam(b, [x, y(x) - .2, 0], [x, -4.2, 0], .15, .17, 1); beam(b, [x, -1.5, .05], [x * .35, y(x * .35) - .26, .05], .09, .11, 1); } beam(b, [-1.7, -2.1, .12], [1.7, -2.1, .12], .11, .13, 1); b.stone(1, WM.CUT); for (let i = 1; i < 4; i++) { const x = -.415 * i, s = .10 - .10 * x, d = [1 / hypot(1, s), s / hypot(1, s)], q = (u, v) => [x + d[0] * u - d[1] * v, y(x) + .012 + d[1] * u + d[0] * v], P = [q(-.195, 0), q(.195, 0), q(.200, .26), q(-.200, .26)], Z = .135; for (const [k, z] of [[1, Z], [-1, -Z]]) { const L = k > 0 ? P : P.slice().reverse(); b.quad(...L.flatMap(p => [p[0], p[1], z]), 0, 0, k, 0); } for (let e = 0; e < 4; e++) { const A = P[e], B = P[(e + 1) % 4], nx = B[1] - A[1], ny = A[0] - B[0], l = hypot(nx, ny); b.quad(A[0], A[1], -Z, B[0], B[1], -Z, B[0], B[1], Z, A[0], A[1], Z, nx / l, ny / l, 0, 0); } } },
+  arceau: (b, H = 4.2) => { const y = x => -.02 + .10 * x - .05 * x * x, N = 8; for (let i = 0; i < N; i++) { const a = -1.7 + 3.4 * i / N, c = a + 3.4 / N; for (const z of [-.13, .13]) beam(b, [a - .01, y(a) - .13, z], [c + .01, y(c) - .13, z], .07, .26, 1); beam(b, [(a + c) / 2, y((a + c) / 2) - .012, -.20], [(a + c) / 2, y((a + c) / 2) - .012, .20], 3.3 / N, .025, 1); } for (const x of [-1.35, 1.35]) { beam(b, [x, y(x) - .2, 0], [x, -H, 0], .15, .17, 1); beam(b, [x, -1.5, .05], [x * .35, y(x * .35) - .26, .05], .09, .11, 1); } beam(b, [-1.7, -2.1, .12], [1.7, -2.1, .12], .11, .13, 1); b.stone(1, WM.CUT); for (let i = 1; i < 4; i++) { const x = -.415 * i, s = .10 - .10 * x, d = [1 / hypot(1, s), s / hypot(1, s)], q = (u, v) => [x + d[0] * u - d[1] * v, y(x) + .012 + d[1] * u + d[0] * v], P = [q(-.195, 0), q(.195, 0), q(.200, .26), q(-.200, .26)], Z = .135; for (const [k, z] of [[1, Z], [-1, -Z]]) { const L = k > 0 ? P : P.slice().reverse(); b.quad(...L.flatMap(p => [p[0], p[1], z]), 0, 0, k, 0); } for (let e = 0; e < 4; e++) { const A = P[e], B = P[(e + 1) % 4], nx = B[1] - A[1], ny = A[0] - B[0], l = hypot(nx, ny); b.quad(A[0], A[1], -Z, B[0], B[1], -Z, B[0], B[1], Z, A[0], A[1], Z, nx / l, ny / l, 0, 0); } } },
+  arceauB: b => FORMES.arceau(b, 7.62), /* le même, dont les poteaux vont jusqu'au sol du bas-côté */
   /* le bois : une bille à équarrir, la même équarrie, et deux pièces qui se croisent là-haut */
   bille: b => pole(b, [-1.15, 0, 0], [1.15, 0, 0], .155, .145, 1, WM.BARK, 12), solive: b => beam(b, [-1.15, 0, 0], [1.15, 0, 0], .22, .22, 1),
   noeud: b => { beam(b, [-1.5, 0, 0], [1.5, 0, 0], .20, .22, 1); beam(b, [-.10, -1.3, -.21], [.16, .95, -.21], .19, .20, 1); beam(b, [1.05, -1.0, -.21], [-.02, .02, -.21], .13, .15, 1); },
@@ -82,7 +85,6 @@ export const FORMES = {
   clouP: b => { pole(b, [0, 0, 0], [0, .06, 0], .004, .005, 1, WM.IRON, 5); pole(b, [0, .058, 0], [0, .064, 0], .013, .012, 1, WM.IRON, 7); },
   dalle: b => { b.stone(1, WM.CUT); b.box(-.29, .29, -.04, .04, -.29, .29, [0, 0, 0, 0, 0, 0]); }, voussoir: b => { b.stone(1, WM.CUT); b.box(-.19, .19, -.13, .13, -.13, .13, [0, 0, -1, 0, 0, 0]); },
   /* le même, sculpté : un boudin, et trois feuilles qui s'ouvrent */
-  claveau: b => { b.stone(1, WM.CUT); b.box(-.19, .19, -.13, .13, -.13, .10, [0, 0, -1, 0, 0, 0]); pole(b, [-.19, -.095, .108], [.19, -.095, .108], .032, .032, 1, WM.CUT, 9); for (let i = 0; i < 3; i++) { const x = (i - 1) * .125; for (const [u, h, w] of [[0, .165, .026], [-.036, .125, .019], [.036, .125, .019]]) { let p = [x, -.055, .100]; for (let j = 1; j <= 4; j++) { const t = j / 4, q = [x + u * 1.25 * sin(t * PI / 2), -.055 + h * t, .100 + .034 * sin(t * PI * .92)]; pole(b, p, q, w * (.55 + .45 * sin((t - .25) * PI)), w * (.55 + .45 * sin(t * PI)), 1, WM.CUT, 7); p = q; } } } },
   /* dans la baie : les barres de fer qui portent les panneaux, et la clavette qui les bloque */
   armature: b => { for (let i = -2; i < 3; i++) beam(b, [-1.1, -.395 + i * .79, 0], [1.1, -.395 + i * .79, 0], .030, .034, 1, WM.IRON); for (let i = -1; i < 3; i++) beam(b, [-.355 + i * .71 - .0, -2.0, 0], [-.355 + i * .71 - .0, 1.95, 0], .026, .026, 1, WM.IRON); for (let i = 0; i < 2; i++) for (const y of [-.69, .10]) beam(b, [-.355 + i * .71, y, 0], [-.355 + i * .71, y, .075], .016, .034, 1, WM.IRON); },
   clavette: b => { beam(b, [0, -.05, 0], [0, .06, 0], .010, .026, 1, WM.IRON); },
@@ -153,7 +155,7 @@ export const FORMES = {
   blocP: b => { b.stone(1, WM.CUT); b.box(-.22, .22, 0, .40, -.16, .16, [0, 0, -1, 0, 0, 0]); },
   marteau: b => { pole(b, [0, -.12, 0], [0, .27, 0], .015, .014, 1, WM.OAK, 8); b.stone(1, WM.IRON); b.box(-.026, .026, .235, .290, -.085, .085, [0, 0, 0, 0, 0, 0]); },
   masse: b => { pole(b, [0, -.12, 0], [0, .27, 0], .016, .015, 1, WM.OAK, 8); b.stone(1, WM.IRON); b.box(-.034, .034, .225, .295, -.065, .065, [0, 0, 0, 0, 0, 0]); },
-  brouette: b => { for (const s of [-1, 1]) { beam(b, [-.98, .59, s * .295], [.93, .275, s * .105], .050, .064, 1); pole(b, [-.96, .588, s * .294], [-1.30, .640, s * .305], .023, .019, 1, WM.OAK, 8, true); beam(b, [-.40, .49, s * .262], [-.50, 0, s * .315], .054, .050, 1); beam(b, [-.46, .20, s * .29], [.10, .405, s * .205], .030, .040, 1); } beam(b, [-.455, .19, -.29], [-.455, .19, .29], .040, .045, 1); for (let i = 0; i < 5; i++) { b.stone(1, WM.OAK); b.tint = i % 2; const x = -.52 + i * .22; b.box(x, x + .212, .528 - i * .034, .556 - i * .034, -.31 + i * .022, .31 - i * .022, [0, 0, 0, 0, 0, 0]); } b.tint = 0; for (const [y, h] of [[.50, .13], [.635, .12]]) beam(b, [.60 + (y - .5) * .25, y, -.235], [.60 + (y - .5) * .25, y, .235], .030, h, 1); for (const s of [-1, 1]) beam(b, [.575, .40, s * .14], [.665, .70, s * .14], .030, .045, 1); b.tint = 1; pole(b, [.86, .275, -.036], [.86, .275, .036], .272, .272, 1, WM.OAK, 22, true); b.tint = 0; for (const s of [-1, 1]) { for (const q of [-.10, .10]) beam(b, [.86 - .235, .275 + q, s * .046], [.86 + .235, .275 + q, s * .046], .022, .055, 1); pole(b, [.86, .275, s * .036], [.86, .275, s * .070], .050, .042, 1, WM.OAK, 10, true); } pole(b, [.86, .275, -.17], [.86, .275, .17], .016, .016, 1, WM.IRON, 7, true); },
+  brouette: b => chassis(b), roueB: b => roue(b),
   tabouret: b => { b.tint = 1; pole(b, [0, .395, 0], [0, .440, 0], .172, .178, 1, WM.OAK, 18, true); b.tint = 0; for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + .4, c = cos(a), s = sin(a); pole(b, [c * .195, 0, s * .195], [c * .105, .405, s * .105], .021, .017, 1, WM.OAK, 7, true); const e = a + 2.094; pole(b, [c * .165, .14, s * .165], [cos(e) * .165, .14, sin(e) * .165], .011, .011, 1, WM.OAK, 6); } },
   /* petit panier de cerises, déjà bien entamé */
   cerises: b => { b.stone(1, WM.WICKER); b.lathe(0, 0, [st([[.085, 0], [.112, .055], [.122, .105]]), st([[.122, .105], [.112, .105], [.095, .030]])], { n: 14, g: 0 }); anse(b, .115, .10, .11, WM.WICKER); const r = b.r; for (let i = 0; i < 52; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * .092, y = .058 + r() * .018 + (.092 - d) * .20, R = .0100 + r() * .0016, P = []; b.stone(1, 14); b.tint = 2; for (let j = 0; j <= 4; j++) { const t = j / 4 * Math.PI; P.push([max(.0002, sin(t) * R), y - cos(t) * R, sin(t), -cos(t)]); } b.lathe(cos(a) * d, sin(a) * d, [P], { n: 7, g: 0 }); } b.tint = 0; },
@@ -216,6 +218,7 @@ export const FORMES = {
   gants: b => { for (const s of [-1, 1]) { b.stone(1, WM.HIDE); b.box(s * .055 - .045, s * .055 + .045, 0, .022, -.10, .07, [0, 0, 0, 0, 0, 0]); for (let i = 0; i < 4; i++) b.box(s * .055 - .042 + i * .022, s * .055 - .024 + i * .022, .002, .018, -.17, -.09, [0, 0, 0, 0, 0, 0]); } },
   cle: b => { b.stone(1, WM.CUT); b.lathe(0, 0, [st([[.20, -.16], [.30, -.10], [.32, .06], [.26, .13]]), [[.26, .13, 0, 1], [.001, .13, 0, 1]], [[.001, -.16, 0, -1], [.20, -.16, 0, -1]]], { n: 18, g: 0 }); },
 };
+charges(FORMES);
 /** Comment on tient les choses : p = place devant l'œil (droite, haut, avant), r = rotations, d/g = prises des mains (repère de l'objet), ax = sens de la poignée. */
 export const TENUES = {
   pige: { p: [.30, -1.42, .50], r: [.05, -.35, PI / 2 + .05], d: { g: [1.02, 0, 0], ax: [1, 0, 0] } },
@@ -249,14 +252,16 @@ const e0 = new THREE.Euler(), q0 = new THREE.Quaternion(), v1 = new THREE.Vector
 
 export class Chose {
   /** type : nom d'une forme, ou géométrie faite à part (avec son matériau). */
-  constructor(M, type, mat = null) { this.M = M; this.type = type; this.tenue = TENUES[CHOSES[type] || 'main']; const m = this.m = new THREE.Mesh(type.isBufferGeometry ? type : forme(type), mat || freeCraft()); m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; { const q = m.geometry.boundingSphere, r = q.center.length() + q.radius; m.ws = new THREE.Sphere(new THREE.Vector3(), max(1.4, r)); m.visible = true; M.P.add(m, { shadow: r > 2.2 ? [0, 1] : [0] }); } this.x = this.y = this.z = this.a = 0; this.rx = this.rz = 0; this.tenu = false; }
+  constructor(M, type, mat = null) { this.M = M; this.type = type; this.tenue = TENUES[CHOSES[type] || (/^brouette/.test(type) ? 'roule' : 'main')]; const m = this.m = new THREE.Mesh(type.isBufferGeometry ? type : forme(type), mat || freeCraft()); m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; { const q = m.geometry.boundingSphere, r = q.center.length() + q.radius; m.ws = new THREE.Sphere(new THREE.Vector3(), max(1.4, r)); m.visible = true; M.P.add(m, { shadow: r > 2.2 ? [0, 1] : [0] }); } if (/^brouette/.test(type)) { /* sa roue tourne à part */ const r = this.roue = new THREE.Mesh(forme('roueB'), mat || freeCraft()); r.matrixAutoUpdate = r.matrixWorldAutoUpdate = false; r.ws = m.ws; r.tour = { t: 0 }; M.P.add(r, { shadow: [0] }); } this.x = this.y = this.z = this.a = 0; this.rx = this.rz = 0; this.tenu = false; }
   /** Pose l'objet : place, cap, inclinaisons. */
-  pose(x, y, z, a = 0, rx = 0, rz = 0) { this.x = x; this.y = y; this.z = z; this.a = a; this.rx = rx; this.rz = rz; this.tenu = false; e0.set(rx, a, rz, 'YXZ'); this.m.matrixWorld.compose(v0.set(x, y, z), q0.setFromEuler(e0), v1); this.m.ws.center.set(x, y, z); return this; }
+  pose(x, y, z, a = 0, rx = 0, rz = 0) { this.x = x; this.y = y; this.z = z; this.a = a; this.rx = rx; this.rz = rz; this.tenu = false; e0.set(rx, a, rz, 'YXZ'); this.m.matrixWorld.compose(v0.set(x, y, z), q0.setFromEuler(e0), v1); this.m.ws.center.set(x, y, z); return this.tourne(); }
+  /** La roue d'une brouette suit la caisse, et tourne de ce qu'on a roulé. */
+  tourne() { if (this.roue) roule(this.roue, this.m.matrixWorld, this.roue.tour); return this; }
   /** Pose l'objet avec une orientation libre. */
-  oriente(x, y, z, q, e = v1) { this.x = x; this.y = y; this.z = z; this.tenu = false; this.m.matrixWorld.compose(v0.set(x, y, z), q, e); this.m.ws.center.set(x, y, z); return this; }
+  oriente(x, y, z, q, e = v1) { this.x = x; this.y = y; this.z = z; this.tenu = false; this.m.matrixWorld.compose(v0.set(x, y, z), q, e); this.m.ws.center.set(x, y, z); return this.tourne(); }
   sol(x, z, a = 0, dy = 0) { return this.pose(x, this.M.C.ground(x, z) + dy, z, a); }
-  montre(b) { this.m.visible = b; return this; }
-  ote() { this.M.P.remove(this.m); this.mort = true; }
+  montre(b) { this.m.visible = b; if (this.roue) this.roue.visible = b; return this; }
+  ote() { this.M.P.remove(this.m); if (this.roue) this.M.P.remove(this.roue); this.mort = true; }
 }
 
 /** Tient une chose devant le joueur et donne la place de ses mains. */
@@ -267,7 +272,7 @@ export function porter(Ma, ch, dt) {
 /** Une brouette se pousse : la roue suit le sol devant soi, les brancards restent dans les mains. */
 function pousse(Ma, ch, dt) {
   const M = Ma.M, a = Ma.a, s = -sin(a), c = -cos(a), x = Ma.x + s * 1.66, z = Ma.z + c * 1.66, w = .93, g = M.C.ground(x + s * w, z + c * w), k = ch.k = damp(ch.k ?? 0, 1, 7, dt); ch.sol_ = damp(ch.sol_ ?? g, g, 14, dt); const b = abs(Math.sin(Ma.ph * PI)) * .010 * Ma.mu, h = Ma.y + .64 + .13 * k + b, y0 = ch.sol_, L = 2.15, r = Math.asin(clamp((h - y0 - .64) / L, -.6, .6)), dx = -w * cos(r) - .27 * sin(r), dy = w * sin(r) - .27 * cos(r), W = [x + s * w, y0 + .27, z + c * w];
-  e0.set(0, a + PI / 2, -r, 'YXZ'); ch.m.matrixWorld.compose(v0.set(W[0] + s * dx, W[1] + dy, W[2] + c * dx), q0.setFromEuler(e0), v1); ch.m.ws.center.set(x, y0 + .5, z); ch.x = x; ch.y = y0; ch.z = z; ch.a = a + PI / 2; ch.tenu = true; return prises(ch);
+  e0.set(0, a + PI / 2, -r, 'YXZ'); ch.m.matrixWorld.compose(v0.set(W[0] + s * dx, W[1] + dy, W[2] + c * dx), q0.setFromEuler(e0), v1); ch.m.ws.center.set(x, y0 + .5, z); ch.x = x; ch.y = y0; ch.z = z; ch.a = a + PI / 2; ch.tenu = true; ch.tourne(); return prises(ch);
 }
 /** Prises des mains, en repère du monde. */
 export function prises(ch, T = ch.tenue) { const e = ch.m.matrixWorld.elements, P = v => [e[0] * v[0] + e[4] * v[1] + e[8] * v[2] + e[12], e[1] * v[0] + e[5] * v[1] + e[9] * v[2] + e[13], e[2] * v[0] + e[6] * v[1] + e[10] * v[2] + e[14]], V = v => [e[0] * v[0] + e[4] * v[1] + e[8] * v[2], e[1] * v[0] + e[5] * v[1] + e[9] * v[2], e[2] * v[0] + e[6] * v[1] + e[10] * v[2]], q = h => h && { g: P(h.g), ax: V(h.ax), dn: h.dn && V(h.dn), ouv: T.ouv || h.ouv }; return { d: q(T.d), g: q(T.g) }; }

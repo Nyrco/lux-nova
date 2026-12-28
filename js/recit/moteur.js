@@ -4,6 +4,7 @@ import { Chose, Corde, porter } from './objets.js';
 import { OEIL } from './marche.js';
 import { Travail } from './travail.js';
 import { TRAVAUX } from './travaux.js';
+import { Eclats } from '../world/eclats.js';
 import { GND } from '../world/terrain.js';
 import { G } from '../gfx/pipeline.js';
 import { POINTE, migre } from './etat.js';
@@ -33,7 +34,7 @@ export class Recit {
   async joue() {
     const T = this.tour = {}; try {
       for (; ;) {
-        const C = this.C[this.s.ch]; if (!C) break; const i = this.s.sc; await this.p(ok => this.ui.voile(true, ok)); this.masque = true; this.menage(); const page = i ? null : this.ui.page(C.titre, typeof C.texte === 'function' ? C.texte(this) : C.texte); await this.J.respire(); await this.J.prepare(tout(C, i)); if (T !== this.tour) return; this.M.jourFixe = null; this.M.force = null; this.branche(); const w0 = this.doit(C, i), D0 = w0 && TRAVAUX[w0]; if (w0) { if (D0.ouvrages) await this.J.prepare(D0.ouvrages); await D0.fait?.(this); this.dresse(w0); } else C.pose(this, i); this.J.fige(); this.Ma.releve(); this.garde(); if (page) await this.p(ok => page.attend(ok)); this.masque = false; this.libere(); this.ui.voile(false);
+        const C = this.C[this.s.ch]; if (!C) break; const i = this.s.sc; if (i >= C.scenes.length && !this.doit(C, i)) { this.s.ch++; this.s.sc = 0; continue; } await this.p(ok => this.ui.voile(true, ok)); this.masque = true; this.menage(); const page = i ? null : this.ui.page(C.titre, typeof C.texte === 'function' ? C.texte(this) : C.texte); await this.J.respire(); await this.J.prepare(tout(C, i)); if (T !== this.tour) return; this.M.jourFixe = null; this.M.force = null; this.branche(); const w0 = this.doit(C, i), D0 = w0 && TRAVAUX[w0]; if (w0) { if (D0.ouvrages) await this.J.prepare(D0.ouvrages); await D0.fait?.(this); this.dresse(w0); } else C.pose(this, i); this.J.fige(); this.Ma.releve(); this.garde(); if (page) await this.p(ok => page.attend(ok)); this.masque = false; this.libere(); this.ui.voile(false);
         for (let n = 0; this.s.sc < C.scenes.length; this.s.sc++, n++) { const c = C.scenes[this.s.sc]; if (c.si && !c.si(this)) continue; let w = null; for (let v; (v = this.doit(C, this.s.sc)); w = v) { await this.travaille(v, n || w); if (T !== this.tour) return; } if ((n || w) && c.avant) await this.saute(C, c); this.garde(); this.libere(); this.ui.passer(C.intro && !this.s.flags.passe && !c.travail ? () => this.sauteIntro() : null); this.sansPaie = c.gratuit || C.gratuit ? 1 : 0; await (c.joue || c)(this); this.but(null); this.sansPaie = 0; if (T !== this.tour) return; }
         for (let w; (w = this.doit(C, this.s.sc));) { await this.travaille(w, this.enPlace !== w); if (T !== this.tour) return; } this.s.ch++; this.s.sc = 0; this.garde();
       }
@@ -61,7 +62,7 @@ export class Recit {
   /** Retient l'état du chantier pour pouvoir reprendre ici. */
   garde() { this.snap = JSON.stringify(this.s); this.J.garder(); }
   /** Interrompt tout : les attentes en cours tombent. */
-  arrete() { this.tour = null; for (const q of [...this.att]) q(new Fin()); this.att.clear(); this.qd = []; this.an = []; this.cib = []; this.but_ = null; this.geste = null; this.mainsScene = null; this.signes = null; this.lieux = null; this.tics = []; this.travail = null; this.tv = null; this.enPlace = null; this.sansPaie = 0; this.solTouche = null; this.appuie = 0; this.echoppe = null; this.ui.efface(); }
+  arrete() { if (this.clin) { this.clin = 0; this.ui.bat(false); } this.tour = null; for (const q of [...this.att]) q(new Fin()); this.att.clear(); this.qd = []; this.an = []; this.cib = []; this.but_ = null; this.geste = null; this.mainsScene = null; this.signes = null; this.lieux = null; this.tics = []; this.travail = null; this.tv = null; this.enPlace = null; this.sansPaie = 0; this.solTouche = null; this.appuie = 0; this.echoppe = null; this.ui.efface(); }
   /** Reprend la scène en cours depuis son début. */
   relance() { this.arrete(); Object.assign(this.S, { s: JSON.parse(this.snap) }); this.S.date(); return this.joue(); }
   /** Passe l'introduction du chapitre : ce qu'elle aurait appris est écrit d'un coup, et l'on reprend juste après. */
@@ -167,7 +168,7 @@ export class Recit {
   /** Avance les attentes, l'heure, la cible à portée. */
   maj(dt) {
     for (let i = 0; i < this.an.length; i++) { const a = this.an[i]; a.t += dt; const k = clamp(a.t / max(1e-3, a.d)); a.f?.(a.doux ? k * k * (3 - 2 * k) : k); if (k >= 1) { this.an.splice(i--, 1); a.ok?.(); } } for (let i = 0; i < this.qd.length; i++) if (this.qd[i].f()) { const q = this.qd.splice(i--, 1)[0]; q.ok(); }
-    this.h += this.dh * dt; if (this.M.lock != null) this.M.lock = this.h; this.s.joue += dt; for (const f of [...this.tics]) f(dt); this.vise(); const u = this.ui; u.manicule(this.but_?.ou && !u.occupe ? this.lieu(this.but_.ou) : null, dt); { const L = this.signes || this.lieux; u.signes(L && !u.occupe ? L.map(a => this.lieu(a)) : null); }
+    this.h += this.dh * dt; if (this.M.lock != null) this.M.lock = this.h; this.s.joue += dt; for (const f of [...this.tics]) f(dt); if (this.ecl && !this.ecl.mort) this.ecl.maj(dt); this.vise(); const u = this.ui; u.manicule(this.but_?.ou && !u.occupe ? this.lieu(this.but_.ou) : null, dt); { const L = this.signes || this.lieux; u.signes(L && !u.occupe ? L.map(a => this.lieu(a)) : null); }
   }
   /** Chose à refaire à chaque image ; renvoie de quoi l'arrêter. */
   chaque(f) { this.tics.push(f); return () => { const i = this.tics.indexOf(f); if (i >= 0) this.tics.splice(i, 1); }; }
@@ -175,22 +176,32 @@ export class Recit {
   glisse() { return !!this.geste?.doigt; }
   /** Garde un objet fait à part (trait, fente…) pour l'enlever avec les autres. */
   suit(o) { this.choses.push(o); return o; }
-  /** Attend un coup donné : un doigt n'importe où, le sceau, ou la touche d'action. */
-  toc(nom, ic = 'frappe') { this.clos(); return this.p(ok => { const f = () => { this.geste = null; if (!OISIF.test(nom)) this.oeuvre = 1; ok(); }; this.geste = { act: { nom, ic }, agis: f, touche: f }; }); }
+  /** Attend un coup donné : un doigt n'importe où, le sceau, ou la touche d'action. Tant qu'on reste appuyé, le même geste se refait tout seul. */
+  toc(nom, ic = 'frappe') { this.clos(); return this.p(ok => { const f = () => { this.geste = null; this.meme = nom; if (!OISIF.test(nom)) this.oeuvre = 1; ok(); }, g = this.geste = { act: { nom, ic }, agis: f, touche: f }; if (this.appuie && this.meme === nom && !this.marche() && !OISIF.test(nom)) this.attend(.02).then(() => { if (this.geste === g && this.appuie) f(); }).catch(() => { }); }); }
+  /** Le joueur veut-il marcher ? */
+  marche() { const m = this.Ma; return !!m.j && hypot(m.j.x, m.j.y) > .16 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].some(k => m.k.has(k)); }
+  /** Des éclats qui sautent sous l'outil. */
+  eclats(quoi, x, y, z, o) { if (!this.ecl || this.ecl.mort) this.ecl = this.suit(new Eclats(this.M)); this.ecl.jette(quoi, x, y, z, o); }
   /** Geste tenu : f(dt, appuyé) à chaque image, jusqu'à ce qu'elle renvoie vrai. Un toucher bref compte un petit moment. */
   tiens(nom, ic, f, o = {}) { this.clos(); return this.p(ok => { this.pr = 0; this.prb = false; const stop = this.chaque(dt => { this.pr = this.prb ? .22 : max(0, this.pr - dt); if (f(dt, this.pr > 0)) { stop(); this.geste = null; this.prb = false; if (!OISIF.test(nom)) this.oeuvre = 1; ok(); } }); this.geste = { act: { nom, ic, tenu: 1 }, agis: () => { }, touche: () => { }, ...o }; }); }
-  presse(b) { this.appuie = b ? 1 : 0; if (!this.geste?.act?.tenu) { this.prb = false; return; } this.prb = b; if (b) this.pr = .22; }
+  presse(b) { this.appuie = b ? 1 : 0; if (!b) this.meme = null; if (!this.geste?.act?.tenu) { this.prb = false; return; } this.prb = b; if (b) this.pr = .22; }
   /** Un doigt sur l'image. seul : seul le bouton compte, le doigt sert à regarder. */
-  appui(x, y, b) { if (this.geste?.seul && matchMedia('(pointer: coarse)').matches) return; this.presse(b); }
+  appui(x, y, b) { if (this.geste?.seul && matchMedia('(pointer: coarse)').matches) return; if (document.pointerLockElement) this.bouton(b); else this.presse(b); }
+  /** Le sceau, dès qu'on pose le doigt dessus : un coup d'outil part tout de suite. Le clic qui arrive au relâchement ne compte plus. */
+  bouton(b) { this.presse(b); clearTimeout(this.tdj); if (!b) { this.tdj = setTimeout(() => { this.deja = 0; }, 350); return; } this.deja = 0; if (this.ui.occupe) return; const g = this.geste; if (g ? !g.act?.tenu && !g.seul : this.travail?.direct?.(this.visee)) { this.deja = 1; this.agis(); } }
+  clic() { if (this.deja) { this.deja = 0; return; } this.agis(); }
+  /** Un battement de paupières : fn change le monde pendant qu'on ne voit rien. */
+  async cligne(fn) { this.clin = 1; this.ui.bat(true); await this.attend(.17); await fn?.(); await this.attend(.06); this.ui.bat(false); this.clin = 0; }
   /** Choix par le geste : quelques boutons de bois en bas ; avec deux, on peut aussi toucher le côté voulu. L = [{ nom, cle }] */
   parmi(L, txt) { this.clos(); if (txt) this.but(txt); return this.p(ok => { const fin = c => { this.geste = null; this.ui.rang(null); this.J.son('clic'); ok(c); }; this.ui.rang(L, fin); this.geste = { act: null, agis: () => { }, touche: x => { if (L.length === 2) fin(L[x < innerWidth / 2 ? 0 : 1].cle); } }; }); }
   /** Une phrase d'aide qui reste jusqu'à ce que le geste soit fait. */
   async lecon(k, txt, n = 1) { const a = this.ui.aides, v = () => [k].flat().reduce((s, q) => s + (a[q] || 0), 0); if (v() >= n) return; this.ui.lecon(txt); try { await this.quand(() => v() >= n); await this.attend(.6); } catch { } this.ui.lecon(null); }
-  vise() { const m = this.Ma, ag = !!this.geste; if (ag !== this.ag) { this.ag = ag; this.ui.z.classList.toggle('agit', ag); } if (ag) { this.visee = null; this.ui.action(this.ui.occupe ? null : this.geste.act || null, () => this.agis()); return; } let b = null, bs = 9; if (!this.ui.occupe && !m.fixe) { const d = m.dir; for (const c of this.cib) { if (c.si && !c.si()) continue; const p = this.centre(c), dx = p[0] - m.x, dz = p[2] - m.z, h = hypot(dx, dz); if (h > c.r + .75) continue; const l = hypot(d[0], d[2]) || 1, a = h < .7 ? 0 : Math.acos(clamp((dx * d[0] + dz * d[2]) / (h * l), -1, 1)); const g = c.large?.(); if (a > 1.15 && !g) continue; const s = (g ? .2 : a * 1.3) + h * .3; if (s < bs) { bs = s; b = c; } } } if (b !== this.visee) { this.visee = b; } this.ui.action(b ? { nom: b.nom, ic: b.ic } : null, () => this.agis()); }
+  vise() { const m = this.Ma, ag = !!this.geste; if (ag !== this.ag) { this.ag = ag; this.ui.z.classList.toggle('agit', ag); } if (ag) { this.visee = null; this.ui.action(this.ui.occupe ? null : this.geste.act || null, () => this.clic()); return; } let b = null, bs = 9; if (!this.ui.occupe && !m.fixe) { const d = m.dir; for (const c of this.cib) { if (c.si && !c.si()) continue; const p = this.centre(c), dx = p[0] - m.x, dz = p[2] - m.z, h = hypot(dx, dz); if (h > c.r + .75) continue; const l = hypot(d[0], d[2]) || 1, a = h < .7 ? 0 : Math.acos(clamp((dx * d[0] + dz * d[2]) / (h * l), -1, 1)); const g = c.large?.(); if (a > 1.15 && !g) continue; const s = (g ? .2 : a * 1.3) + h * .3; if (s < bs) { bs = s; b = c; } } } if (b !== this.visee) { this.visee = b; } this.ui.action(b ? { nom: b.nom, ic: b.ic } : null, () => this.clic()); }
   /** Bouton d'action, touche E, ou clic au centre. */
   agis() { if (this.ui.occupe) return this.ui.suite(); if (this.geste) return this.geste.agis?.(); const c = this.visee; if (!c) return; this.Ma.arrete(); const p = this.centre(c); this.Ma.regarde(p[0], c.qui ? c.qui.tete - .1 : p[1], p[2], .6, 6); this.visee = null; c.fn(); }
   /** Un doigt (ou un clic) sur l'image. */
   touche(x, y, type) {
+    if (this.deja) { this.deja = 0; return; }
     if (this.geste?.touche) return this.geste.touche(x, y); if (this.ui.occupe) return this.ui.suite(); const m = this.Ma; if (m.fixe) return; if (type === 'mouse') { if (document.pointerLockElement) return this.agis(); }
     const C = this.M.P.camera, w = innerWidth, h = innerHeight; let b = null, bd = 1e9; for (const c of this.cib) { if (c.si && !c.si()) continue; const p = this.centre(c), v = this.v2.set(...p); const d = v.distanceTo(C.position); if (d > 90) continue; v.project(C); if (v.z > 1) continue; const px = (v.x * .5 + .5) * w, py = (.5 - v.y * .5) * h, r = max(46, (c.qui ? 1.0 : .5) / d / Math.tan(C.fov * PI / 360) * h * .5), q = hypot((x - px), (y - py) * (c.qui ? .62 : 1)); if (q < r && q / r + d * .004 < bd) { bd = q / r + d * .004; b = c; } }
     if (!b && this.but_?.ou && this.ui.surMain?.(x, y)) { const o = this.but_.ou, p = this.lieu(o), c = this.cib.find(c => c.qui === o || c.chose === o || c.ou === o); if (c) b = c; else { m.vers(p[0], p[2]); this.ui.aide('toucher'); return; } }

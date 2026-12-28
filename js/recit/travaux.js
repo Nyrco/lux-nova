@@ -3,8 +3,8 @@ import { Fouille, LOT, terrain } from './fouille.js';
 import { Echoppe } from './echoppe.js';
 import { marcher } from './gestes.js';
 import { FOSSE, NMOTTES } from '../world/terre.js';
-import { gacher, tailler, equarrir, cheviller, plomber, voussoyer } from './metiers.js';
-import { assise, auFond, banc, enHaut, finis, elever, fonder, acote, surCintre, taille, leve, pose, interieur, auPied } from './chaine.js';
+import { equarrir, cheviller, plomber, voussoyer } from './metiers.js';
+import { assise, auFond, banc, enHaut, finis, elever, fonder, gacheur, acote, porteur, surCintre, taille, leve, pose, interieur, auPied } from './chaine.js';
 import { SUITE } from './travaux2.js';
 import { GND } from '../world/terrain.js';
 import { clamp, lerp } from '../core/util.js';
@@ -43,7 +43,7 @@ export const TRAVAUX = {
   },
   // ── La chapelle de la pointe : le pied des murs ────────────────────────────
   socle: fonder({
-    id: 'cx-fond', n: 6, ouvrages: POINTE, A: [38.4, 4.4], tasP: [[38.2, -3.0], [37.9, -.4]], date: k => [1163, lerp(.33, .35, k)], tableau: () => [36.0, 1.6, PI / 2],
+    id: 'cx-fond', n: 36, lot: 6, ouvrages: POINTE, A: [38.4, 4.4], tasP: [[38.2, -3.0], [37.9, -.4]], date: k => [1163, lerp(.33, .35, k)], tableau: () => [36.0, 1.6, PI / 2],
     bord: T => { const q = auFond(T.R, 'cx-fond', [43, 0]); return { x: FOSSE.x0, z: clamp(q ? q.z : 0, -2.4, 2.4), y: q ? q.y : -1.9, a: -PI / 2 }; },
     avant: () => 'Le gravier est à nu. On n’y pose pas un mur tout sec : il faut d’abord remplir la fosse. Un lit de mortier, un lit de pierres, jusqu’en haut.',
     monde(R) { R.M.jourFixe = null; R.S.atelier('puits'); R.S.gens({ manoeuvres: 0 }); R.S.reserve({ pierre: .05, bois: .03, chaux: .08 }); R.s.cour = .08; terrain(R, 1); },
@@ -56,13 +56,13 @@ export const TRAVAUX = {
   }),
   // ── La chapelle de la pointe : les murs ────────────────────────────────────
   pointe: elever({
-    n: 8, L: [['cx-murs', .02, .80]], ref: [46, 4.4], filtre: i => /chapel/.test(i.p.key), col: q => q.z > 1.2, B: [42.6, 9.4, .1], B2: [46.4, 10.0, -.1], ouvrages: POINTE, date: k => [1163, lerp(.36, .46, k)],
+    n: 24, lot: 3, L: [['cx-murs', .02, .80]], ref: [46, 4.4], filtre: i => /chapel/.test(i.p.key), col: q => q.z > 1.2, B: [42.6, 9.4, .1], B2: [46.4, 10.0, -.1], ouvrages: POINTE, date: k => [1163, lerp(.36, .46, k)],
     avant: () => 'Les pierres viennent du vieux cloître : elles ont déjà porté un toit, elles en porteront un autre. Il reste à les retailler, à les lever, à les poser.',
     monde(R) { R.S.atelier('puits'); finis(R, ['cx-fond']); R.S.reserve({ pierre: .08, bois: .10, chaux: .10 }); R.s.cour = .10; },
     place(R) { R.chose('tasP').sol(40.0, 8.2, .3); R.Ma.pose(43.6, 12.4, [44.6, 3]); R.qui('oudart').pose(45.4, 11.6, [43.6, 12.4]); R.qui('colin').pose(41.8, 11.0, [43.6, 12.4]); },
     async debut(R) { await R.dits(['oudart', 'Le haut du mur est au bout d’une corde. Et la corde, c’est vous.'], ['colin', 'Moi, je compte les pierres. J’en suis à une.']); },
     mots: { 3: ['colin', 'Trois ! Ou quatre. Celle-là compte double.'], 6: ['oudart', 'On voit déjà les fenêtres. Enfin, l’air entre les pierres.'] },
-    etapes: [taille({ geste: tailler }), leve({}), pose({})],
+    etapes: [taille(), leve(), pose()],
     aides: [
       { id: 'thierry', j: 0, dit: 'Thierry. Je taille droit, sauf le lundi.', oui: 'Quel jour est-on ?' },
       { id: 'guibert', j: 1, dit: 'Guibert. Je tire. Dites-moi quand arrêter, sinon je continue.', oui: 'Ho… hisse !' },
@@ -71,7 +71,7 @@ export const TRAVAUX = {
   }),
   // ── Les fondations ─────────────────────────────────────────────────────────
   fondations: fonder({
-    id: 'ch-fond', n: 9, x: [7.5, 38], ref: [22, 17], filtre: i => i.p.z > 2.5 || i.p.x > 38, A: [25.2, 25.6], tasP: [[37.5, 19.4], [32.3, 18.5], [19.9, 18.5], [13.4, 18.5]], date: k => [1163, lerp(.72, .83, k)],
+    id: 'ch-fond', n: 27, lot: 3, x: [7.5, 38], ref: [22, 17], filtre: i => i.p.z > 2.5 || i.p.x > 38, A: [25.2, 25.6], tasP: [[37.5, 19.4], [32.3, 18.5], [19.9, 18.5], [13.4, 18.5]], date: k => [1163, lerp(.72, .83, k)],
     avant: () => 'La première pierre est posée. Il reste à remplir la fosse : un lit de mortier, un lit de pierres, jusqu’en haut.',
     monde(R) { R.s.prof ??= 1; R.S.atelier('puits'); R.S.gens({ manoeuvres: 0 }); R.S.reserve({ pierre: .05, bois: .03, chaux: .10 }); R.s.cour = .10; },
     place(R) { R.Ma.pose(22.8, 27.4, [25, 14]); R.qui('oudart').pose(21.9, 24.2, [22.8, 27.4]); R.qui('perrin').pose(23.4, 23.6, [22.8, 27.4]); },
@@ -85,19 +85,19 @@ export const TRAVAUX = {
 
   // ── Le bas des murs ────────────────────────────────────────────────────────
   murs: {
-    n: 10, heure: [7.6, 18.2],
+    n: 30, lot: 3, heure: [7.6, 18.2],
     avant: () => 'Oudart a tracé le mur au cordeau. Maintenant, il faut le monter : tailler la pierre, la porter, la poser. Et recommencer.',
     avance(R, k, T) { R.S.ouvrage('ch-murs', lerp(.19, .30, k), { eq: T.eq.filter(q => q.a.j === 2).length * 3 }); R.S.date(1164 + floor(k * 2.99), .34 + (k * 3 % 1) * .30); },
     pose(R, T) {
       const M = R.M, S = R.S, s = R.s; S.atelier('puits', 'loge', 'forge'); S.ouvrage('ch-fond', 1, { d: 1 }); S.gens({ tailleurs: 0, manoeuvres: 0, forgerons: 0 }); S.reserve({ pierre: .1, bois: .05, chaux: .15, fer: .2, taille: .1 }); s.cour = .28; s.bel = 1; s.rude = .3; R.meteo({ cover: .26, pluie: 0, vent: .6 }); R.heure(lerp(7.6, 18.2, T.k), true); R.dh = 0; R.pret();
       T.B = banc(R, 23.4, 22.6, .15); T.B2 = banc(R, 19.6, 23.6, .1); R.chose('tasP').sol(25.6, 24.6, .2); const r = R.qui('renaud'), o = R.qui('oudart'); R.Ma.pose(21.4, 26.4, [24, 14]); r.pose(24.6, 25.4, [21.4, 26.4]); o.pose(20.0, 21.4, [21.4, 26.4]);
     },
-    mur(T) { const p = T.R.M.vp['ch-murs']; if (T.mu?.p !== p) T.mu = { p, q: assise(T.R, 'ch-murs', [26, 16], { filtre: i => i.p.z > 7 && /Wall|chapel/.test(i.p.key) }) }; return T.mu.q; },
+    mur(T, neuf) { const M = T.R.M, w = T.R.s.works['ch-murs']?.p; if (neuf && w != null && M.vp['ch-murs'] !== w) { M.vp['ch-murs'] = w; M.B.set('ch-murs', w, 0); } const p = M.vp['ch-murs']; if (T.mu?.p !== p) T.mu = { p, q: assise(T.R, 'ch-murs', [26, 16], { filtre: i => i.p.z > 7 && /Wall|chapel/.test(i.p.key) }) }; return T.mu.q; },
     async debut(R) { await R.dits(['renaud', 'Trois coups par pierre. Pas quatre.'], ['oudart', 'Il est bavard, ce matin.']); },
     etapes: [
-      { nom: 'Tailler', ic: 'frappe', but: 'Taillez une pierre, au tréteau.', paie: 3, cap: 5, ou: T => [T.B.x, T.B.y + .3, T.B.z], fait: async (R, T) => { T.B.b.montre(false); await tailler(R, T.B, 3); T.B.b.montre(true); }, objet: 'bloc', range: (T, i) => { const x = T.B.x + 1.5 + (i % 3) * .62, z = T.B.z - .7 - floor(i / 3) * .5; return [x, T.R.M.C.ground(x, z) + .13, z, i * .2]; }, aide: { ou: (T, i) => [T.B2.x + .1, T.B2.z + .72, PI], geste: 'taille', outil: 'MALLET', s: 12 } },
-      { nom: 'Prendre la pierre', nom2: 'Déposer la pierre', ic: 'main', porte: 1, but: 'Prenez une pierre taillée.', but2: 'Portez-la au pied du mur.', paie: 2, cap: 4, r: 1.7, ou: T => { const p = TRAVAUX.murs.pied(T); return [p[0], GND + .3, p[1]]; }, objet: 'bloc', range: (T, i) => { const [x, z] = TRAVAUX.murs.pied(T), X = x - .5 + (i % 3) * .56, Z = z + floor(i / 3) * .46; return [X, T.R.M.C.ground(X, Z) + .13, Z, .1 * i]; }, aide: { ou: (T, i) => { const [x, z] = TRAVAUX.murs.pied(T); return [x + .2 + i, z + .9, PI]; }, charge: [.92, .40] } },
-      { nom: 'Poser la pierre', ic: 'pose', but: 'Montez la pierre à sa place.', paie: 3, r: 2.4, ou: T => { const q = TRAVAUX.murs.mur(T), p = TRAVAUX.murs.pied(T); return q ? [p[0] + .9, GND + .9, p[1] - .6] : [p[0], GND, p[1]]; }, fait: (R, T) => enHaut(R, T, TRAVAUX.murs.mur(T)), aide: { ou: (T, i) => { const p = TRAVAUX.murs.pied(T); return [p[0] + 1.6, p[1] - .4, PI]; }, geste: 'pose', outil: 'TROWEL', s: 13 } },
+      taille(),
+      { nom: 'Prendre les pierres', nom2: 'Vider la brouette', ic: 'main', porte: 1, par: 3, charge: { brouette: 'B' }, but: 'Chargez les pierres taillées dans la brouette.', but2: 'Videz-la au pied du mur.', paie: 2, r: 1.7, r2: 2.9, ou: T => { const p = TRAVAUX.murs.pied(T); return [p[0], GND + .3, p[1]]; }, objet: 'bloc', range: (T, i) => { const [x, z] = TRAVAUX.murs.pied(T), q = i % 6, X = x - .5 + (q % 3) * .56, Z = z + floor(q / 3) * .46; return [X, T.R.M.C.ground(X, Z) + .13 + floor(i / 6) * .27, Z, .1 * q]; }, aide: { ou: (T, i) => { const [x, z] = TRAVAUX.murs.pied(T); return [x + .2 + i, z + 2.4, PI]; } } },
+      { perche: 1, nom: 'Poser les pierres', nomG: 'Poser', ic: 'pose', but: 'Montez les pierres à leur place.', paie: 3, r: 2.4, ou: T => { const q = TRAVAUX.murs.mur(T), p = TRAVAUX.murs.pied(T); return q ? [p[0] + .9, GND + .9, p[1] - .6] : [p[0], GND, p[1]]; }, fait: enHaut(), aide: { ou: (T, i) => { const p = TRAVAUX.murs.pied(T); return [p[0] + 1.6, p[1] - .4, PI]; }, geste: 'pose', outil: 'TROWEL', s: 13 } },
     ],
     /** Au pied de l'échafaudage. */
     pied(T) { const q = this.mur(T); if (!q) return [22, 16.4]; const x = clamp(q.f.x, 8, 36), M = T.R.M; let z = 14.6; for (; z < 22 && !T.R.Ma.libre(x, z, M.C.ground(x, z)); z += .3); return [x, z + .5]; },
@@ -110,14 +110,14 @@ export const TRAVAUX = {
 
   // ── Plus haut que deux hommes ──────────────────────────────────────────────
   hauts: elever({
-    n: 8, L: [['ch-murs', .31, .56]], ref: [23, 16], col: q => q.z > 13, B: [23.4, 22.6, .15], B2: [19.6, 23.6, .1], filtre: i => i.p.z > 7 && /Wall|chapel/.test(i.p.key), date: k => [1167 + floor(k * 1.99), .34 + (k * 2 % 1) * .3], ouvrages: ['ch-fond', 'ch-murs'],
+    n: 24, lot: 3, L: [['ch-murs', .31, .56]], ref: [23, 16], col: q => q.z > 13, B: [23.4, 22.6, .15], B2: [19.6, 23.6, .1], filtre: i => i.p.z > 7 && /Wall|chapel/.test(i.p.key), date: k => [1167 + floor(k * 1.99), .34 + (k * 2 % 1) * .3], ouvrages: ['ch-fond', 'ch-murs'],
     async fait(R) { const H = R.s.choix.haut || 30; if (R.s.par.H !== H) await R.J.rebatit({ H }); },
     avant: R => `${toise(R)}. Oudart l’a dit aux maçons, et les maçons l’ont dit à leurs fils. À partir d’ici, une pierre ne se porte plus. Elle se tire.`,
     monde(R) { R.S.atelier('puits', 'loge', 'forge'); finis(R, ['ch-fond']); R.S.reserve({ pierre: .1, bois: .15, chaux: .2, fer: .2, taille: .2 }); },
     place(R, T) { R.chose('tasP').sol(25.6, 24.6, .2); R.Ma.pose(21.4, 26.4, [24, 14]); R.qui('renaud').pose(24.6, 25.4, [21.4, 26.4]); R.qui('colin').pose(20.0, 21.4, [21.4, 26.4]); },
     async debut(R) { await R.dits(['renaud', 'La poulie est en haut, la corde est en bas. Entre les deux, il y a vos bras.'], ['colin', 'Et si la pierre retombe ?'], ['renaud', 'On évite d’être dessous.']); },
     mots: { 3: ['colin', 'D’en haut, on voit par-dessus les maisons !'], 6: ['renaud', 'Celle-là penche un peu. Comme moi.'] },
-    etapes: [taille({ geste: tailler }), leve({}), pose({})],
+    etapes: [taille(), leve(), pose()],
     aides: [
       { id: 'thierry', j: 0, dit: 'Thierry. Quatre ans de murs, et pas un seul lundi. Je tiens les comptes.', oui: 'Demain, c’est dimanche !' },
       { id: 'guibert', j: 1, dit: 'Guibert. Dites-moi quand m’arrêter. Moi, j’oublie.', oui: 'Ho… hisse !' },
@@ -127,7 +127,7 @@ export const TRAVAUX = {
 
   // ── Les voûtes basses ──────────────────────────────────────────────────────
   basses: elever({
-    n: 8, L: [['ch-vbas', .53, .9]], cherche: acote, dir: [0, -1], ref: [14, 9], filtre: i => /aisleVault/.test(i.p.key) && i.p.z > 0, P: [13.2, 4.1, PI, 13.6], W: [9.0, -1.6], date: k => [1170 + floor(k * 1.99), .5 + (k * 2 % 1) * .25], ouvrages: ['ch-fond', 'ch-murs', 'ch-vbas'],
+    n: 24, lot: 3, nb: 4, L: [['ch-vbas', .53, .9]], cherche: surCintre, bas: 1, places: [[4.9, 7.62, 8.7, -1, 0], [4.9, 7.62, 10.3, -1, 0]], /* l'arc qui ferme le bas-côté : d'ici, on voit les voûtes se finir */ ref: [14, 9], P: [13.2, 4.1, PI, 13.6], W: [9.0, -1.6], date: k => [1170 + floor(k * 1.99), .5 + (k * 2 % 1) * .25], ouvrages: ['ch-fond', 'ch-murs', 'ch-vbas'],
     avant: () => 'Une voûte, c’est un arc de bois qu’on couvre de pierres, et qu’on enlève quand elles se tiennent toutes seules. Il y en a dix-huit à faire. On commence par la première.',
     monde(R) { R.S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, ['ch-fond', 'ch-murs']); R.S.reserve({ pierre: .1, bois: .4, chaux: .25, fer: .3, taille: .3 }); },
     etat: { strike: 0 },
@@ -135,8 +135,8 @@ export const TRAVAUX = {
     async debut(R) { await R.dits(['renaud', 'Des pierres minces, pour la voûte. Elles ne portent rien, elles ferment.'], ['colin', 'Je vous prête ma roue, maître. Je l’ai graissée ce matin.']); },
     mots: { 3: ['colin', 'Pas trop vite ! Elle prend goût !'], 6: ['renaud', 'Encore deux, et elle se ferme comme une bouche.'] },
     etapes: [
-      { nom: 'Prendre un voussoir', nom2: 'Déposer', ic: 'main', porte: 1, charge: 'voussoir', source: T => [T.tas[0], T.R.M.C.ground(...T.tas) + .8, T.tas[1]], but: 'Prenez une pierre de voûte, dehors.', but2: 'Portez-la sous la poulie.', paie: 2, cap: 4, r: 1.9, ou: T => T.L ? [T.L.x, T.L.g + .3, T.L.z] : [12, 0, 3], objet: 'voussoir', range: auPied(.9), aide: { ou: (T, i) => T.L ? [T.L.x - .9, T.L.z - .9, PI / 2] : [12, 3], charge: [.92, .38] } },
-      leve({ roue: 1, type: 'bloc', qui: 'renaud', but: 'Levez les pierres, avec la grande roue.' }), pose({ but: 'Montez poser la pierre sur le cintre.', type: 'voussoir', w: [.19, .13] }),
+      porteur('V', { but: 'Prenez une brouette de pierres de voûte, dehors.', range: auPied(.95), aide: { ou: T => T.L ? [T.L.x - 2.3, T.L.z - .4, PI / 2] : [10, 3] } }),
+      leve({ roue: 1, type: 'voussoir', qui: 'renaud' }), pose({ but: 'Montez poser les pierres sur le cintre.', geste: voussoyer, haut: 1 }),
     ],
     aides: [
       { id: 'mathilde', j: 0, dit: 'Mathilde, encore. Vos pierres ont maigri, maître. Moi aussi, d’ailleurs.', oui: 'Attention la marche !' },
@@ -147,13 +147,13 @@ export const TRAVAUX = {
 
   // ── Tribunes et murs hauts ─────────────────────────────────────────────────
   tribunes: elever({
-    n: 10, L: [['ch-trib', .128, 1, 4, { eq: 0 }], ['ch-haut', 0, .985, 6, { eq: 0 }]], ref: [20, 16], filtre: i => i.p.z > 0 && i.p.x > 6, P: (T, q) => q.q.z > 12 ? null : [15.6, 16.3, 0, 18.8], W: [28.6, 21.4], B: [21.4, 23.0, .1], B2: [17.6, 23.8, .1], date: k => [1177 + floor(k * .99), .46 + k * .3], ouvrages: ['ch-fond', 'ch-murs', 'ch-vbas', 'ch-trib', 'ch-haut'],
+    n: 30, lot: 3, L: [['ch-trib', .128, 1, 4, { eq: 0 }], ['ch-haut', 0, .985, 6, { eq: 0 }]], ref: [20, 16], filtre: i => i.p.z > 0 && i.p.x > 6, P: (T, q) => q.q.z > 12 ? null : [15.6, 16.3, 0, 18.8], W: [28.6, 21.4], B: [21.4, 23.0, .1], B2: [17.6, 23.8, .1], date: k => [1177 + floor(k * .99), .46 + k * .3], ouvrages: ['ch-fond', 'ch-murs', 'ch-vbas', 'ch-trib', 'ch-haut'],
     avant: () => 'Au-dessus des voûtes basses, on élève les tribunes. Et par-dessus les tribunes, les grands murs, avec leurs fenêtres. À la fin, il n’y aura plus rien au-dessus de vous.',
     monde(R) { R.S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, ['ch-fond', 'ch-murs', 'ch-vbas']); R.S.reserve({ pierre: .1, bois: .4, chaux: .25, fer: .3, taille: .3 }); },
     place(R, T) { R.chose('tasP').sol(23.6, 25.0, .2); R.Ma.pose(24.4, 26.6, [24, 14]); R.qui('renaud').pose(26.4, 24.4, [24.4, 26.6]); R.qui('colin', 'colin2').pose(23.0, 21.0, [24.4, 26.6]); },
     async debut(R) { await R.dits(['colin', 'J’ai démonté la roue, et je l’ai remontée dehors. Il me reste deux chevilles. Je ne sais pas d’où.'], ['renaud', 'Il montera derrière vous, maître. Pas avant.']); },
     mots: { 3: ['colin', 'Les tribunes sont finies ! On pourrait y danser !'], 6: ['renaud', 'Là-haut, on ne parle plus. On garde son souffle.'], 8: ['colin', 'Un corbeau s’est posé sur le mur. Il a l’air d’accord.'] },
-    etapes: [taille({ geste: tailler }), leve({ roue: 1, qui: 'colin' }), pose({})],
+    etapes: [taille(), leve({ roue: 1, qui: 'colin' }), pose()],
     aides: [
       { id: 'thierry', j: 0, dit: 'Thierry. J’ai un fils, maintenant. Il taille droit. Sauf le lundi.', oui: 'C’est de famille !' },
       { id: 'pernelle', j: 1, dit: 'Pernelle. Mon mari marche dans la roue du port. Moi, je veux la même, avec une vue.', oui: 'On monte, on monte !' },
@@ -171,8 +171,8 @@ export const TRAVAUX = {
     async debut(R) { await R.dits(['mahaut', 'Un arbre, c’est rond. Une poutre, c’est carré. Entre les deux, il y a la hachette.'], ['colin', 'Et les copeaux ?'], ['mahaut', 'Dans tes chaussures, tu verras. Pendant des mois.']); },
     mots: { 3: ['mahaut', 'Bien. Celle-là, je n’aurai pas à la refaire.'], 6: ['colin', 'Ça sent le bois jusque chez ma mère !'] },
     etapes: [
-      taille({ nom: 'Équarrir', but: 'Équarrissez un tronc, sur les tréteaux.', geste: (R, B, n) => equarrir(R, B, 4), objet: 'solive', range: (T, i) => { const x = T.B.x + 2.6 + (i & 1) * .06, z = T.B.z - .7 - i * .3; return [x, T.R.M.C.ground(x, z) + .11, z, .04 * (i % 3)]; }, aide: { ou: (T, i) => [T.B2.x, T.B2.z + .62, PI], geste: 'equarrit', outil: 'AXE', s: 12 } }),
-      leve({ roue: 1, type: 'solive', qui: 'mahaut', but: 'Levez la poutre, avec la roue.' }), pose({ nom: 'Monter cheviller', ic: 'frappe', but: 'Montez assembler la poutre.', geste: cheviller, haut: 1 }),
+      taille({ nom: 'Équarrir', but: 'Équarrissez un tronc, sur les tréteaux.', fait: equarrir, objet: 'solive', range: (T, i) => { const x = T.B.x + 2.6 + (i & 1) * .06, z = T.B.z - .7 - i * .3; return [x, T.R.M.C.ground(x, z) + .11, z, .04 * (i % 3)]; }, aide: { ou: (T, i) => [T.B2.x, T.B2.z + .62, PI], geste: 'equarrit', outil: 'AXE', s: 12 } }),
+      leve({ roue: 1, type: 'solive', qui: 'mahaut', but: 'Levez la poutre, avec la roue.' }), pose({ nom: 'Monter cheviller', nomG: 'Cheviller', ic: 'frappe', but: 'Montez assembler la poutre.', geste: cheviller, haut: 1 }),
     ],
     aides: [
       { id: 'foulques', j: 0, dit: 'Foulques. J’ai fait des bateaux. Un toit, c’est un bateau à l’envers, avec moins de poissons.', oui: 'Reculez, ça vole !' },
@@ -183,15 +183,15 @@ export const TRAVAUX = {
 
   // ── Le plomb ───────────────────────────────────────────────────────────────
   plomb: elever({
-    n: 7, L: [['ch-char', .505, 1]], cherche: acote, dir: [0, 1], ref: [16, 9], filtre: i => /tribLead|RoofL/.test(i.p.key) && (i.p.z > 0 || /Roof/.test(i.p.key)), decale: i => /trib/.test(i.p.key) ? [0, -.62, 2.0] : null, ouvrages: [...HAUT, 'ch-char'], P: [14.2, 16.3, 0, 18.8], W: [22.6, 21.6], date: k => [1179, .55 + k * .4],
+    n: 21, lot: 3, L: [['ch-char', .505, 1]], cherche: acote, dir: [0, 1], ref: [16, 9], filtre: i => /tribLead|RoofL/.test(i.p.key) && (i.p.z > 0 || /Roof/.test(i.p.key)), decale: i => /trib/.test(i.p.key) ? [0, -.62, 2.0] : null, ouvrages: [...HAUT, 'ch-char'], P: [14.2, 16.3, 0, 18.8], W: [22.6, 21.6], date: k => [1179, .55 + k * .4],
     avant: () => 'Le plomb est venu d’Angleterre par la rivière. Une feuille pèse autant qu’un moine. Mahaut dit qu’elles sont plus faciles à plier.',
     monde(R) { R.S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, HAUT); R.S.reserve({ pierre: .1, bois: .3, chaux: .2, fer: .3, plomb: .4, taille: .2 }); },
-    place(R, T) { T.pile = [27.0, 25.0]; for (let i = 0; i < 5; i++) R.chose('feuilleP').pose(T.pile[0] + .02 * (i % 2), R.M.C.ground(...T.pile) + .02 + i * .05, T.pile[1], .05 * (i % 3)); R.chose('treteau').sol(T.pile[0] + 1.5, T.pile[1], .4, 0); R.Ma.pose(24.0, 27.4, [24, 14]); R.qui('mahaut').pose(25.2, 24.6, [24.0, 27.4]); R.qui('colin', 'colin2').pose(22.6, 24.0, [24.0, 27.4]); },
+    place(R, T) { T.tas = [27.0, 25.0]; for (let i = 0; i < 5; i++) R.chose('feuilleP').pose(T.tas[0] + .02 * (i % 2), R.M.C.ground(...T.tas) + .02 + i * .05, T.tas[1], .05 * (i % 3)); R.chose('treteau').sol(T.tas[0] + 1.5, T.tas[1], .4, 0); R.Ma.pose(24.0, 27.4, [24, 14]); R.qui('mahaut').pose(25.2, 24.6, [24.0, 27.4]); R.qui('colin', 'colin2').pose(22.6, 24.0, [24.0, 27.4]); },
     async debut(R) { await R.dits(['mahaut', 'On commence par le bas du toit, et on remonte. Comme des écailles.'], ['colin', 'Et si on commence par le haut ?'], ['mahaut', 'Alors la pluie entre, et elle te remercie.']); },
     mots: { 3: ['mahaut', 'Trois clous. Le plomb bouge, au soleil. Laissez-lui de la place.'], 5: ['colin', 'Il pleut ! Non. C’est Renaud qui se lave.'] },
     etapes: [
-      { nom: 'Prendre une feuille', nom2: 'Déposer la feuille', ic: 'main', porte: 1, charge: 'feuilleP', source: T => [T.pile[0], T.R.M.C.ground(...T.pile) + .35, T.pile[1]], but: 'Prenez une feuille de plomb.', but2: 'Portez-la sous la poulie.', paie: 2, cap: 4, r: 1.9, ou: T => T.L ? [T.L.x, T.L.g + .3, T.L.z] : [14, 0, 16], objet: 'feuilleP', range: (T, i) => { const L = T.L || { x: 14.2, z: 16.3 }, x = L.x + 1.5, z = L.z + .4; return [x, T.R.M.C.ground(x, z) + .02 + i * .05, z, .08 * (i % 3)]; }, aide: { ou: () => [14.6, 17.8, PI], charge: [.98, .42] } },
-      leve({ roue: 1, type: 'feuilleP', qui: 'mahaut', but: 'Levez le plomb, avec la roue.' }), pose({ nom: 'Monter couvrir', ic: 'frappe', but: 'Montez clouer la feuille.', geste: plomber, haut: 1 }),
+      porteur('P', { but: 'Chargez des feuilles de plomb dans la brouette.', range: (T, i) => { const L = T.L || { x: 14.2, z: 16.3 }, x = L.x + 1.5, z = L.z + .4; return [x, T.R.M.C.ground(x, z) + .02 + i * .034, z, .08 * (i % 3)]; }, aide: { ou: T => T.L ? [T.L.x + .4, T.L.z + 2.6, PI] : [14.6, 18.9, PI] } }),
+      leve({ roue: 1, type: 'feuilleP', qui: 'mahaut', but: 'Levez le plomb, avec la roue.' }), pose({ nom: 'Monter couvrir', nomG: 'Couvrir', ic: 'frappe', but: 'Montez clouer les feuilles.', geste: plomber, haut: 1 }),
     ],
     aides: [
       { id: 'herve', j: 0, dit: 'Hervé. On m’a dit que vous aviez quelque chose de lourd. J’ai couru.', oui: 'Ah oui. C’est lourd. C’est bien.' },
@@ -202,15 +202,15 @@ export const TRAVAUX = {
 
   // ── Les ogives ─────────────────────────────────────────────────────────────
   ogives: elever({
-    n: 8, L: [['ch-vout', .33, .7265]], cherche: surCintre, places: T => { const y = T.R.M.plan.D.H - 1.7; return [[14.6, y, 2.6, 0, 1], [10.2, y, -2.4, 0, -1], [15.2, y + .3, 1.6, 0, 1], [9.8, y + .3, -1.4, 0, -1]]; }, ref: [13, 1.5], W: [10.6, -2.6], P: (T) => [13.2, .6, PI / 2, T.R.M.plan.D.H + 2, 1], etat: { strike: 0 }, ouvrages: [...HAUT, 'ch-char', 'ch-arcs', 'ch-vout'], date: k => [1180 + floor(k * .99), k < 1 ? .76 + k * .2 : .3],
+    n: 24, lot: 3, nb: 4, L: [['ch-vout', .33, .7265]], cherche: surCintre, places: T => { const y = T.R.M.plan.D.H - 1.7; return [[14.6, y, 2.6, 0, 1], [10.2, y, -2.4, 0, -1], [15.2, y + .3, 1.6, 0, 1], [9.8, y + .3, -1.4, 0, -1]]; }, ref: [13, 1.5], W: [10.6, -2.6], P: (T) => [13.2, .6, PI / 2, T.R.M.plan.D.H + 2, 1], etat: { strike: 0 }, ouvrages: [...HAUT, 'ch-char', 'ch-arcs', 'ch-vout'], date: k => [1180 + floor(k * .99), k < 1 ? .76 + k * .2 : .3],
     avant: () => 'Sous le toit, au sec, les cintres de Mahaut attendent. Il faut maintenant y poser la grande voûte, pierre après pierre, des deux côtés à la fois.',
     monde(R) { const s = R.s, S = R.S; S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, [...HAUT, 'ch-char', ...(s.choix.arc !== 0 || s.faits['5arc'] ? ['ch-arcs'] : [])]); S.reserve({ pierre: .1, bois: .3, chaux: .3, fer: .3, plomb: .1, taille: .3 }); },
     place(R, T) { interieur(R); const M = R.M, A = T.A = { x: 2.2, z: 4.6, a: 0 }; A.y = M.C.ground(A.x, A.z); R.chose('auge').pose(A.x, A.y, A.z, 0); T.pate = R.suit(new Tas(M, { rx: .58, rz: .30, h: .20, a: [.44, .34, .21], b: [.84, .81, .74], carre: 1, part: .28, mele: 1, seed: 3 })).pose(A.x, A.y + .10, A.z, 0).haut(.18); for (const [x, z, a] of [[14.8, 2.4, .3], [15.5, 1.7, 1.2]]) R.chose('voussoir').pose(x, .13, z, a); R.Ma.pose(7.6, .6, [12, 3]); R.qui('renaud').pose(9.8, 2.8, [7.6, .6]); R.qui('oudart').pose(12.0, 2.6, [7.6, .6]); if (R.s.choix.colin !== 1) R.qui('colin', 'colin2').pose(12.6, -1.4, [7.6, .6]); },
     async debut(R) { await R.dits(['oudart', 'Un côté, puis l’autre. Si un seul côté avance, le bois se tord.'], ['renaud', 'Et on ne lâche rien. En bas, il y a Oudart.']); },
     mots: { 3: ['oudart', 'Je ne regarde pas. Dites-moi quand c’est beau.'], 6: ['renaud', 'Elles se rejoignent presque. On pourrait se serrer la main.'] },
     etapes: [
-      { nom: 'Gâcher', ic: 'main', but: 'Gâchez du mortier, dans l’auge.', paie: 3, cap: 4, ou: T => [T.A.x, T.A.y + .5, T.A.z], fait: (R, T) => gacher(R, T.A, T.pate, 3), objet: 'seauMortier', range: (T, i) => { const x = T.A.x + 1.2 + (i % 2) * .5, z = T.A.z - .6 - floor(i / 2) * .5; return [x, T.R.M.C.ground(x, z), z, i]; }, aide: { ou: (T, i) => [T.A.x + .1, T.A.z - .95, 0], geste: 'gache', outil: 'HOE', s: 10 } },
-      leve({ roue: 1, type: 'bloc', but: 'Levez les pierres et le mortier, avec la roue.' }), pose({ but: 'Montez poser un voussoir.', geste: voussoyer, haut: 1 }),
+      gacheur(i => [1.2 + (i % 2) * .5, -.6 - floor(i / 2) * .5]),
+      leve({ roue: 1, type: 'mixte', but: 'Levez les pierres et le mortier, avec la roue.' }), pose({ but: 'Montez poser les voussoirs.', geste: voussoyer, haut: 1 }),
     ],
     aides: [
       { id: 'baudouin', j: 0, dit: 'Baudouin. Je chante toujours faux, mais sous une voûte, ça s’entendra mieux.', oui: 'Trois de sable, un de chaux !' },

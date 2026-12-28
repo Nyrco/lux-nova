@@ -106,7 +106,7 @@ export class Marche {
   clavier() {
     addEventListener('keydown', e => { if (!this.actif || e.target.closest?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return; this.k.add(e.code); if (/^Arrow/.test(e.code)) e.preventDefault(); if (/^(KeyW|KeyA|KeyS|KeyD|KeyZ|KeyQ|Arrow)/.test(e.code)) { this.chem = null; this.J.ui?.aide?.('marche'); } }); addEventListener('keyup', e => this.k.delete(e.code)); addEventListener('blur', () => { this.k.clear(); this.pts.clear(); this.j = null; });
   }
-  tourne(dx, dy, k) { this.a += dx * k; this.a = ecart(0, this.a); this.p = clamp(this.p + dy * k * .92, -1.25, 1.3); if (this.tete) this.tete = null; this.J.ui?.aide?.('regard', hypot(dx, dy) * k); }
+  tourne(dx, dy, k) { if (this.fixe) this.fixe.main = 1.4; this.a += dx * k; this.a = ecart(0, this.a); this.p = clamp(this.p + dy * k * .92, -1.25, 1.3); if (this.tete) this.tete = null; this.J.ui?.aide?.('regard', hypot(dx, dy) * k); }
   /** Branche les doigts et la souris sur la toile. À refaire quand la toile change. */
   ecoute(c) {
     const P = this.pts, on = () => this.actif && !this.fixe?.gele; this.toile = c;
@@ -150,15 +150,25 @@ export class Marche {
     const v = min(3, 1 + l * .6) * dt; this.x -= gx / l * v; this.z -= gz / l * v;
   }
   camera(C, dt) {
-    const b = calme() ? 0 : this.mu * .020, bx = cos(this.ph * PI) * b * .5, by = abs(sin(this.ph * PI)) * b, s = sin(this.a), c = cos(this.a), cp = cos(this.p), e = this.y + OEIL + by; this.sec = (this.sec || 0) + dt; C.position.set(this.x + c * bx, e, this.z - s * bx); C.lookAt(C.position.x - s * cp, e + sin(this.p), C.position.z - c * cp); C.updateMatrixWorld(); this.orbite();
+    const b = calme() ? 0 : this.mu * .020, bx = cos(this.ph * PI) * b * .5, by = abs(sin(this.ph * PI)) * b, s = sin(this.a), c = cos(this.a), cp = cos(this.p), e = this.y + OEIL + by + (this.dy = abs(this.dy || 0) < .002 ? 0 : damp(this.dy, 0, 8, dt)); this.sec = (this.sec || 0) + dt; C.position.set(this.x + c * bx, e, this.z - s * bx); C.lookAt(C.position.x - s * cp, e + sin(this.p), C.position.z - c * cp); C.updateMatrixWorld(); this.orbite();
   }
   /** Garde la caméra d'ensemble d'accord avec nos pas (ombres, sondes, distances en dépendent). */
   orbite() { const g = this.M.cam; g.c.x = g.g.x = this.x; g.c.y = g.g.y = this.y + OEIL; g.c.z = g.g.z = this.z; g.c.d = 12; }
   /** Regard tenu par une scène : { p:[x,y,z], v:[x,y,z], d: durée du mouvement }. */
   fige(p, v, d = 1.2, o = {}) { const C = this.M.P.camera, dir = this.dir; this.fixe = { p0: [C.position.x, C.position.y, C.position.z], v0: this.fixe ? this.fixe.v.slice() : [C.position.x + dir[0] * 3, C.position.y + dir[1] * 3, C.position.z + dir[2] * 3], p, v, d: calme() ? .01 : d, t: 0, ...o }; this.arrete(); }
   /** Rend le regard au joueur, là où la scène l'a laissé (ou à la place donnée). */
-  defige(x, z) { const f = this.fixe; if (!f) return; this.fixe = null; if (x != null) { const p = this.abord(x, z) || [x, z]; this.x = p[0]; this.z = p[1]; this.y = this.hauteur(...p); } const dx = f.v[0] - this.x, dz = f.v[2] - this.z; if (hypot(dx, dz) > .2) this.a = atan2(-dx, -dz); this.p = clamp(atan2(f.v[1] - this.y - OEIL, max(.3, hypot(dx, dz))), -.9, .9); this.tete = null; }
-  camFixe(dt, C) { const f = this.fixe; f.t += dt; let k = clamp(f.t / f.d); k = k * k * (3 - 2 * k); const m = (a, b) => [0, 1, 2].map(i => lerp(a[i], b[i], k)), p = m(f.p0, f.p), v = m(f.v0, f.v); const r = calme() ? 0 : .004, w = (this.sec = (this.sec || 0) + dt); C.position.set(p[0] + sin(w * .9) * r, p[1] + sin(w * 1.3) * r, p[2]); C.lookAt(v[0], v[1], v[2]); C.updateMatrixWorld(); const dx = v[0] - p[0], dz = v[2] - p[2]; this.a = atan2(-dx, -dz); this.p = atan2(v[1] - p[1], hypot(dx, dz) || .001); if (!f.loin) { this.x = damp(this.x, p[0], 6, dt); this.z = damp(this.z, p[2], 6, dt); } this.mu = damp(this.mu, 0, 8, dt); this.orbite(); }
+  defige(x, z) { const f = this.fixe; if (!f) return; this.fixe = null; if (f.libre) { /* le regard est resté au joueur : on se relève sans qu'il bouge */ const e = this.M.P.camera.position; if (x != null || f.p) { let p = this.abord(x ?? f.p[0], z ?? f.p[2]) || [x ?? f.p[0], z ?? f.p[2]]; if (x == null && f.de && !this.chemin(...p, ...f.de)) p = f.de; /* pris derrière un tas : on ressort par où l'on est venu */ this.x = p[0]; this.z = p[1]; this.y = this.hauteur(...p); } this.dy = e.y - this.y - OEIL; if (abs(this.dy) > .8) this.dy = 0; this.p = clamp(this.p, -1.25, 1.3); this.tete = null; return; } if (x != null) { const p = this.abord(x, z) || [x, z]; this.x = p[0]; this.z = p[1]; this.y = this.hauteur(...p); } const dx = f.v[0] - this.x, dz = f.v[2] - this.z; if (hypot(dx, dz) > .2) this.a = atan2(-dx, -dz); this.p = clamp(atan2(f.v[1] - this.y - OEIL, max(.3, hypot(dx, dz))), -.9, .9); this.tete = null; }
+  /** Le corps tient sa place pour un geste, mais le regard reste au joueur : les yeux suivent l'ouvrage, sauf quand il les tourne lui-même. */
+  poste(p, v, d = .4, o = {}) { const f = this.fixe; if (f?.libre && hypot(f.p[0] - p[0], f.p[1] - p[1], f.p[2] - p[2]) < .02) { f.v = v; return; } this.fige(p, v, d, { libre: 1, main: 0, vu: f?.vu || 0, de: f?.libre ? f.de : [this.x, this.z], ...o }); }
+  /** Où regardent les yeux pendant un geste libre. */
+  suitDesYeux(f, dt) {
+    const p = f.p, dx = f.v[0] - p[0], dz = f.v[2] - p[2], a = atan2(-dx, -dz), q = clamp(atan2(f.v[1] - p[1], hypot(dx, dz) || .001), -1.25, 1.3); let da = ecart(this.a, a), dp = q - this.p; if (f.main > 0) { f.vu = 1; if (!this.pts.size) f.main -= dt; return; }
+    // une fois que le joueur a regardé ailleurs, on ne ramène ses yeux que s'il ne voit plus ce qu'il fait
+    if (f.vu) { const l = innerWidth < innerHeight ? .20 : .42; da = Math.sign(da) * max(0, abs(da) - l); dp = Math.sign(dp) * max(0, abs(dp) - .34); } const k = 1 - Math.exp(-dt * (f.vu ? 3.5 : 9 * clamp(f.t / f.d, .25, 1))); this.a = ecart(0, this.a + da * k); this.p += dp * k;
+  }
+  camFixe(dt, C) { const f = this.fixe; f.t += dt; let k = clamp(f.t / f.d); k = k * k * (3 - 2 * k); const m = (a, b) => [0, 1, 2].map(i => lerp(a[i], b[i], k)), p = m(f.p0, f.p), v = m(f.v0, f.v); const r = calme() ? 0 : .004, w = (this.sec = (this.sec || 0) + dt); C.position.set(p[0] + sin(w * .9) * r, p[1] + sin(w * 1.3) * r, p[2]);
+    if (f.libre) { this.suitDesYeux(f, dt); const s = sin(this.a), c = cos(this.a), cp = cos(this.p), e = C.position; C.lookAt(e.x - s * cp, e.y + sin(this.p), e.z - c * cp); C.updateMatrixWorld(); if (!f.loin) { this.x = damp(this.x, p[0], 6, dt); this.z = damp(this.z, p[2], 6, dt); } this.mu = f.pas ? this.mu : damp(this.mu, 0, 8, dt); this.orbite(); return; }
+    C.lookAt(v[0], v[1], v[2]); C.updateMatrixWorld(); const dx = v[0] - p[0], dz = v[2] - p[2]; this.a = atan2(-dx, -dz); this.p = atan2(v[1] - p[1], hypot(dx, dz) || .001); if (!f.loin) { this.x = damp(this.x, p[0], 6, dt); this.z = damp(this.z, p[2], 6, dt); } this.mu = damp(this.mu, 0, 8, dt); this.orbite(); }
 
   // ── Corps du joueur ────────────────────────────────────────────────────────
   /** Habille le joueur. L'âge vient avec les années. */

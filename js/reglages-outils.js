@@ -39,6 +39,9 @@ export const REGLAGES_OUTILS = {
 /** Pour changer tous les prix d'un coup, en pour cent. 100 : comme écrit ci-dessous. 150 : moitié plus cher. 50 : moitié prix. */
 export const PRIX_OUVRIERS = 100;
 
+/** Le rythme des ouvriers, en pour cent (de 20 à 500). 100 : à peu près celui du joueur. 200 : deux fois plus vite. La fosse du chapitre 1 a son propre rythme. */
+export const VITESSE_OUVRIERS = 100;
+
 export const REGLAGES_OUVRIERS = {
   // ── Chapitre 1, Le cordeau ──
   // La fosse de la chapelle. Fait seul : 504 deniers.
