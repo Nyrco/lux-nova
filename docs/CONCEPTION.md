@@ -1,0 +1,86 @@
+# Lux Nova : le jeu à pied (conception, décembre 2026)
+
+Le joueur est le maître d'œuvre. Il marche sur le chantier à hauteur d'homme, parle aux gens, répond à leurs besoins,
+décide avec ce qu'on lui a appris. Le bâtiment monte pierre à pierre devant lui. L'ancienne version (gestion vue du ciel)
+est gardée dans `.cache/ancien/`.
+
+## Règles
+1. Vue à la première personne par défaut, jamais de vue du ciel. Œil à 1,64 m. Le joueur voit ses mains, ses outils, son ombre.
+2. Un écran presque vide : une tablette de cire avec UNE phrase, une manicule (main à l'encre) qui montre où aller, un bouton quand on est à portée.
+3. Une réplique = une ou deux phrases courtes. Jamais plus de trois répliques de suite sans que le joueur agisse.
+4. On commence à trois personnes, dans un pré. Un métier nouveau par chapitre, pas plus.
+5. L'étape suivante est proposée par le parlier, une fois qu'on a pratiqué. « Pas encore » est permis.
+6. Tout choix est préparé par une chose vue ou entendue plus tôt, notée au carnet (« Ce qu'on m'a dit »). On ne dit jamais « bon » ou « mauvais » : on voit la suite (fissure, retard, belle lumière). Une erreur coûte du temps et une scène de réparation, jamais la partie.
+7. Pas de jauges. Les effets passent par les gens, le bâtiment, la chronique finale. Deux exceptions, pour le travail : la bourse, et les crans sous la tablette.
+8. L'argent ne tombe jamais tout seul. Chaque geste du joueur qui sert la cathédrale est payé, et rien d'autre.
+
+## Commandes
+- Téléphone : toucher le sol = y aller ; toucher quelqu'un ou une chose = y aller et agir ; pouce gauche glissé = marcher ; glisser ailleurs = regarder ; un bouton d'action à portée.
+- Ordinateur : ZQSD/WASD/flèches, souris pour regarder, E ou Espace ou clic pour agir, C pour le carnet.
+
+## Boucle d'un chapitre
+Arrivée (30 s) → besoins des gens, deux ou trois visibles à la fois, dans l'ordre qu'on veut → à chaque besoin réglé l'ouvrage monte sous les yeux →
+une décision → le parlier propose la suite → ellipse (page de chronique) → chapitre suivant.
+
+## Personnages
+Oudart, vieux parlier (meurt au chapitre 8). Colin, neuf ans au début, apprenti, grandit et finit maître. Thibaud, chanoine. Perrin, puisatier.
+Aélis, mortelière. Renaud, tailleur de pierre. Guérin, forgeron. Mahaut, charpentière (veuve qui tient l'atelier). Héloïse, verrière. Gautier, évêque. Lambert, sculpteur.
+
+## Chapitres
+1 Le cordeau (1163, aube ; pré, vieille église) · 2 Les fondations · 3 Les murs · 4 Les arcs · 5 Le toit et la voûte · 6 La lumière (vitraux, première messe)
+7 Le transept et la nef : au soir du 2 avril 1196 le maître, dont la vue baisse, donne son carnet à Colin. Dès lors le joueur EST Colin (`s.qui='colin'`), Jehanne est son apprentie · 8 La façade · 9 Les cloches · 10 La dédicace (visite, chronique).
+
+### Chapitre 8, La façade (1199-1215)
+1 « La première » (avril 1199, début d'après-midi, le soleil sur la façade) : Jehanne réveille Colin, sa pierre au seau est la première du mur ; arrivée de Lambert ; trois personnes disent ce qu'elles veulent voir au-dessus de la porte ; choix `porte` (0 Jugement, 1 Vierge, 2 mois), éclairé par la vieille pierre gardée au chapitre 7.
+2 « Les têtes » (1203) : Lambert n'a plus d'idées de nez ; on cherche un prophète (`tete`) et une reine (`reine`) parmi les gens ; on sculpte soi-même un visage ; règle « on ôte, on ne remet pas » ; choix du dernier coup au nez (`nez`).
+3 « Le trou » (1207) : le cercle de tonneau entier tient, entamé il s'ouvre ; trois cercles tracés au sol en vraie grandeur, `rose` 0 petit, 1 bon, 2 trop grand (mord l'arc : réparation) ; la roue de pierre montée à blanc par terre.
+4 « Le banc » (décembre 1209) : Oudart et le vieux maître hissés sur leur banc devant la façade, la ville sous la neige.
+4 bis « Le dégel » (hiver 1208) : la rose posée trop tôt sur mortier gelé s'effondre (`casse`), ou l'on attend ; le décintrement.
+5 « Quarante » (mars 1210) : Oudart est mort assis, au soleil ; on compte les assises, on grave sa marque « vers quarante » (`marque` 0 pige, 1 banc).
+6 « Rouge » (juin 1215) : portail peint, on peint les yeux ; la lumière de la rose avance sur le sol, on assoit le vieux maître là où elle va passer.
+Notes : avant (on sculpte à terre), nez, cercle.
+
+### Chapitre 9, Les cloches (1219, 1221 si la rose est tombée ; un an de plus si la cloche est refondue)
+Josse, fondeur sourd, et sa fille Aude passent d'une ville à l'autre avec deux clochettes d'essai.
+1 « Le fondeur » (avril) : frapper les deux clochettes, demander aux gens ce qu'ils entendent encore ; choix `voix` (0 grave, 1 claire).
+2 « La terre » : la planche tourne, la fausse cloche en terre puis en suif ; le nom (`nom` 0 Oudarde, 1 Ameline, 2 Marie), une lettre à l'envers (`lettre`).
+3 « Le bronze » : trois barres d'essai (note `bronze`), les dons de la ville (`faits` 9pot, 9diner, 9grelot), compter l'étain sur la table (`etain` 1-5, `bronze` 0 trop de cuivre, 1 juste, 2 trop d'étain) ; histoire du « clac » (note `froid`).
+4 « La coulée » (nuit) : danse sur la fosse, flamme verte, percée, coulée (`fossette` si l'on déborde).
+5 « Trois jours » : l'évêque est pressé ; `froid` 0 on attend, 1 on creuse tout de suite (fêlée) ; ôter la croûte, premier coup.
+6 « La refonte » (seulement si la cloche est ratée) : on la casse, on recompte, un an passe (`faits['9refonte']`).
+7 « La montée » (septembre) : combien d'hommes dans les roues (note `roue` du chapitre 4), retenir la cloche à la corde (note `branle`).
+8 « Le branle » : la cage de chêne à un doigt du mur (`coins` 0 on laisse le vide, 1 on cale : le mortier tombe), sonner en cadence, départ du vieux maître vers le soir.
+
+### Chapitre 10, La dédicace (juin 1230, un à trois ans plus tard selon les accidents ; puis six ans après)
+Le joueur est Colin, 76 ans, puis Jehanne. Une seule question revient : « C'est qui… ? ».
+1 « La douzième croix » (après-midi, le 20 juin) : Oudin réveille Colin comme Colin réveillait le maître ; trois murs nus, trois avis ; `croix` 0 près de la porte (ça souffle), 1 sur la première pierre, 2 dans le coin froid ; tracer la croix au clou, à la corde, au rouge.
+2 « Pour qui ? » (nuit) : cinq chandelles, cinq réponses (`dit`, une par personne), le feu repris à celle d'Oudart, la dalle du maître sous son drap, onze flammes vues de la croisée. La douzième attend.
+3 « On frappe » (matin) : verser la cendre, trois coups, `entrez` 0 on demande qui c'est, 1 on crie « Entrez », tourner le fléau, l'évêque écrit l'alphabet.
+4 « Cinq lettres » (soir) : chercher dans la cendre les lettres de COLIN, les écrire du doigt sous la rose, donner le carnet, s'asseoir à la place du maître, fermer les yeux.
+5 « C'est qui, Colin ? » (six ans après) : le joueur est Jehanne ; la petite récite, chandelle après chandelle, ce que le joueur a répondu la nuit de la scène 2 ; il allume la douzième ; elle lit le nom gravé, et c'est presque le sien. Dernière image : le pré du premier matin.
+Fin : une page faite des choix, une page aujourd'hui, les crédits. Promenade du soir : chaque chandelle redit une phrase de la personne.
+
+## Le travail payé (entre les scènes)
+Vingt travaux couvrent tout l'édifice, de la fouille du chœur au beffroi. Un travail = 5 à 14 unités ; une unité = 2 ou 3 étapes à la chaîne (tailler, lever, poser). `js/recit/travail.js` fait marcher la chaîne, `travaux.js` et `travaux2.js` disent ce qu'on fait, `chaine.js` et `metiers*.js` portent les gestes.
+Le joueur peut tout faire seul : c'est long. Pour engager, il va au tableau : une affiche par personne, son métier dessiné, son prix. Il touche « Engager », paie, l'affiche est arrachée et la personne arrive à pied. L'aide engagé tient son étape jusqu'à la fin du travail ; ce qu'il fait n'est pas payé au joueur. Personne ne vient se proposer tout seul.
+Paie : 2 à 12 deniers par geste, plus haut d'un chapitre à l'autre (`gages`). Prix des gens : écrits un par un dans `js/reglages-outils.js` (au départ, 45, 58 puis 70 centièmes de ce que rapporte le travail entier fait seul), avec un réglage général en pour cent. Engager est un vrai choix : on ne peut pas payer tout le monde. Les gestes de l'histoire paient 2 deniers, sauf les scènes `gratuit` (la mort d'Oudart, la messe, la sonnerie, la dédicace).
+Un travail commence avant la scène qui le montre (`travail:` sur la scène ou sur le chapitre), et il se garde à chaque unité.
+
+## La chapelle de la pointe (chapitre un)
+Premier bâtiment, entier et petit : la chapelle d'axe, tout au bout du chœur. Le joueur la creuse, la fonde, la monte, ouvre sa porte et y allume la première chandelle. Une cloison de planches ferme l'arc ; elle tombe quand le chœur arrive (chapitre trois) et la chapelle devient la pointe de la cathédrale. Ouvrages `cx-fond`, `cx-murs`, `cx-sol`. Le chapitre deux ne commence qu'après ; la grande fosse du chœur, elle, est creusée par trente hommes payés par le chapitre.
+Anciennes parties : `migre` (etat.js) donne la chapelle toute bâtie à qui a passé le chapitre un.
+
+## La fouille (toute la fosse, bloc par bloc)
+`js/world/terre.js` : 84 cases de 70 cm sur trois lits, 252 blocs, une rampe, un tas. Un coup de bêche enlève un bloc entier, parois droites, sans miettes ; le gravier paraît au fond. Un trait de chaux montre ce que le prochain coup prendra. État gardé : `s.fosse` {l : profondeur de chaque case, v : blocs versés, b : blocs dans le panier}.
+`js/recit/fouille.js` : les gestes, et les outils (`OUTILS`) : bêche au fer large, bêche au fer trempé, grande corbeille, brouette. Prix et puissance se règlent dans `js/reglages-outils.js`, nulle part ailleurs ; les phrases de l'échoppe en découlent. 1 denier par bloc creusé, 1 par bloc versé : 504 en tout. Seul et sans outil, 27 minutes ; avec outils et aides, 13.
+`js/recit/echoppe.js` : l'échoppe de Basile le taillandier, entre la fosse et la ville. `js/recit/embauche.js` : le tableau d'affiches. Les deux ouvrent le même panneau (`etal`, parchemin.js).
+
+## Les matières
+Huit surfaces photographiées (Poly Haven, domaine public ; auteurs et retouches dans `assets/matieres/SOURCES.md`) : chemin, terre, pierre, bois, pavé, moellon, chaume, enduit. `tools/matieres.py` les prépare, `js/gfx/photos.js` les charge dans une seule texture à étages, `PHOTO` (`js/gfx/glsl.js`) les lit : `photo(PIERRE, uv)` rend une teinte rapportée à sa moyenne, un relief et une hauteur. Le ton reste celui du jeu ; la photo donne le détail, et s'efface au loin.
+Téléphone : textures serrées en ASTC, 10 Mo pour les huit ; les visages le sont aussi (1,3 Mo au lieu de 8), si bien que le jeu ne prend pas plus de mémoire qu'avant. Finesse retenue : 1024 points par carreau, parce qu'un téléphone affiche au plus 300 à 430 points par mètre. Réseau lent : on entre au bout de trente secondes, les matières se posent en arrivant.
+
+## Technique
+`js/recit/etat.js` état du chantier lu par `Monde.chantier` ; `marche.js` marche, collisions, chemins, corps du joueur ; `acteurs.js` personnages ;
+`objets.js` choses à porter ; `moteur.js` scènes (fonctions asynchrones, reprise au début de la scène) ; `gestes.js` gestes à la première personne ; `chap*.js` textes et scènes.
+`js/ui/parchemin.js` interface. Zones de l'édifice bâties à la demande, au changement de chapitre. Téléphone : moins de 150 Mo de mémoire graphique.
+Sauvegarde à part (`luxnova.recit`), à chaque début de scène. Les anciennes parties restent intactes mais ne se reprennent pas ici.

@@ -1,0 +1,187 @@
+// RÉGLAGES DU JEU : les outils du taillandier, puis les ouvriers du tableau (plus bas)
+//
+// Changez seulement les nombres. La virgule s'écrit avec un point : 2.4
+// Un nombre hors des limites est ramené à la limite la plus proche.
+//
+// ═══ 1. LES OUTILS ═══
+//
+//   prix      ce que l'outil coûte, en deniers                              (de 1 à 9999)
+//   blocs     pour une bêche : les blocs de terre ôtés d'un seul coup       (de 1 à 12)
+//             pour un panier : les blocs de terre portés à chaque voyage    (de 1 à 60)
+//   secondes  la durée d'un coup de bêche ; plus petit = plus rapide        (de 1 à 10)
+//
+// Pour doser les prix : la fosse entière fait 252 blocs. Chaque bloc creusé rapporte 1 denier, et 1 autre une fois versé
+// sur le tas : 504 deniers en tout, si l'on fait tout soi-même.
+//
+// Une bêche ne prend jamais plus de terre qu'il ne reste de place dans le panier.
+// Les phrases de l'échoppe (« Deux blocs de terre d'un coup ») suivent ces nombres toutes seules.
+
+export const REGLAGES_OUTILS = {
+  // Les bêches
+  beche:          {           blocs: 1,  secondes: 3.6 }, // celle du départ
+  becheFerLarge:  { prix: 25, blocs: 2,  secondes: 3.0 }, // 1re amélioration
+  becheFerTrempe: { prix: 70, blocs: 3,  secondes: 2.4 }, // 2e amélioration
+
+  // Les paniers
+  panier:          {           blocs: 4 },  // celui du départ
+  grandeCorbeille: { prix: 30, blocs: 8 },  // 1re amélioration
+  brouette:        { prix: 80, blocs: 16 }, // 2e amélioration
+};
+
+// ═══ 2. LES OUVRIERS ═══
+//
+// Le prix qu'il faut payer, une seule fois, pour engager quelqu'un jusqu'à la fin de l'ouvrage (de 1 à 9999 deniers).
+// « Fait seul » : ce que l'ouvrage entier rapporte à qui fait tout de ses mains. C'est le bon repère pour doser :
+// au départ, le premier ouvrier coûte un peu moins de la moitié de cette somme, le troisième un peu plus des deux tiers.
+// La même personne peut avoir un prix différent d'un ouvrage à l'autre.
+
+/** Pour changer tous les prix d'un coup, en pour cent. 100 : comme écrit ci-dessous. 150 : moitié plus cher. 50 : moitié prix. */
+export const PRIX_OUVRIERS = 100;
+
+export const REGLAGES_OUVRIERS = {
+  // ── Chapitre 1, Le cordeau ──
+  // La fosse de la chapelle. Fait seul : 504 deniers.
+  fosse: {
+    gontier:    120, // bêche
+    ermengarde: 150, // porte la terre
+    odon:       190, // bêche
+  },
+  // Les fondations de la chapelle. Fait seul : 168 deniers.
+  socle: {
+    baudouin:   75, // gâche le mortier
+    herve:      95, // porte
+  },
+  // Les murs de la chapelle. Fait seul : 288 deniers.
+  pointe: {
+    thierry:    130, // taille
+    guibert:    165, // tire la corde
+    garin:      200, // pose
+  },
+
+  // ── Chapitre 2, Les fondations ──
+  // Les fondations du chœur. Fait seul : 252 deniers.
+  fondations: {
+    baudouin:   115, // gâche le mortier
+    herve:      145, // porte
+    ysabeau:    175, // porte les seaux
+  },
+
+  // ── Chapitre 3, Les murs ──
+  // Le bas des murs. Fait seul : 320 deniers.
+  murs: {
+    thierry:    145, // taille
+    mathilde:   185, // porte
+    garin:      225, // pose
+  },
+  // Le haut des murs. Fait seul : 288 deniers.
+  hauts: {
+    thierry:    130, // taille
+    guibert:    165, // tire la corde
+    garin:      200, // pose
+  },
+
+  // ── Chapitre 4, Le bois et la pierre ──
+  // Les voûtes basses. Fait seul : 288 deniers.
+  basses: {
+    mathilde:   130, // porte
+    aubry:      165, // monte les charges à la roue
+    garin:      200, // pose
+  },
+  // Les tribunes. Fait seul : 400 deniers.
+  tribunes: {
+    thierry:    180, // taille
+    pernelle:   230, // monte les charges à la roue
+    garin:      280, // pose
+  },
+
+  // ── Chapitre 5, Le toit et la voûte ──
+  // La charpente. Fait seul : 320 deniers.
+  charpente: {
+    foulques:   145, // équarrit
+    pernelle:   185, // monte les charges à la roue
+    anselme:    225, // cheville
+  },
+  // Le toit de plomb. Fait seul : 252 deniers.
+  plomb: {
+    herve:      115, // porte
+    pernelle:   145, // monte les charges à la roue
+    alix:       175, // couvre
+  },
+  // Les grandes voûtes. Fait seul : 320 deniers.
+  ogives: {
+    baudouin:   145, // gâche le mortier
+    aubry:      185, // monte les charges à la roue
+    garin:      225, // pose
+  },
+
+  // ── Chapitre 6, La lumière ──
+  // Le verre à l’atelier. Fait seul : 336 deniers.
+  verre: {
+    clemence:   150, // coupe le verre
+    robin:      195, // met en plomb
+    ysabeau:    235, // porte
+  },
+  // Les vitraux à poser. Fait seul : 288 deniers.
+  vitraux: {
+    mathilde:   130, // porte
+    guibert:    165, // tire la corde
+    clemence:   200, // scelle
+  },
+  // Le dallage. Fait seul : 252 deniers.
+  dallage: {
+    baudouin:   115, // gâche le mortier
+    herve:      145, // porte
+  },
+
+  // ── Chapitre 7, Le transept et la nef ──
+  // Le transept. Fait seul : 720 deniers.
+  transept: {
+    colas:      325, // taille
+    pernelle:   420, // monte les charges à la roue
+    martin:     505, // pose
+  },
+  // La nef. Fait seul : 800 deniers.
+  nef: {
+    bastien:    360, // gâche le mortier
+    agnes:      465, // monte les charges à la roue
+    martin:     560, // pose
+  },
+  // Les fondations de la façade. Fait seul : 336 deniers.
+  facade: {
+    bastien:    150, // gâche le mortier
+    odette:     195, // porte
+    agnes:      235, // porte les seaux
+  },
+
+  // ── Chapitre 8, La façade ──
+  // Les portails. Fait seul : 770 deniers.
+  portails: {
+    colas:      345, // sculpte
+    agnes:      445, // monte les charges à la roue
+    martin:     540, // pose
+  },
+  // Le mur de la façade. Fait seul : 800 deniers.
+  couchant: {
+    lucie:      360, // taille
+    renart:     465, // monte les charges à la roue
+    martin:     560, // pose
+  },
+  // La grande rose. Fait seul : 770 deniers.
+  rose: {
+    lucie:      345, // sculpte
+    renart:     445, // monte les charges à la roue
+    martin:     540, // pose
+  },
+  // Les tours. Fait seul : 864 deniers.
+  tours: {
+    odette:     390, // porte
+    agnes:      500, // monte les charges à la roue
+    martin:     605, // pose
+  },
+  // La charpente des cloches. Fait seul : 720 deniers.
+  beffroi: {
+    tiphaine:   325, // équarrit
+    renart:     420, // monte les charges à la roue
+    gilles:     505, // cheville
+  },
+};
