@@ -13,7 +13,7 @@ import astc_encoder as ae
 N, SRC, OUT = 1024, '.cache/scans/', 'assets/matieres/'
 # nom, dossier, part de l'éclairement large retirée, force du relief
 M = [('chemin', 'rocky_trail', .8, 1.), ('terre', 'brown_mud_dry', .75, 1.), ('pierre', 'worn_rock_natural_01', .9, 1.), ('bois', 'rough_wood', .8, 1.),
-     ('pave', 'cobblestone_floor_04', .7, 1.), ('moellon', 'medieval_blocks_05', .6, 1.), ('chaume', 'reed_roof_04', .85, 1.), ('enduit', 'medieval_wall_01', .45, 1.)]
+     ('pave', 'cobblestone_floor_04', .7, 1.), ('moellon', 'medieval_blocks_05', .6, 1.), ('chaume', 'reed_roof_04', .85, 1.), ('enduit', 'medieval_wall_01', .45, 1.), ('fer', 'rust_coarse_01', .95, 1.6), ('manche', 'fine_grained_wood', .9, 1.4)]
 lire = lambda p: np.asarray(Image.open(p))
 def srgb(x): x = x / 255.; return np.where(x <= .04045, x / 12.92, ((x + .055) / 1.055) ** 2.4)
 def moitie(a):
@@ -22,7 +22,9 @@ def taille(a, h, w):  # agrandit ou réduit, bande par bande, en flottants
     return np.stack([np.asarray(Image.fromarray(a[..., i].astype(np.float32), 'F').resize((w, h), Image.LANCZOS)) for i in range(a.shape[2])], 2)
 def charge(d):
     alb = srgb(lire(f'{SRC}{d}/Diffuse.jpg')[..., :3].astype(np.float32)); n = lire(f'{SRC}{d}/nor_gl.jpg')[..., :3].astype(np.float32) / 127.5 - 1; arm = lire(f'{SRC}{d}/arm.jpg')[..., :3].astype(np.float32) / 255
-    h = lire(f'{SRC}{d}/Displacement.png').astype(np.float32); h = h if h.ndim == 2 else h[..., 0]; lo, hi = np.percentile(h, [.5, 99.5]); h = np.clip((h - lo) / (hi - lo), 0, 1); n[..., 1] *= -1  # v descend
+    if os.path.exists(f'{SRC}{d}/Displacement.png'): h = lire(f'{SRC}{d}/Displacement.png').astype(np.float32); h = h if h.ndim == 2 else h[..., 0]
+    else: h = alb.mean(2); h = gaussian_filter(h, 1, mode='wrap') / gaussian_filter(h, 40, mode='wrap')  # pas de hauteur mesurée : les creux sont sombres
+    lo, hi = np.percentile(h, [.5, 99.5]); h = np.clip((h - lo) / (hi - lo), 0, 1); n[..., 1] *= -1  # v descend
     return np.concatenate([alb, n[..., :2], h[..., None], arm[..., :2]], 2)  # r v b, nx ny, hauteur, creux, rugosité
 def raccord(a, r0, r1, f):  # garde les lignes r0..r1 et les fait se rejoindre par un fondu de f lignes
     b = a[r0:r1]; L = len(b) - f; k = np.linspace(0, 1, f)[:, None, None]; k = k * k * (3 - 2 * k); o = b[:L].copy(); o[:f] = b[:f] * k + b[L:L + f] * (1 - k); return o
@@ -30,13 +32,15 @@ def marteau(n, g=np.random.default_rng(5)):  # coups du marteau taillant : sillo
     y, x = np.mgrid[0:n, 0:n] / n; bruit = lambda s, g: (lambda q: (q - q.mean()) / q.std())(gaussian_filter(g.standard_normal((n, n)).astype(np.float32), s, mode='wrap'))
     p = x * 71 + y * 93 + bruit(60, g) * .55 + bruit(16, g) * .16; s = p % 1; h = np.minimum(s / .30, (1 - s) / .55); h = np.clip(h, 0, 1); h = h * h * (3 - 2 * h)
     return h * np.clip(.62 + bruit(34, g) * .34, 0, 1) * np.clip(.75 + bruit(9, g) * .25, 0, 1)
-VIF = {'pierre': .6, 'enduit': .35, 'moellon': .7, 'chemin': .85}  # ce qu'on garde des écarts de couleur de la photo
+VIF = {'pierre': .6, 'enduit': .35, 'moellon': .7, 'chemin': .85, 'fer': .45, 'manche': .8}  # ce qu'on garde des écarts de couleur de la photo
 def prepare(nom, d, plat, relief):
     a = charge(d)
-    if nom == 'bois': a = a.transpose(1, 0, 2)[..., [0, 1, 2, 4, 3, 5, 6, 7]]  # le fil du bois court le long de u
+    if nom in ('bois', 'manche'): a = a.transpose(1, 0, 2)[..., [0, 1, 2, 4, 3, 5, 6, 7]]  # le fil du bois court le long de u
     if nom == 'chaume': a = taille(raccord(a, 330, 2040, 420), 2048, 2048)
     a = moitie(a) if a.shape[0] == 2 * N else taille(a, N, N); c = np.clip(a[..., :3], 1e-4, 1)
     moy = c.mean((0, 1)); L = gaussian_filter(c.mean(2), N * .11, mode='wrap'); c = c * ((L.mean() / L) ** plat)[..., None]
+    if nom == 'fer':  # des plaques de rouille larges, on ne garde que la peau du métal : grain, rayures, piqûres
+        c = c / np.clip(np.stack([gaussian_filter(c[..., i], 42, mode='wrap') for i in range(3)], 2), 1e-4, None) * c.mean((0, 1))
     if nom == 'pave':  # l'herbe des joints reprend un ton de terre
         v = np.clip((c[..., 1] / c[..., 0] - .84) * 9, 0, 1) * np.clip((.74 - c[..., 2] / c[..., 1]) * 6, 0, 1); v = gaussian_filter(v, 1.2, mode='wrap')[..., None]; c = c * (1 - v) + c.mean(2)[..., None] * np.array([1.34, .98, .68]) * .92 * v
     if nom == 'pierre':  # la pierre sort de la loge : pas de lichen, mais les coups du marteau taillant

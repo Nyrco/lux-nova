@@ -133,12 +133,50 @@ void main(){vec3 prm;mat4 M=objM(prm);vec4 w=M*vec4(position,1.);float a=lay(prm
  vP=w.xyz;vN=mat3(M)*normal.xyz;vE=aEdge*4.;vI=aInfo;vI.x=fract(aInfo.x/255.+prm.y*7.137);vA=a*prm.z;
 #endif
  gl_Position=projectionMatrix*viewMatrix*w;}`,
-    frag: /* glsl */`in vec3 vP,vN;in vec4 vE;flat in vec4 vI;in float vA;
+    frag: (o.objet ? '#define OBJET\n' : '') + /* glsl */`in vec3 vP,vN;in vec4 vE;flat in vec4 vI;in float vA;
 uniform sampler2D tNoise;uniform float uAge,uForces,uLit;
+#ifdef OBJET
+in vec3 vL;flat in float vF;
+// Ce qui se tient à la main se regarde à cinquante centimètres : photos serrées, arêtes adoucies, usure. Tout suit l'objet, rien ne glisse quand il bouge.
+/** Dans le fil : le long du plus grand côté d'une planchette, le long d'un manche. */
+vec2 fil(){return abs(vE.z-1.)+abs(vE.w-1.)>.002&&vE.y+vE.w>vE.x+vE.z?vE.yx:vE.xy;}
+/** Arêtes abattues de quelques millimètres. */
+vec3 arete(vec3 N,float r){vec2 b=vec2(smoothstep(r,0.,vE.z)-smoothstep(r,0.,vE.x),smoothstep(r,0.,vE.w)-smoothstep(r,0.,vE.y));return dot(b,b)>0.?bump(N,vP,vE.xy,b,.85):N;}
+/** Osier tressé : des brins de neuf millimètres qui passent devant un montant, derrière le suivant. */
+void osier(vec2 e,float dl,inout vec3 a,inout vec3 N,inout float ao){
+  vec2 q=e*vec2(37.,112.);float f=max(fwidth(q.y),fwidth(q.x)),lw=sat(1.6-f*1.5),row=floor(q.y),fy=fract(q.y)*2.-1.,x=q.x+mod(row,2.),ov=cos(3.14159*x),c=sqrt(max(0.,1.-fy*fy*.92)),h=hash12(vec2(row,floor((x+1.)*.5)));
+  Ph w=photo(MANCHE,vec2(e.x*2.1+h*3.,e.y*5.+h));vec3 br=mix(vec3(.40,.275,.135),vec3(.63,.475,.27),h*.75+.25*fract(h*7.3))*teinte(w,.8)*(.30+.70*c)*(.60+.40*ov);
+  float m=smoothstep(.42,.16,abs(fract(q.x+.5)-.5))*smoothstep(-.25,-.8,ov);br=mix(br,vec3(.36,.25,.13)*(.55+.45*h),m*.8);
+  a=mix(vec3(.385,.275,.145),br,lw);ao*=mix(1.,.55+.45*c,lw);N=bump(N,vP,e,vec2(sin(3.14159*x)*.55,fy*.95)*lw+w.n*.5,dl);}
+#endif
 void main(){
   vec3 V=normalize(cameraPosition-vP);vec3 Ng=normalize(vN);if(!gl_FrontFacing)Ng=-Ng;float dist=length(cameraPosition-vP);int mat=int(vI.y+.5);float rn=vI.x,r2=fract(rn*57.31),r3=fract(rn*131.7);
-  vec4 nz=texture(tNoise,vP.xz*.05+vP.y*vec2(.03,.041));vec3 N=Ng;vec3 a;float rough=.8,f0=.04,metal=0.,em=0.;float dl=clamp(1.5-dist*.02,0.,1.);float ao=vI.z/255.;
+  
+#ifdef OBJET
+  vec4 nz=texture(tNoise,vL.xz*.9+vL.y*vec2(.53,.71)+rn*3.);bool fin=vF>.5;
+#else
+  vec4 nz=texture(tNoise,vP.xz*.05+vP.y*vec2(.03,.041));
+#endif
+  vec3 N=Ng;vec3 a;float rough=.8,f0=.04,metal=0.,em=0.;float dl=clamp(1.5-dist*.02,0.,1.);float ao=vI.z/255.;
   float ed=min(min(vE.x,vE.y),min(vE.z,vE.w));float up=Ng.y;
+
+#ifdef OBJET
+  if(fin&&mat==0&&(vI.w<.5||vI.w>2.5)){ // manches et planchettes : bois lissé par la main, crasse dans les creux. 3 : fil debout ; 4 : douelles d'un seau
+    vec2 e=vI.w>2.5?vE.yx:fil(),uv=e*vec2(1.9,2.3)+vec2(r2*7.,r3*5.);float dv=1.,jn=0.;
+    if(vI.w>3.5){float s=(vE.x-1.)*13.5,k=floor(s);dv=hash11(k+rn*40.);uv+=vec2(dv*3.7,dv*9.1);jn=1.-smoothstep(.0,.055+fwidth(s),min(fract(s),1.-fract(s)));}
+    Ph w=photo(MANCHE,uv),g=photo(BOIS,e*vec2(1.1,3.1)+vec2(r3*3.,r2*9.));float cr=smoothstep(.40,.74,nz.x*.65+nz.w*.35);
+    a=mix(vec3(.40,.262,.140),vec3(.535,.375,.215),.2+.6*r3)*(.84+.28*rn)*(vI.w>3.5?.78+.44*dv:1.);a*=teinte(w,1.)*teinte(g,.45);a*=mix(vec3(1.),vec3(.60,.52,.45),cr*.75);
+    N=arete(Ng,.0035);N=bump(N,vP,e,w.n+g.n*.35,1.25*dl);rough=.74-.16*(1.-cr);f0=.045;ao*=(.72+.28*smoothstep(0.,.35,w.h))*(1.-.75*jn);a*=1.-.55*jn;a*=mix(.80,1.,smoothstep(0.,.004,ed));}
+  else if(fin&&mat==3){ // fer forgé : peau noire de la forge, rouille dans les creux, arêtes et tranchant polis par le travail. 5 : vE.y part du tranchant
+    vec2 uv=vE.xy*2.3+vec2(r2,r3)*5.;Ph w=photo(FER,uv),g=photo(FER,uv.yx*3.7+.31);float l=lum(w.t),l2=lum(g.t),ro=smoothstep(.50,.82,nz.x*.62+nz.z*.38+(1.-l)*.32);
+    float po=smoothstep(.007,.0,ed+(1.-l2)*.003)*.75;if(vI.w>4.5)po=max(po,smoothstep(.105,.012,vE.y+(nz.y-.5)*.075+(1.-l)*.022));po*=1.-ro*.6;
+    a=mix(vec3(.150,.142,.135),vec3(.235,.112,.050),ro*.80)*mix(.45,1.,l)*(.72+.34*l2);a=mix(a,vec3(.44,.425,.405)*(.62+.42*l*l2),po);
+    N=arete(Ng,.0045);N=bump(N,vP,uv,w.n*1.5+g.n.yx*.7,mix(1.5,.75,po)*dl);f0=mix(.055,.30,po);metal=mix(.18,.80,po)*(1.-ro*.7);rough=mix(.66,.40,po)+ro*.16-.10*(l-1.);ao*=.80+.20*w.h;}
+  else if(fin&&mat==22){if(vE.x<.999&&vE.w>.999){float s=vE.x*46.+vE.y*(1./.069)*2.,f=fract(s)*2.-1.,c=sqrt(max(0.,1.-f*f*.9)),h=hash11(floor(s)+rn*20.);Ph w=photo(MANCHE,vec2(s*.06,vE.x*3.));a=mix(vec3(.36,.245,.12),vec3(.56,.415,.23),h)*(.34+.66*c)*teinte(w,.7);N=bump(Ng,vP,vE.xy,vec2(f,f*.6)*.8,dl);ao*=.6+.4*c;}else osier(vE.xy,dl,a,N,ao);rough=.80;}
+  else if(fin&&mat==8){vec2 q=vE.xy*620.;float lw=sat(1.4-max(fwidth(q.x),fwidth(q.y))*.6);vec4 p=texture(tNoise,vE.xy*vec2(2.3,1.6)+rn),p2=texture(tNoise,vE.xy*vec2(6.1,4.7)+r2);a=mix(vec3(.60,.525,.385),vec3(.475,.40,.275),p.x)*(1.+.16*lw*sin(q.x)*sin(q.y))*(.80+.40*p2.w);N=bump(Ng,vP,vE.xy,(p.xz-.5)*1.7+(p2.xz-.5)*.9,.9*dl);rough=.96;}
+  else if(fin&&mat==20){vec2 q=vE.xy*2.6+vec2(r2,r3)*3.;Ph w=photo(FER,q);vec4 p=texture(tNoise,vE.xy*3.7+rn);float l=lum(w.t);a=mix(vec3(.215,.118,.062),vec3(.375,.225,.120),p.x)*mix(.6,1.,l)*(.84+.3*rn);N=arete(Ng,.005);N=bump(N,vP,q,w.n+(p.xz-.5)*1.1,1.1*dl);rough=.60+.12*p.w;f0=.045;}
+  else
+#endif
   if(mat==0){vec2 uv=vec2(vE.x*.80+r2*7.,vE.y*1.30+r3*5.);Ph w=photo(BOIS,uv);a=mix(vec3(.43,.295,.165),vec3(.575,.425,.255),.25+.5*r3)*(.80+.34*rn);a=mix(a,vec3(.335,.31,.275),uAge*.55*(1.-uIndoor));a*=teinte(w,.90);N=bump(Ng,vP,uv,w.n,1.15*dl);a*=mix(.62,1.,smoothstep(0.,.018,ed));rough=.82;if(vI.w>1.5){vec4 b=texture(tNoise,vP.xy*.9+vP.z*.7+rn);float q=vE.x*58.+b.x*3.,l=abs(fract(q)-.5)*2.;a=mix(vec3(.60,.455,.29),vec3(.40,.275,.155),smoothstep(.55,.98,l)*.75)*(.86+.22*b.y);a=mix(a,a*vec3(.80,.70,.62),smoothstep(.16,.05,vE.x));a=mix(vec3(.10,.08,.062),a,smoothstep(.012,.024,vE.y));N=Ng;rough=.88;}else if(vI.w>.5){a*=vec3(.50,.43,.37);rough=.66;}}
   else if(mat==1){float ox=nz.x*.6+texture(tNoise,vP.xz*.31+vP.y*.23).x*.5;a=mix(vec3(.285,.31,.345),vec3(.52,.545,.565),smoothstep(.35,.8,ox))*(.86+.24*rn);float dk=smoothstep(.0,.05,ed);a*=mix(.55,1.,dk);N=normalize(Ng+(vec3(nz.x,nz.y,nz.z)-.5)*.10+(vec3(rn,r2,r3)-.5)*.05);rough=.50+.18*ox;f0=.20;metal=.25;}
   else if(mat==2&&vI.w>.5){vec2 q=vec2(vP.x+vP.z,vP.y);q=q*vec2(.8,1.3)+rn;Ph w=photo(BOIS,q);a=mix(vec3(.38,.27,.165),vec3(.30,.28,.25),uAge*.6)*w.t;N=bump(Ng,vP,q,w.n,dl);rough=.88;}

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Matières photographiées sur de vrais murs et de vrais chemins (Poly Haven, domaine public ; voir assets/matieres/SOURCES.md).
 // Toutes tiennent dans une seule texture à étages, deux étages par matière, dans l'ordre de cette liste (le nuanceur suit le même : glsl.js, PHOTO).
-export const MATIERES = ['chemin', 'terre', 'pierre', 'bois', 'pave', 'moellon', 'chaume', 'enduit'];
+export const MATIERES = ['chemin', 'terre', 'pierre', 'bois', 'pave', 'moellon', 'chaume', 'enduit', 'fer', 'manche'];
 const DOS = 'assets/matieres/', ASTC = 'WEBGL_compressed_texture_astc', ETAGES = MATIERES.length * 2, pause = ms => new Promise(r => setTimeout(r, ms));
 /** Un fichier du jeu. Une coupure de réseau se retente. */
 const cherche = async (f, n = 3) => { for (let i = 1; ; i++) try { const r = await fetch(f); if (!r.ok) throw new Error(f + ' : ' + r.status); return r; } catch (e) { if (i >= n) throw e; await pause(500 * i); } };

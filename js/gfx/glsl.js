@@ -180,12 +180,13 @@ vec4 shadeA(Surf s,vec4 am){
 }
 vec4 shade(Surf s){return shadeA(s,ambientAt(s.P,s.N));}
 // Repère tangent dérivé (relief sans tangentes précalculées)
-vec3 bump(vec3 N,vec3 P,vec2 uv,vec2 nxy,float k){
-  vec3 dp1=dFdx(P),dp2=dFdy(P);vec2 du1=dFdx(uv),du2=dFdy(uv);
+vec3 bumpG(vec3 N,vec3 P,vec2 du1,vec2 du2,vec2 nxy,float k){
+  vec3 dp1=dFdx(P),dp2=dFdy(P);
   vec3 p2=cross(dp2,N),p1=cross(N,dp1);vec3 T=p2*du1.x+p1*du2.x,B=p2*du1.y+p1*du2.y;
   float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-3*dot(dp1,dp1)*dot(dp2,dp2)+1e-20)); // face sans coordonnées propres : pas de relief
   return normalize(N+(T*nxy.x+B*nxy.y)*im*k);
 }
+vec3 bump(vec3 N,vec3 P,vec2 uv,vec2 nxy,float k){return bumpG(N,P,dFdx(uv),dFdy(uv),nxy,k);}
 `;
 
 export const VERT_HEAD = /* glsl */`precision highp float;precision highp int;
@@ -208,6 +209,8 @@ export const PHOTO = /* glsl */`uniform highp sampler2DArray tPh;
 #define MOELLON 5.
 #define CHAUME 6.
 #define ENDUIT 7.
+#define FER 8.
+#define MANCHE 9.
 struct Ph{vec3 t;vec2 n;float h;}; // teinte (un en moyenne), relief dans le repère de uv, hauteur
 Ph phDe(vec4 a,vec4 b){return Ph(a.rgb*a.rgb*4.,vec2(b.r,b.a)*2.-1.,a.a);}
 Ph photo(float m,vec2 uv){return phDe(texture(tPh,vec3(uv,m*2.)),texture(tPh,vec3(uv,m*2.+1.)));}

@@ -13,9 +13,11 @@ export const LIFT = 1.9;
 
 /** Bois rond entre deux points. */
 export function pole(b, a, c, r0, r1, t, mat = WM.BARK, n = 6, caps = true) {
+  const fin = b.fin; if (max(r0, r1) > .05) b.fin = 0;
   const d = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], L = hypot(...d) || 1e-3, u = d.map(x => x / L), e = abs(u[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; let p = [u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0]]; const pl = hypot(...p); p = p.map(x => x / pl); const q = [u[1] * p[2] - u[2] * p[1], u[2] * p[0] - u[0] * p[2], u[0] * p[1] - u[1] * p[0]]; b.stone(t, mat); const A = [], C = [];
   for (let i = 0; i <= n; i++) { const an = i / n * 2 * PI, x = cos(an), y = sin(an), N = [0, 1, 2].map(k => p[k] * x + q[k] * y), w = i / n * 2 * PI * r0; A.push(b.v(a[0] + N[0] * r0, a[1] + N[1] * r0, a[2] + N[2] * r0, ...N, 0, w + .1, 1, 1)); C.push(b.v(c[0] + N[0] * r1, c[1] + N[1] * r1, c[2] + N[2] * r1, ...N, min(3.9, L), w + .1, 1, 1)); }
   for (let i = 0; i < n; i++) b.quadI(A[i], A[i + 1], C[i + 1], C[i], 0); if (caps) for (const [o, s, r] of [[a, -1, r0], [c, 1, r1]]) { const N = u.map(x => x * s), m = b.v(o[0], o[1], o[2], ...N, 0, 0, 1, 1); let pr = -1; for (let i = 0; i <= n; i++) { const an = i / n * 2 * PI, k = [0, 1, 2].map(j => o[j] + (p[j] * cos(an) + q[j] * sin(an)) * r), v = b.v(k[0], k[1], k[2], ...N, .1, .1, 1, 1); if (i) b.tri(m, pr, v, 0); pr = v; } }
+  b.fin = fin;
 }
 const lash = (b, x, y, z, ax, t) => { const r = .085, h = .10; const d = ax === 'x' ? [h, 0, 0] : ax === 'z' ? [0, 0, h] : [0, h, 0]; pole(b, [x - d[0], y - d[1], z - d[2]], [x + d[0], y + d[1], z + d[2]], r, r, t, WM.ROPE, 6, false); };
 

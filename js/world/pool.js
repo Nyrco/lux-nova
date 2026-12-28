@@ -20,11 +20,11 @@ void main(){mat4 M=instanceMatrix;float sd=M[0][3],pr=M[1][3];M[0][3]=0.;M[1][3]
  gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const VFREE = /* glsl */`in vec3 position;in vec4 normal,aEdge,aInfo;
 #ifndef DEPTH_PASS
-out vec3 vP,vN;out vec4 vE;flat out vec4 vI;out float vA;
+out vec3 vP,vN,vL;out vec4 vE;flat out vec4 vI;out float vA;flat out float vF;
 #endif
 void main(){vec4 w=modelMatrix*vec4(position,1.);
 #ifndef DEPTH_PASS
- vP=w.xyz;vN=mat3(modelMatrix)*normal.xyz;vE=aEdge*4.;vI=aInfo;vI.x=aInfo.x/255.;vA=1.;
+ vP=w.xyz;vL=position;vF=normal.w;vN=mat3(modelMatrix)*normal.xyz;vE=aEdge*4.;vI=aInfo;vI.x=aInfo.x/255.;vA=1.;
 #endif
  gl_Position=projectionMatrix*viewMatrix*w;}`;
 const VPIERRE = /* glsl */`in vec3 position;in vec4 normal,aEdge,aInfo;
@@ -39,7 +39,7 @@ void main(){vec4 w=modelMatrix*vec4(position,1.);
 let mPool = null, mFree = null, mPierre = null, mVieille = null;
 export const poolCraft = () => mPool ||= craftMaterial({ vert: VERT });
 /** Matériau pour pièces orientées librement (grues, cordages, roues). */
-export const freeCraft = () => mFree ||= craftMaterial({ vert: VFREE });
+export const freeCraft = () => mFree ||= craftMaterial({ vert: VFREE, objet: 1 });
 /** Même liberté pour la pierre appareillée : pans de mur qui tombent, sculptures descendues. */
 export const freeStone = () => mPierre ||= stoneMaterial({ vert: VPIERRE });
 /** Pierre de trois cents ans : crasse, lichen, et un reste de couleur. */

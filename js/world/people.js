@@ -67,15 +67,23 @@ void main(){if(vF<.995&&hash12(gl_FragCoord.xy+floor(uTime*0.))>vF)discard;
  else if(vM==21){a*=smoothstep(.035,.072,vR.z);}
  else if(vM==22){a*=smoothstep(.015,.080,vR.z);}
  else if(vM==1||vM==2||vM==6||vM==7||vM==11||vM==8||vM==23){vec4 n1=texture(tNoise,uv*vec2(1.7,1.1)+vK.x*3.),n2=texture(tNoise,uv*vec2(9.,7.)+vK.x);float tw=sin((uv.x*1.6+uv.y)*900.)*sin((uv.x*1.6-uv.y)*900.);
-  a*=.86+.20*n1.x+.12*(n2.w-.5);a*=1.+.10*tw*dl*dl;N=bump(Ng,vP,uv,vec2(n2.x-.5,n2.y-.5)+vec2(n1.x-.5,0.)*.8,.13*dl);tr=.08;a*=1.+.55*pow(1.-clamp(dot(N,V),0.,1.),3.);
+  a*=.86+.20*n1.x+.12*(n2.w-.5);a*=1.+.10*tw*dl*dl;N=bump(Ng,vP,uv,vec2(n2.x-.5,n2.y-.5)+vec2(n1.x-.5,0.)*.8,.13*dl);tr=.08;
+  // de tout près (les manches du joueur, qui lui parle) : une laine filée à la main, ses fils inégaux et ses plis
+  if(dist<3.2){float k=smoothstep(3.2,1.1,dist),ax=abs(vR.x),y=vR.y,xc=y>1.12?.265-(y-1.12)*.26:.265+(1.12-y)*.42,bo=ax-xc+.058;bool bras=bo>0.&&y<1.40;
+   // le bras a son propre tour, d'une photo exactement : la laine s'enroule sans couture. Ailleurs, le tour du corps
+   float t1=bras?atan(vR.z+.010,(ax-xc)*.92)*.15915494:uv.x*3.1,t2=fract(t1),gx=dFdx(t1),gy=dFdy(t1);if(abs(dFdx(t2))+abs(dFdy(t2))<abs(gx)+abs(gy)){gx=dFdx(t2);gy=dFdy(t2);}
+   float v=(y*.92-(bras?ax*.4:0.))*3.1;vec2 q=vec2(t1,v),qx=vec2(gx,dFdx(v)),qy=vec2(gy,dFdy(v)),dc=vec2(vK.x*5.,vK.x*3.);k*=smoothstep(0.,.018,abs(bo))*(bras?1.:.7)*smoothstep(0.,.018,abs(y-1.40)+step(bo,0.));
+   if(abs(qx.x)+abs(qy.x)+abs(qx.y)+abs(qy.y)<.5){Ph f1=photoG(MANCHE,q+dc,qx,qy),f2=photoG(MANCHE,q.yx+dc.yx+.37,qx.yx,qy.yx);vec2 e1=vec2(1.,1.25),e2=vec2(2.,3.1);vec4 p1=textureGrad(tNoise,q*e1+vK.x*7.,qx*e1,qy*e1),p2=textureGrad(tNoise,q*e2+vK.x,qx*e2,qy*e2);
+    a*=mix(1.,(.30+.70*sqrt(lum(f1.t)*lum(f2.t)))*(.80+.40*p1.y),k);N=bumpG(N,vP,qx,qy,(f1.n+f2.n.yx)*1.35+(p1.xz-.5)*2.1+(p2.xz-.5)*1.1,.62*k);}ro=.96;}
+  a*=1.+.55*pow(1.-clamp(dot(N,V),0.,1.),3.);
   if(vM==1||vM==2||vM==8){float hem=smoothstep(.62,.30,vR.y);if(vM==1&&vK.w>.5)hem=smoothstep(.30,.04,vR.y);a=mix(a,mix(a*.55,vec3(.20,.15,.095),.45),hem*(.35+.5*n1.y)*(vM==2?.8:.6));float du=smoothstep(.40,1.05,n1.z+n2.z*.25);a=mix(a,a*.6+vec3(.10,.09,.07),du*.35);if(vM==1&&vR.z>.03&&vR.y>1.33){float ax=abs(vR.x),y=vR.y;float fe=smoothstep(.0022,.0010,ax)*smoothstep(1.375,1.385,y),bo=smoothstep(.0155,.0135,ax)*smoothstep(1.352,1.358,y)*step(y,1.50);a=mix(a,a*1.28+vec3(.02),bo*.7);a*=1.-.8*fe*dl;a*=1.-.35*smoothstep(.0016,.0006,abs(ax-.0130))*step(1.355,y)*dl;}}
   if(vM==11){vec2 g=vec2(uv.x*6.5,uv.y*6.5);vec2 c=fract(g+vec2(.5*mod(floor(g.y),2.),0.))-.5;float d=abs(length(c)-.30);float mo=smoothstep(.05,.02,d)+smoothstep(.13,.09,length(c))+smoothstep(.03,.01,abs(abs(c.x)-abs(c.y)))*step(length(c),.26)*.7;float bd=smoothstep(.012,.0,abs(abs(vR.x)-(.055+.11*clamp((1.44-vR.y)/1.32,0.,1.)))-.030)*step(0.,vR.z);bd=max(bd,smoothstep(.17,.15,vR.y));float k=clamp(max(mo*.55,bd),0.,1.);a=mix(a,vec3(.80,.55,.20)*(.8+.4*n2.w),k);ro=mix(.72,.38,k);me=k*.7;f0=mix(.05,.5,k);}
   if(vM==8){ro=.72;}}
  else if(vM==5){float s=texture(tNoise,vec2(vR.x*16.+vR.z*9.,vR.y*2.3)).w;a*=.62+.8*s;N=normalize(Ng+vec3(s-.5,0.,texture(tNoise,vR.zy*vec2(15.,3.)).x-.5)*.5*dl);}
  else if(vM==9){float s=texture(tNoise,vec2(length(vR.xz)*14.,atan(vR.x,vR.z)*.9)).w;a*=.62+.65*s;N=normalize(Ng+(vec3(s)-.5)*.3);}
  else if(vM==10){float mi=step(1.66,vR.y)*step(abs(vR.x),.14);float p=max(smoothstep(.016,.010,abs(vR.x)),smoothstep(.034,.026,vR.y-1.69));p=max(p,smoothstep(.012,.006,abs(length(vec2(abs(vR.x)-.045,vR.y-1.765))-.014)));p=mix(1.,p,mi);a=mix(vec3(.62,.58,.49),vec3(1.,.66,.24),p);me=p;f0=mix(.04,.9,p);ro=mix(.8,.36,p);}
- else if(vM==12){float t=grain(BOIS,vR.zy*vec2(1.2,5.)+vK.x).w;a*=.65+.7*t;}
- else if(vM==13){me=.7;f0=.5;a*=.7+.6*texture(tNoise,vR.zy*4.).x;}
+ else if(vM==12){vec2 q=vec2(vR.y*2.1,(vR.x+vR.z)*2.6)+vK.x*3.;Ph w=photo(MANCHE,q);a*=mix(vec3(1.),w.t,.9)*(.86+.28*vK.x);N=bump(Ng,vP,q,w.n,.9*dl);ro=.74;}
+ else if(vM==13){vec2 q=vec2(vR.x+vR.z*.6,vR.y+vR.z*.4)*2.6+vK.x*3.;Ph w=photo(FER,q);float l=lum(w.t),r=smoothstep(.50,.78,texture(tNoise,vR.zy*3.+vK.x).x+(1.-l)*.3);a=mix(vec3(.155,.148,.140),vec3(.235,.115,.052),r*.8)*mix(.5,1.,l);N=bump(Ng,vP,q,w.n*1.5,dl);f0=.10;me=.35*(1.-r);ro=.56+.16*r;}
  else if(vM==14){a*=.75+.45*texture(tNoise,vR.xy*4.+vR.z*3.).w;}
  else if(vM==15){float w=sin(vR.y*230.+floor(atan(vR.x+.17,vR.z+.10)*9.)*3.14159);a*=.78+.3*w*dl;}
  else if(vM==16){em=vec3(16.,7.2,1.9)*(.85+.25*sin(uTime*17.+vK.x*60.)+.15*sin(uTime*31.+vK.x*90.));}

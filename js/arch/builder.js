@@ -25,7 +25,7 @@ export class Mason {
   constructor(seed = 1) {
     this.r = rng(seed); this.pos = new Buf(Float32Array, 6e4); this.nor = new Buf(Int8Array, 8e4); this.edg = new Buf(Uint16Array, 8e4); this.ord = new Buf(Float32Array, 2e4); this.inf = new Buf(Uint8Array, 8e4);
     this.idx = [new Buf(Uint32Array, 6e4), new Buf(Uint32Array, 6e4), new Buf(Uint32Array, 6e4), new Buf(Uint32Array, 2e4), new Buf(Uint32Array, 3e3)];
-    this.nv = 0; this.t = 0; this.tmax = 0; this.o = 0; this.rn = 0; this.mat = 0; this.ao = 255; this.tint = 0; this.log = []; this.f = frame(0, 0, 0); this.stones = 0; this.vol = 0; this.panes = []; this.forms = [];
+    this.nv = 0; this.t = 0; this.tmax = 0; this.o = 0; this.rn = 0; this.mat = 0; this.ao = 255; this.tint = 0; this.fin = 0; /* 1 : petite pièce, vue de tout près */ this.log = []; this.f = frame(0, 0, 0); this.stones = 0; this.vol = 0; this.panes = []; this.forms = [];
   }
   /** Note l'emplacement d'une verrière : A = tracé de la baie, d = plan du vitrage dans le repère courant. */
   /** Vitrail. ext : feuillure opaque prise dans la maçonnerie, plus large que la réservation du mur. */
@@ -35,7 +35,7 @@ export class Mason {
   v(s, y, d, ns, ny, nd, e0, e1, e2, e3) {
     const f = this.f, p = this.pos, n = this.nor, e = this.edg, i = this.inf; p.need(3); n.need(4); e.need(4); i.need(4); this.ord.need(1);
     p.a[p.n++] = f.ox + f.sx * s + f.dx * d; p.a[p.n++] = f.oy + y; p.a[p.n++] = f.oz + f.sz * s + f.dz * d;
-    const L = 127 / (Math.hypot(ns, ny, nd) || 1); n.a[n.n++] = (f.sx * ns + f.dx * nd) * L; n.a[n.n++] = ny * L; n.a[n.n++] = (f.sz * ns + f.dz * nd) * L; n.a[n.n++] = 0;
+    const L = 127 / (Math.hypot(ns, ny, nd) || 1); n.a[n.n++] = (f.sx * ns + f.dx * nd) * L; n.a[n.n++] = ny * L; n.a[n.n++] = (f.sz * ns + f.dz * nd) * L; n.a[n.n++] = this.fin ? 127 : 0;
     const k = 65535 / EM; e.a[e.n++] = Math.min(65535, Math.max(0, e0 * k)); e.a[e.n++] = Math.min(65535, Math.max(0, e1 * k)); e.a[e.n++] = Math.min(65535, Math.max(0, e2 * k)); e.a[e.n++] = Math.min(65535, Math.max(0, e3 * k));
     this.ord.a[this.ord.n++] = this.o; i.a[i.n++] = this.rn; i.a[i.n++] = this.mat; i.a[i.n++] = this.ao; i.a[i.n++] = this.tint; return this.nv++;
   }
@@ -60,10 +60,11 @@ export class Mason {
   static large(P) { const m = (a, b) => { const l = J / (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1e9); return [(b[0] - a[0]) * l, (b[1] - a[1]) * l, (b[2] - a[2]) * l]; }, [a, b, c, d] = P, u = m(a, b), v = m(d, c), p = m(a, d), q = m(b, c); return [a.map((x, i) => x - u[i] - p[i]), b.map((x, i) => x + u[i] - q[i]), c.map((x, i) => x + v[i] + q[i]), d.map((x, i) => x - v[i] + p[i])]; }
   /** Bloc à six faces dans le repère courant. faces : 6 groupes (gauche, droite, bas, haut, arrière, avant), -1 = absente. */
   box(s0, s1, y0, y1, d0, d1, fc = [0, 0, 2, 0, 0, 0]) {
+    const fin = this.fin; if (fin) { const [, m] = [Math.abs(s1 - s0), Math.abs(y1 - y0), Math.abs(d1 - d0)].sort((a, b) => a - b); if (m > .16) this.fin = 0; }
     if (fc[5] >= 0) this.quad(s0, y0, d1, s1, y0, d1, s1, y1, d1, s0, y1, d1, 0, 0, 1, fc[5]); if (fc[4] >= 0) this.quad(s1, y0, d0, s0, y0, d0, s0, y1, d0, s1, y1, d0, 0, 0, -1, fc[4]);
     if (fc[3] >= 0) this.quad(s0, y1, d1, s1, y1, d1, s1, y1, d0, s0, y1, d0, 0, 1, 0, fc[3]); if (fc[2] >= 0) this.quad(s0, y0, d0, s1, y0, d0, s1, y0, d1, s0, y0, d1, 0, -1, 0, fc[2]);
     if (fc[0] >= 0) this.quad(s0, y0, d0, s0, y0, d1, s0, y1, d1, s0, y1, d0, -1, 0, 0, fc[0]); if (fc[1] >= 0) this.quad(s1, y0, d1, s1, y0, d0, s1, y1, d0, s1, y1, d1, 1, 0, 0, fc[1]);
-    this.vol += Math.abs((s1 - s0) * (y1 - y0) * (d1 - d0));
+    this.fin = fin; this.vol += Math.abs((s1 - s0) * (y1 - y0) * (d1 - d0));
   }
 
   // ── Assises ────────────────────────────────────────────────────────────────
@@ -165,7 +166,7 @@ export class Mason {
   }
   /** Surface de révolution : prof = bandes lisses de [r,y,nr,ny] ; lobe(φ,k) module le rayon. */
   lathe(cs, cd, strips, { a0 = 0, a1 = Math.PI * 2, n = 16, g = 1, lobe = null, sq = 0 } = {}) {
-    for (const st of strips) { const m = st.length, base = []; for (let i = 0; i <= n; i++) { const an = a0 + (a1 - a0) * i / n, x = Math.cos(an), z = Math.sin(an); let w = 0; for (let j = 0; j < m; j++) { const p = st[j]; if (j) w += Math.hypot(p[0] - st[j - 1][0], p[1] - st[j - 1][1]); let r = p[0]; if (lobe) r += lobe(an, j / (m - 1), p); base.push(this.v(cs + x * r, p[1], cd + z * r, x * p[2], p[3], z * p[2], 1 + i / n * r * 6.28, w + .5, 1, 1)); } }
+    for (const st of strips) { const m = st.length, base = [], rf = this.fin ? Math.max(...st.map(p => p[0])) : 0; /* petite pièce : montants et douelles restent droits */ for (let i = 0; i <= n; i++) { const an = a0 + (a1 - a0) * i / n, x = Math.cos(an), z = Math.sin(an); let w = 0; for (let j = 0; j < m; j++) { const p = st[j]; if (j) w += Math.hypot(p[0] - st[j - 1][0], p[1] - st[j - 1][1]); let r = p[0]; if (lobe) r += lobe(an, j / (m - 1), p); base.push(this.v(cs + x * r, p[1], cd + z * r, x * p[2], p[3], z * p[2], 1 + i / n * (rf || r) * 6.28, w + .5, 1, 1)); } }
       for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) this.quadI(base[i * m + j], base[i * m + j + 1], base[(i + 1) * m + j + 1], base[(i + 1) * m + j], g); if (g === 1) { const e = m > 3 && tour(st) > 2.6 ? m >> 1 : m - 1; for (let i = 0; i < n; i += 2) { const k = min(i + 2, n); for (let j = 0; j < m - 1; j += e) { const l = min(j + e, m - 1); this.quadR(base[i * m + j], base[i * m + l], base[k * m + l], base[k * m + j], 3, base[((i + k) >> 1) * m + ((j + l) >> 1)]); } } } }
   }
   /** Maillage quelconque (sculpture) : positions/normales déjà prêtes, placé dans le repère. */

@@ -10,12 +10,12 @@ const G0 = () => frame(0, 0, 0);
 
 /** Pièce de bois équarrie entre deux points (axes monde du repère courant), w = largeur horizontale, h = hauteur. */
 export function beam(b, a, c, w, h, t, mat = RM.OAK, g = 0, log = false, sans = 0) { // sans : flancs à omettre (1 : +s, 2 : −s), pour des planches jointives
-  const dx = c[0] - a[0], dy = c[1] - a[1], dz = c[2] - a[2], L = hypot(dx, dy, dz) || 1e-3, u = [dx / L, dy / L, dz / L]; let s; if (abs(u[1]) > .97) s = [1, 0, 0]; else { const l = hypot(u[0], u[2]); s = [-u[2] / l, 0, u[0] / l]; } // s : horizontale perpendiculaire
+  const fin = b.fin; if (min(w, h) > .10) b.fin = 0; const dx = c[0] - a[0], dy = c[1] - a[1], dz = c[2] - a[2], L = hypot(dx, dy, dz) || 1e-3, u = [dx / L, dy / L, dz / L]; let s; if (abs(u[1]) > .97) s = [1, 0, 0]; else { const l = hypot(u[0], u[2]); s = [-u[2] / l, 0, u[0] / l]; } // s : horizontale perpendiculaire
   const q = [s[1] * u[2] - s[2] * u[1], s[2] * u[0] - s[0] * u[2], s[0] * u[1] - s[1] * u[0]]; if (q[1] < 0) { q[0] = -q[0]; q[1] = -q[1]; q[2] = -q[2]; } b.stone(t, mat, log ? [c[0], c[1], c[2]] : null);
   const P = (e, i, j) => { const p = e ? c : a; return [p[0] + s[0] * w / 2 * i + q[0] * h / 2 * j, p[1] + s[1] * w / 2 * i + q[1] * h / 2 * j, p[2] + s[2] * w / 2 * i + q[2] * h / 2 * j]; };
   const F = [[1, 0, w], [-1, 0, w], [0, 1, h], [0, -1, h]]; const face = (n, C, wd) => { const E = [[0, 0], [L, 0], [L, wd], [0, wd]]; const I = C.map((p, k) => b.v(p[0], p[1], p[2], n[0], n[1], n[2], min(E[k][0], 3.9), E[k][1], min(L - E[k][0], 3.9), wd - E[k][1])); b.quadI(I[0], I[1], I[2], I[3], g); };
   if (!(sans & 1)) face(s, [P(0, 1, -1), P(1, 1, -1), P(1, 1, 1), P(0, 1, 1)], h); if (!(sans & 2)) face(s.map(x => -x), [P(0, -1, -1), P(1, -1, -1), P(1, -1, 1), P(0, -1, 1)], h); face(q, [P(0, -1, 1), P(1, -1, 1), P(1, 1, 1), P(0, 1, 1)], w); face(q.map(x => -x), [P(0, -1, -1), P(1, -1, -1), P(1, 1, -1), P(0, 1, -1)], w);
-  const ends = (n, e) => { const C = [P(e, -1, -1), P(e, 1, -1), P(e, 1, 1), P(e, -1, 1)]; const E = [[0, 0], [w, 0], [w, h], [0, h]]; const I = C.map((p, k) => b.v(p[0], p[1], p[2], n[0], n[1], n[2], E[k][0], E[k][1], w - E[k][0], h - E[k][1])); b.quadI(I[0], I[1], I[2], I[3], g); }; ends(u, 1); ends(u.map(x => -x), 0); b.vol += L * w * h;
+  const ends = (n, e) => { const C = [P(e, -1, -1), P(e, 1, -1), P(e, 1, 1), P(e, -1, 1)]; const E = [[0, 0], [w, 0], [w, h], [0, h]]; const I = C.map((p, k) => b.v(p[0], p[1], p[2], n[0], n[1], n[2], E[k][0], E[k][1], w - E[k][0], h - E[k][1])); b.quadI(I[0], I[1], I[2], I[3], g); }; ends(u, 1); ends(u.map(x => -x), 0); b.fin = fin; b.vol += L * w * h;
 }
 export const roofDims = D => ({ hw: W + .92, y0: D.yW + .52, rg: D.ridge, x0: D.xF + 2.55, x1: D.xC });
 

@@ -12,6 +12,8 @@ Photographies de surfaces de [Poly Haven](https://polyhaven.com), domaine public
 | `moellon` | [Medieval Blocks 05](https://polyhaven.com/a/medieval_blocks_05) | 2 m | Rob Tuytel | murs de moellons, cœur des murs |
 | `chaume` | [Reed Roof 04](https://polyhaven.com/a/reed_roof_04) | 2,5 m, bande centrale raccordée | Rob Tuytel | toits de chaume |
 | `enduit` | [Medieval Wall 01](https://polyhaven.com/a/medieval_wall_01) | 2 m | Rob Tuytel | murs de torchis et de plâtre |
+| `fer` | [Rust Coarse 01](https://polyhaven.com/a/rust_coarse_01) | 2,2 m | Dimitrios Savva (photographie), Rico Cilliers (traitement) | fer des outils, clous, cercles de seau ; couleur presque retirée, le jeu pose la rouille lui-même |
+| `manche` | [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) | 0,6 m | Rob Tuytel | manches, petits objets de bois, fil des vêtements vus de près ; hauteur tirée de la teinte |
 
 Pour chacune, `tools/matieres.py` part des images de 2048 points (teinte, relief, hauteur), les ramène à 1024, divise la teinte par sa moyenne, adoucit les grandes taches et modère les écarts de couleur.
 

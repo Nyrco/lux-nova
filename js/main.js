@@ -24,7 +24,7 @@ function qualite() {
 }
 
 class Jeu {
-  constructor() { this.etat = 'charge'; this.t = 0; this.qnom = qualite(); this.v = 1; this.reglages = reglages; }
+  constructor() { this.etat = 'charge'; this.t = 0; this.qnom = qualite(); this.pc = !mobile(); this.v = 1; this.reglages = reglages; }
   async demarre(chaud) {
     if (!puce.ok) { say($id('etape'), 'Ce navigateur ne sait pas afficher la 3D (WebGL 2). Essayez avec une version récente de Chrome, Firefox, Safari ou Edge.'); return; }
     matieres(); const pol = polices(), fait = document.querySelector('#charge .fait'), avance = f => { fait.style.strokeDashoffset = 100 - 100 * f; }, nu = nuage.ouvre(); this.son_ = new Son(reglages.v); this.ui = new Parchemin(this); this.Ma = new Marche(this);
@@ -87,7 +87,8 @@ class Jeu {
   regle(k, v) { reglages.set(k, v); this.son_.regle({ [k]: v }); }
 
   // ── Boucle ─────────────────────────────────────────────────────────────────
-  boucle(t) { requestAnimationFrame(t => this.boucle(t)); if (this.arret) { this.t0 = 0; return; } if (!this.t0) { this.t0 = t; return; } const br = (t - this.t0) / 1000; this.t0 = t; if (br > 2) return; this.image(min(.1, br)); this.regle_(br); }
+  /** Sur ordinateur, au moins 12,9 ms entre deux images : 60 par seconde sur un écran de 60, 120 ou 240 Hz, 72 sur 144, 55 sur 165. Sans cela, la carte graphique tourne à fond pour rien, chauffe et grésille. */
+  boucle(t) { requestAnimationFrame(t => this.boucle(t)); if (this.arret) { this.t0 = 0; return; } if (!this.t0) { this.t0 = t; return; } const br = (t - this.t0) / 1000; if (br < .0129 && this.pc) { this.saut = (this.saut || 0) + 1; return; } this.t0 = t; if (br > 2) return; this.image(min(.1, br)); this.regle_(br); }
   image(dt) {
     const M = this.M, S = this.S, jeu = this.etat === 'jeu'; this.t += dt; M.ciel(dt, S, 1); if (jeu) { this.R.maj(dt); this.Ma.maj(dt); } else { const [x, z, tx, ty, tz] = this.vt, C = M.P.camera, y = M.C.ground(x, z) + 1.64, b = Math.sin(this.t * .10) * .7; C.position.set(x + b, y, z); C.lookAt(tx, ty, tz); C.updateMatrixWorld(); const g = M.cam; g.c.x = g.g.x = x; g.c.y = g.g.y = y; g.c.z = g.g.z = z; g.c.d = 12; this.Ma.x = x; this.Ma.z = z; this.Ma.y = y - 1.64; this.Ma.a = Math.atan2(-(tx - x), -(tz - z)); }
     M.chantier(dt, S, 1); M.focus(this.Ma.foyer()); if (this.net) { this.net--; if (!this.net) M.P.settle(1); } M.render(dt); this.son_.maj(dt, this);
@@ -95,7 +96,7 @@ class Jeu {
   /** Note de temps en temps comment l'appareil s'en sort. */
   releve() { const i = this.M.P.renderer.info; mesure.note({ puce: puce.nom, tex: puce.tex, unites: puce.unites, memoire: navigator.deviceMemory || 0, coeurs: navigator.hardwareConcurrency || 0, ecran: [innerWidth, innerHeight, round(devicePixelRatio * 100) / 100], q: this.qnom, etat: this.etat, ch: this.S.s.ch, sc: this.S.s.sc, ms: round(this.ms || 0), res: round(this.M.P.resScale * 100) / 100, dessins: i.render.calls, tri: round(i.render.triangles / 1000), min: round(performance.now() / 60000) }); }
   /** Résolution dynamique : garde l'image fluide. */
-  regle_(br) { if ((this.tm = (this.tm || 0) + br) > (this.releves ? 60 : 12)) { this.tm = 0; this.releves = 1; this.releve(); } const r = this.fps || (this.fps = { n: 0, t: 0, a: 0 }); if (br > .5) return; r.n++; r.t += br; if (r.t < 1.2) return; const ms = r.t / r.n * 1000; r.n = r.t = 0; this.ms = ms; const P = this.M.P; let s = P.resScale; if (this.qnom === 'legere' && !this.M.fin && s === 1 && devicePixelRatio > 1.6 && !reglages.v.palier && (navigator.deviceMemory || 0) >= 6) { this.vif = ms < 11.5 ? (this.vif || 0) + 1 : 0; if (this.vif > 7) { this.vif = 0; this.M.affine(); this.champ(); r.a = 0; return; } } if (ms > 26 && s > .5) s = max(.5, s * (ms > 40 ? .82 : .92)); else if (ms < 17.6 && s < 1 && ++r.a > 5) { s = min(1, s * 1.05); r.a = 0; } if (s !== P.resScale) { P.resScale = s; P.applyScale(); r.a = 0; const h = this.M.herbe; h?.regle(h.plein * max(.4, s)); } }
+  regle_(br) { if ((this.tm = (this.tm || 0) + br) > (this.releves ? 60 : 12)) { this.tm = 0; this.releves = 1; this.releve(); } const r = this.fps || (this.fps = { n: 0, t: 0, a: 0 }); if (br > .5) return; r.n++; r.t += br; if (r.t < 1.2) return; const ms = r.t / r.n * 1000, aise = ms < 17.6 || this.saut > r.n * .8; r.n = r.t = this.saut = 0; this.ms = ms; const P = this.M.P; let s = P.resScale; if (this.qnom === 'legere' && !this.M.fin && s === 1 && devicePixelRatio > 1.6 && !reglages.v.palier && (navigator.deviceMemory || 0) >= 6) { this.vif = ms < 11.5 ? (this.vif || 0) + 1 : 0; if (this.vif > 7) { this.vif = 0; this.M.affine(); this.champ(); r.a = 0; return; } } if (ms > 26 && s > .5) s = max(.5, s * (ms > 40 ? .82 : .92)); else if (aise && s < 1 && ++r.a > 5) { s = min(1, s * 1.05); r.a = 0; } if (s !== P.resScale) { P.resScale = s; P.applyScale(); r.a = 0; const h = this.M.herbe; h?.regle(h.plein * max(.4, s)); } }
 }
 const J = window.jeu = new Jeu(); let parti = 0; const ouvrir = d => { if (parti++) return; J.demarre(d || {}).catch(e => { console.error(e); const p = $id('etape'); if (p) p.textContent = 'Le chantier n’a pas pu ouvrir : ' + e.message; }); };
 const chaud = window.claude?.hot; if (chaud?.ready) { chaud.ready(ouvrir); setTimeout(ouvrir, 5000); } else ouvrir(chaud?.data);

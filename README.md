@@ -57,7 +57,7 @@ Les outils qui ouvrent un navigateur (`tools/*.mjs`) demandent en plus [Playwrig
 | Quoi | Source | Licence |
 |---|---|---|
 | Moteur 3D (`vendor/`) | [three.js](https://threejs.org) 0.180 | MIT, `vendor/three-licence.txt` |
-| Pierre, terre, bois, pavés… (`assets/matieres/`) | [Poly Haven](https://polyhaven.com) : Rob Tuytel, Amal Kumar, Dimitrios Savva | CC0, détail dans [`SOURCES.md`](assets/matieres/SOURCES.md) |
+| Pierre, terre, bois, fer, pavés… (`assets/matieres/`) | [Poly Haven](https://polyhaven.com) : Rob Tuytel, Amal Kumar, Dimitrios Savva, Rico Cilliers | CC0, détail dans [`SOURCES.md`](assets/matieres/SOURCES.md) |
 | Visages et mains (dans `assets/gens.json`, `assets/peaux.*`) | [MakeHuman](http://www.makehumancommunity.org) | CC0 |
 | Lettres (`assets/fontes.json`) | Metamorphous, Alegreya, Alegreya Sans | SIL OFL 1.1, `docs/licences/` |
 
