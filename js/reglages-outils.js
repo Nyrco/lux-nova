@@ -6,26 +6,27 @@
 // ═══ 1. LES OUTILS ═══
 //
 //   prix      ce que l'outil coûte, en deniers                              (de 1 à 9999)
-//   blocs     pour une bêche : les blocs de terre ôtés d'un seul coup       (de 1 à 12)
-//             pour un panier : les blocs de terre portés à chaque voyage    (de 1 à 60)
-//   secondes  la durée d'un coup de bêche ; plus petit = plus rapide        (de 1 à 10)
+//   mottes    pour une bêche : les mottes de terre ôtées d'un seul coup     (de 1 à 12)
+//             pour un panier : les mottes de terre portées à chaque voyage  (de 1 à 200)
+//   secondes  la durée d'un coup de bêche ; plus petit = plus rapide        (de 0.5 à 10)
 //
-// Pour doser les prix : la fosse entière fait 252 blocs. Chaque bloc creusé rapporte 1 denier, et 1 autre une fois versé
+// Une motte, c'est une bonne pelletée : 40 centimètres de large, un fer de bêche de profondeur.
+// Pour doser les prix : la fosse entière fait 1008 mottes. Quatre mottes creusées rapportent 1 denier, et 1 autre une fois versées
 // sur le tas : 504 deniers en tout, si l'on fait tout soi-même.
 //
 // Une bêche ne prend jamais plus de terre qu'il ne reste de place dans le panier.
-// Les phrases de l'échoppe (« Deux blocs de terre d'un coup ») suivent ces nombres toutes seules.
+// Les phrases de l'échoppe (« Deux mottes de terre d'un coup ») suivent ces nombres toutes seules.
 
 export const REGLAGES_OUTILS = {
   // Les bêches
-  beche:          {           blocs: 1,  secondes: 3.6 }, // celle du départ
-  becheFerLarge:  { prix: 25, blocs: 2,  secondes: 3.0 }, // 1re amélioration
-  becheFerTrempe: { prix: 70, blocs: 3,  secondes: 2.4 }, // 2e amélioration
+  beche:          {           mottes: 1,  secondes: 0.95 }, // celle du départ
+  becheFerLarge:  { prix: 25, mottes: 2,  secondes: 0.85 }, // 1re amélioration
+  becheFerTrempe: { prix: 70, mottes: 3,  secondes: 0.75 }, // 2e amélioration
 
   // Les paniers
-  panier:          {           blocs: 4 },  // celui du départ
-  grandeCorbeille: { prix: 30, blocs: 8 },  // 1re amélioration
-  brouette:        { prix: 80, blocs: 16 }, // 2e amélioration
+  panier:          {           mottes: 16 }, // celui du départ
+  grandeCorbeille: { prix: 30, mottes: 32 }, // 1re amélioration
+  brouette:        { prix: 80, mottes: 64 }, // 2e amélioration
 };
 
 // ═══ 2. LES OUVRIERS ═══

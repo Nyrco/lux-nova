@@ -1,8 +1,8 @@
 import { Tas, Trace } from './objets.js';
-import { Fouille, terrain } from './fouille.js';
+import { Fouille, LOT, terrain } from './fouille.js';
 import { Echoppe } from './echoppe.js';
 import { marcher } from './gestes.js';
-import { FOSSE, BLOCS } from '../world/terre.js';
+import { FOSSE, NMOTTES } from '../world/terre.js';
 import { gacher, tailler, equarrir, cheviller, plomber, voussoyer } from './metiers.js';
 import { assise, auFond, banc, enHaut, finis, elever, fonder, acote, surCintre, taille, leve, pose, interieur, auPied } from './chaine.js';
 import { SUITE } from './travaux2.js';
@@ -16,9 +16,9 @@ const HAUT = ['ch-fond', 'ch-murs', 'ch-vbas', 'ch-trib', 'ch-haut'];
 
 export const TRAVAUX = {
   // ── La chapelle de la pointe : la fosse ────────────────────────────────────
-  // Toute la terre de la chapelle, bloc par bloc, jusqu'au gravier (fouille.js). C'est ici qu'on apprend à vivre de ses deniers : de meilleurs outils, puis des bras.
+  // Toute la terre de la chapelle, motte par motte, jusqu'au gravier (fouille.js). C'est ici qu'on apprend à vivre de ses deniers : de meilleurs outils, puis des bras.
   fosse: {
-    n: BLOCS, denier: 1, classe: Fouille, heure: [7.6, 18.6], ouvrages: POINTE,
+    n: NMOTTES, lot: LOT, denier: 1, classe: Fouille, heure: [7.6, 18.6], ouvrages: POINTE,
     avant: () => null, tableau: () => [52.0, -1.8, -PI / 2],
     avance(R) { R.S.date(1163, .31); },
     pose(R, T) {
@@ -27,7 +27,7 @@ export const TRAVAUX = {
       R.Ma.pose(39.9, 1.4, [46, .4]); R.qui('oudart').pose(39.4, 4.9, [39.9, 1.4]); R.qui('colin').pose(40.0, -2.6, [39.9, 1.4]); R.qui('perrin').pose(49.4, -3.2, [44, 0]);
     },
     async debut(R) {
-      const p = R.s.flags.passe; await R.attend(.6); if (p) marcher(R); await R.dits(['oudart', p ? 'On commence petit : la chapelle de la pointe. Plus tard, le chœur viendra s’y accrocher.' : 'Couche par couche, sur toute la largeur, jusqu’au gravier.', { montre: [45, GND, 0] }], ['oudart', 'Le chapitre paie au bloc : un denier sorti de terre, un denier versé sur le tas.'], ['oudart', 'Et si la bêche vous pèse, le taillandier est là-bas, au bord du chemin.', { montre: [59, 1.2, 6.2] }]);
+      const p = R.s.flags.passe; await R.attend(.6); if (p) marcher(R); await R.dits(['oudart', p ? 'On commence petit : la chapelle de la pointe. Plus tard, le chœur viendra s’y accrocher.' : 'Couche par couche, sur toute la largeur, jusqu’au gravier.', { montre: [45, GND, 0] }], ['oudart', 'Quatre pelletées, un denier. Et un autre quand elles sont sur le tas. Le chapitre sait compter.'], ['oudart', 'Et si la bêche vous pèse, le taillandier est là-bas, au bord du chemin.', { montre: [59, 1.2, 6.2] }]);
     },
     async fin(R) { await R.dits(['perrin', 'Du gravier, d’un bord à l’autre. Vous avez fait un beau trou, maître.'], ['perrin', 'Ici, il affleure. Pour le chœur, il faudra descendre bien plus bas.']); },
     etapes: [

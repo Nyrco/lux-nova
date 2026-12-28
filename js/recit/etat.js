@@ -1,4 +1,5 @@
 import { MATS } from '../game/data.js';
+import { MOTTES } from '../world/mottes.js';
 
 // L'état du chantier raconté : de simples données, relues à chaque image par le monde (js/game/monde.js) pour montrer
 // pierres, réserves, ateliers et ouvriers. Tout ce qu'il faut pour reprendre une partie est ici.
@@ -12,9 +13,17 @@ export const neuf = () => ({
 
 /** La chapelle de la pointe : le premier bout de l'église, debout dès la fin du premier chapitre. */
 export const POINTE = ['cx-fond', 'cx-murs', 'cx-sol'];
+/** Une fosse commencée quand la terre était en carrés (84 endroits, trois lits) : on la retrouve aussi creuse, en mottes (252 endroits, quatre lits). */
+export function enMottes(s) {
+  const f = s.fosse, l = f?.l || ''; if (l.length !== 84) return s; const bord = (x, z) => Math.max(42.1 - x, x - 47.82, Math.abs(z) - 4.2, (Math.abs(z) - 4.2) * .951 + (x - 44.57) * .309, (Math.abs(z) - 3.68) * .588 + (x - 46.17) * .809), C = []; for (let j = 0; j < 12; j++) for (let i = 0; i < 9; i++) { const x = 42.45 + i * .7, z = -3.85 + j * .7; if (bord(x, z) < -.04) C.push([x, z]); }
+  const P = []; for (let i = 0; i < MOTTES.length; i += 2) P.push([42 + MOTTES[i] / 100, MOTTES[i + 1] / 100 - 4.2]); const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), n0 = [...l].reduce((a, c) => a + +c, 0), L = P.map(p => { let b = 0; C.forEach((c, k) => { if (d(c, p) < d(C[b], p)) b = k; }); return Math.round(+l[b] * 4 / 3); });
+  for (let m = 1; m;) { m = 0; L.forEach((v, i) => P.forEach((p, k) => { if (k !== i && L[i] > L[k] + 1 && d(P[i], p) < .60) { L[i] = L[k] + 1; m = 1; } })); }
+  const n = L.reduce((a, c) => a + c, 0), v = Math.max(0, n - Math.round((n0 - Math.min(n0, f.v || 0)) * 4)); s.fosse = { l: L.join(''), v, b: 0 }; if (s.travail?.id === 'fosse') { s.travail.f = [n, v]; s.travail.moi = (s.travail.moi || [0, 0]).map(q => q * 4); } return s;
+}
+
 /** Une partie d'avant la chapelle : après le premier chapitre, elle est bâtie ; dans le premier, on reprend à sa fosse. */
 export function migre(s) {
-  if (s.cx) return s; s.cx = 1; s.outils ||= { beche: 0, panier: 0 }; delete s.terre;
+  enMottes(s); if (s.cx) return s; s.cx = 1; s.outils ||= { beche: 0, panier: 0 }; delete s.terre;
   if (s.ch > 0) { for (const id of POINTE) s.works[id] = { p: 1, st: 2, d: 1, prio: 1 }; for (const k of ['fosse', 'socle', 'pointe']) s.faits['t_' + k] = 1; s.flags.pointe = 1.45; }
   else if (s.sc > 3) { s.sc = 4; s.travail = null; const f = s.choix.fond; if (f != null) { s.val.solide -= [-2, -1, 2][f]; s.val.temps -= [1, 0, -1][f]; delete s.choix.fond; delete s.prof; } }
   return s;

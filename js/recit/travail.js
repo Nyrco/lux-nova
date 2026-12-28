@@ -10,7 +10,7 @@ const { hypot, min, max, abs, floor } = Math;
 // des gens, un par un, au tableau d'embauche : ils prennent une étape de la chaîne à leur compte. Le travail des autres ne lui rapporte rien.
 //
 // Une tâche (voir travaux.js) :
-//   n        nombre d'unités (paniers, pierres…) à mettre en place
+//   n        nombre d'unités (paniers, pierres…) à mettre en place ;  lot : combien d'unités font une paie (1, sauf pour la terre)
 //   pose     (R, T)    remet le monde au point où en est l'ouvrage : date, réserves, personnes, joueur
 //   avance   (R, k)    l'ouvrage à la part k, de 0 à 1
 //   debut    (R, T)    quelques mots avant de commencer ;  fin (R, T) : quelques mots après
@@ -29,6 +29,8 @@ const { hypot, min, max, abs, floor } = Math;
 /** Ce que rapporte une unité de paie, en deniers. */
 const DENIER = 4;
 export const gage = (D, e) => Math.round((e.paie ?? 2) * (D.gages || 1) * (D.denier || DENIER));
+/** Ce que l'ouvrage entier rapporte à qui fait tout de ses mains. */
+export const seul = D => D.n / (D.lot || 1) * D.etapes.reduce((s, e) => s + gage(D, e), 0);
 /** Ce que coûte quelqu'un, pour un ouvrage : js/reglages-outils.js. */
 export const prixDe = (id, qui, table = REGLAGES_OUVRIERS, tous = PRIX_OUVRIERS) => Math.round(clamp((+table[id]?.[qui] || 1) * tous / 100, 1, 9999));
 /** Le dessin de l'affiche, d'après ce que l'étape demande. */
