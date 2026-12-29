@@ -1,6 +1,7 @@
 import { Tas, prises, quat } from './objets.js';
 import { ETATS, auTronc } from './charges.js';
 import { brandit, campe, elan, fil, mains, recule, voit } from './mouvement.js';
+import { HOUER } from './gestes.js';
 import { ecart } from './marche.js';
 import { clamp, lerp } from '../core/util.js';
 const { PI, sin, cos, abs, min, max, hypot, random, atan2 } = Math;
@@ -62,7 +63,6 @@ export async function* equarrir(R, T, j) {
 }
 
 // ── À l'auge ─────────────────────────────────────────────────────────────────
-const HOUER = { d: { g: [0, .74, 0], ax: [0, 1, 0] }, g: { g: [0, 1.12, 0], ax: [0, 1, 0] } };
 /** Gâche le mortier : un va-et-vient du rabot par coup ; au bout de trois, un seau est plein. */
 export async function* gacher(R, T, j) {
   const M = R.M, m = R.Ma, A = T.A, pate = T.pate, gr = T.E[j].gr || 1, q = await campe(R, A.x - sin(A.a) * .30, A.y + .24, A.z - cos(A.a) * .30, 1.62, { a: A.a, h: 1.60 }), h = R.chose('houe'), c = cos(q.a), s = sin(q.a); let u = 1, l = .3;
@@ -86,7 +86,7 @@ export function coule(R, L, j, E) { const v = elance(E, L.centre(j)); let n = 0;
 export async function verser(R, o, L) {
   const m = R.Ma, j = L.seau(), C = L.centre(j), E = o.m.matrixWorld.elements, p0 = [E[12], E[13], E[14]], pas = recule(m, C[0], C[2], 1.0, 2.1), v = R.chose('seau').montre(false); R.lache(); voit(m, C[0], C[1] + .1, C[2], .4); let b = 0, k = 0, ob = o, nb = 0;
   const cap = () => atan2(m.x - C[0], m.z - C[2]), T = { ouv: 1, d: { g: [.158, .13, 0], ax: [0, .2, 1], dn: [-1, .1, 0] }, g: { g: [-.158, .13, 0], ax: [0, .2, 1], dn: [1, .1, 0] } };
-  R.mainsScene = mains(() => { const a = cap(), d = .54 + .22 * b, X = [m.x - sin(a) * d, m.y + .84 + .10 * sin(min(1, b) * PI), m.z - cos(a) * d]; ob.oriente(lerp(p0[0], X[0], k), lerp(p0[1], X[1], k), lerp(p0[2], X[2], k), quat(-b * 2.0, a, 0)); return prises(ob, T); }); m.libreA = false; m.v = [0, 0];
+  R.mainsScene = mains(() => { const a = cap(), d = .50 + .15 * b, X = [m.x - sin(a) * d, m.y + .95 + .10 * sin(min(1, b) * PI), m.z - cos(a) * d]; ob.oriente(lerp(p0[0], X[0], k), lerp(p0[1], X[1], k), lerp(p0[2], X[2], k), quat(-b * 2.0, a, 0)); return prises(ob, T); }); m.libreA = false; m.v = [0, 0];
   try {
     await R.anime(.46, u => {
       pas(min(1, u * 1.6)); k = min(1, u * 2.6); b = fil(u, [[0, 0], [.16, -.10], [.60, 1], [1, .8]]);

@@ -1,4 +1,5 @@
 // Petits outils d'interface : création d'éléments, typographie française, nombres, polices.
+import { fichier, enJson } from '../core/reseau.js';
 const NS = 'http://www.w3.org/2000/svg';
 const SVG = new Set(['svg', 'g', 'path', 'circle', 'rect', 'line', 'polygon', 'polyline', 'ellipse', 'text', 'defs', 'clipPath', 'linearGradient', 'radialGradient', 'stop', 'use', 'pattern', 'title', 'mask']);
 
@@ -30,8 +31,8 @@ export const de = nom => (/^[aeiouyhàâéèêîïôœ]/i.test(nom) ? 'd’' : '
 
 /** Charge les polices embarquées sans passer par une feuille de style (fonctionne hors ligne). */
 export async function polices(url = 'assets/fontes.json') {
-  try { const L = await (await fetch(url)).json(); await Promise.all(L.map(async o => { const b = atob(o.d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const f = new FontFace(o.f, u.buffer, { weight: String(o.w), style: o.s }); await f.load(); document.fonts.add(f); })); } catch (e) { console.warn('polices', e.message); }
+  try { const L = await fichier(url, enJson, { essais: 3 }); await Promise.all(L.map(async o => { const b = atob(o.d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const f = new FontFace(o.f, u.buffer, { weight: String(o.w), style: o.s }); await f.load(); document.fonts.add(f); })); } catch (e) { console.warn('polices', e.message); }
 }
-export const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let mq = null; export const calme = () => (mq ||= matchMedia('(prefers-reduced-motion: reduce)')).matches;
 /** Répète une action tant que le bouton reste enfoncé. */
 export function repete(btn, f) { let t = 0, n = 0; const stop = () => { clearTimeout(t); n = 0; }; const go = () => { f(n > 14 ? 5 : 1); n++; t = setTimeout(go, n === 1 ? 420 : n < 8 ? 130 : 70); }; btn.addEventListener('pointerdown', e => { if (btn.disabled || e.button > 0) return; e.preventDefault(); btn.focus({ preventScroll: true }); go(); }); for (const k of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) btn.addEventListener(k, stop); btn.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); f(1); } }); return btn; }

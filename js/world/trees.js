@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { litMaterial } from '../gfx/pipeline.js';
 import { T, S } from '../gfx/materials.js';
 import { instances } from './instanced.js';
+import { Semis } from './semis.js';
 import { height, ROADS, riverZ, riverW, QUARRY, WATER } from './terrain.js';
 import { inTown } from './town.js';
 import { rng, lerp, clamp, noise2, smooth } from '../core/util.js';
@@ -49,9 +50,8 @@ export class Trees {
     for (let i = 0; i < 1500 * q && A[0].length + A[1].length < 250 * q; i++) { const x = -300 + r() * 620, z = -300 + r() * 590, t = inTown(x, z); if (!clear(x, z, 3.6)) continue; if (t && r() < .55) continue; add(A[r() < (t ? .25 : .6) ? 0 : 1], x, z, 1); } // jardins, haies
     for (let x = -330; x < 420; x += 15) for (const s of [-1, 1]) { if (r() < .45) continue; const z = riverZ(x) + s * (riverW(x) + 7 + r() * 8); if (x > -80 && x < 110 && s < 0) continue; if (clear(x, z, 3)) add(A[r() < .6 ? 2 : 1], x + r() * 8, z, 1); } // peupliers et saules de la rive
     for (let i = 0; i < 9000 * q && B[0].length + B[1].length < 3400 * q; i++) { const a = r() * 2 * PI, d = 330 + r() ** 1.3 * 1900, x = cos(a) * d, z = sin(a) * d; const f = noise2(x * .0032 + 7, z * .0032) + .35 * noise2(x * .013, z * .013) + smooth(700, 1800, d) * .25; if (f < .12 && r() > .02) continue; if (d < 700 && !clear(x, z, 4)) continue; if (abs(z - riverZ(x)) < 40) continue; add(B[r() < .5 ? 0 : 1], x, z, 1.15 + smooth(500, 2200, d) * .9); }
-    this.sets = [...near.map((g, i) => A[i].length && instances(P, g, A[i], { shadow: [1, 2], material: mat })), ...far.map((g, i) => B[i].length && instances(P, g, B[i], { shadow: d2(B[i]), material: mat }))].filter(Boolean); this.mat = mat; this.count = [A.map(a => a.length), B.map(a => a.length)];
+    this.sets = [...near.map((g, i) => A[i].length && new Semis(P, g, A[i], { shadow: [1, 2], material: mat })), ...far.map((g, i) => B[i].length && new Semis(P, g, B[i], { shadow: [2], material: mat }))].filter(Boolean); this.mat = mat; this.count = [A.map(a => a.length), B.map(a => a.length)];
   }
 }
-const d2 = () => [2];
 /** Un arbre seul, planté là où il n'y en avait pas. mat : la matière des autres arbres. */
 export const plante = (P, mat, x, z, h, o = {}) => instances(P, treeGeo({ h, w: h * .40, n: 74, cs: h * .23, trunk: h * .021, seed: 23, base: .25, ...o }), [{ x, y: height(x, z) - .08, z, a: 1.1, s: 1, seed: .37 }], { shadow: [0, 1, 2], material: mat });

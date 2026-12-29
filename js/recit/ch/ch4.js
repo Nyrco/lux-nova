@@ -2,11 +2,14 @@ import { Quaternion, Vector3 } from 'three';
 import { Fente, Echelle, Marque, Rampe, Tas, quat } from '../objets.js';
 import { coups, amene, hisse, roue, chasse, grimpe, beche, devant, tactile } from '../gestes.js';
 import { GND } from '../../world/terrain.js';
+import { GrandeRoue } from '../engins.js';
 import { lerp } from '../../core/util.js';
 const { PI, sin, cos, random, min } = Math;
 // Chapitre quatre. Le bois porte la pierre tant que la pierre ne se porte pas seule. On choisit un chêne à son fil,
 // on marche dans la grande roue, on apprend qu'un mortier attend la lune, et l'on ôte les cintres au bon jour.
 const CHENES = [-33, -30.3, -27.6], CZ = 30, DESSUS = [.665, .515, .645], BOUT = [[0, .615], [-.558, .467], [-.508, .478]], TRET = [-25.1, 35.2];
+/** Où la corde qui vient de la roue passe sur la potence, tournée vers a. */
+const POULIE = a => [MAT[0] + Math.sin(a) * 1.75, BRAS - .15, MAT[1] + Math.cos(a) * 1.75];
 const CINTRE = [7.15, 9.4], AXE = [10.6, 2.42, -1.6], MAT = [17.08, 3.2], BRAS = 6.6, PLANCHER = 4.31, BANC = [9.4, -6.9], PIED = [15.625, 9.375], NIV = [.19, .30, .41, .53], ECH = 9.4;
 const FISSURE = [15.4, 13.26], ETAIS = [18.2, 16.6];
 /** Le fond ne porte pas : sol trop tendre, ou poche d'argile oubliée. */
@@ -51,9 +54,9 @@ const ch = {
   /** La courbe se rompt : deux moitiés qui s'ouvrent. */
   rompt(Q, v) { const k = Q.k, R = quat(k.rx, PI / 2, 0), r = new Quaternion(), p = new Vector3(), Z = new Vector3(0, 0, 1); [[2, 6.3, -2.5 * v * v - .16 * sin(v * 9) * v * (1 - v)], [0, 9.0, -.20 * v]].forEach(([x, y, a], i) => { r.setFromAxisAngle(Z, a); p.set(x, y, 0).applyQuaternion(r).negate().add(new Vector3(x, y, 0)).applyQuaternion(R); k.B[i].oriente(CINTRE[0] + p.x, .02 + p.y, CINTRE[1] + p.z, R.clone().multiply(r)); }); },
   /** La roue, son mât, et la pierre qu'on lève. */
-  machine(Q, fait) { const k = Q.k; Q.chose('roueS').pose(AXE[0], 0, AXE[2], 0); k.r = Q.chose('roueT').pose(...AXE, 0, 0, .3); Q.chose('hourd').pose(MAT[0] + .12, 0, MAT[1], 0); k.bras = Q.chose('potence'); k.b = Q.chose('block'); k.el = Q.chose('elingue'); k.c1 = Q.corde(.016, 12); k.c2 = Q.corde(.016, 12); for (const [x, z, a] of [[15.2, .2, .3], [15.9, -.7, 1.2]]) Q.chose('block').pose(x, 0, z, a); this.leve(Q, fait ? PLANCHER : 0, fait ? PI * .5 : PI, fait); },
+  machine(Q, fait) { const k = Q.k; k.r = new GrandeRoue(Q, AXE[0], AXE[2], POULIE(PI), 0); Q.chose('hourd').pose(MAT[0] + .12, 0, MAT[1], 0); k.bras = Q.chose('potence'); k.b = Q.chose('block'); k.el = Q.chose('elingue'); k.c1 = Q.corde(.016, 12); k.c2 = Q.corde(.016, 12); for (const [x, z, a] of [[15.2, .2, .3], [15.9, -.7, 1.2]]) Q.chose('block').pose(x, 0, z, a); this.leve(Q, fait ? PLANCHER : 0, fait ? PI * .5 : PI, fait); },
   /** Place la pierre à la hauteur y, le bras tourné de a. */
-  leve(Q, y, a, posee) { const k = Q.k, x = MAT[0] + sin(a) * 1.86, z = MAT[1] + cos(a) * 1.86, p = [x, BRAS - .41, z]; k.hb = y; k.bras.pose(MAT[0], BRAS, MAT[1], a); k.b.pose(x, y, z, 0); k.el.pose(x, y + .4, z, 0).montre(!posee); k.c1.tend([MAT[0] + sin(a) * 1.75, BRAS - .15, MAT[1] + cos(a) * 1.75], [AXE[0], AXE[1] - .19, AXE[2] + .97], .06); k.c2.tend(p, posee ? [x, p[1] - .9, z] : [x, y + 1.06, z], 0); },
+  leve(Q, y, a, posee) { const k = Q.k, x = MAT[0] + sin(a) * 1.86, z = MAT[1] + cos(a) * 1.86, p = [x, BRAS - .41, z]; k.hb = y; k.bras.pose(MAT[0], BRAS, MAT[1], a); k.b.pose(x, y, z, 0); k.el.pose(x, y + .4, z, 0).montre(!posee); { const P = POULIE(a); k.c1.tend(P, k.r.brin(P), .06); } k.c2.tend(p, posee ? [x, p[1] - .9, z] : [x, y + 1.06, z], 0); },
   banc(Q) { const [x, z] = BANC, y = .44; for (const s of [-1, 1]) Q.chose('block').pose(x + s * .72, 0, z, s * .06); for (const d of [-.13, .12]) Q.chose('planche').pose(x, y, z + d, 0); Q.k.G = [Q.suit(new Tas(Q.M, { rx: .15, rz: .15, h: .085, a: [.46, .41, .32], b: [.60, .55, .45], part: .4, seed: 3 })).pose(x - .56, y + .025, z, 0), Q.chose('galette').pose(x, y + .025, z, .4), Q.chose('galette').pose(x + .56, y + .025, z, 2)]; Q.k.G[0].mele(.4, .8, .38); },
   /** Sous l'étai du milieu : une semelle et deux coins. */
   coins(Q) { const k = Q.k, [x, z] = PIED; k.sem = Q.chose('semelle').pose(x, 0, z, 0); k.C = [Q.chose('coin').pose(x, .16, z, 0), Q.chose('coin').pose(x, .36, z, PI, 0, 0)]; const o = k.C[1]; o.pose(x, .36, z, 0, 0, PI); Q.M.W.baisse['ch-vbas'] = 0; },
@@ -90,8 +93,8 @@ const ch = {
           } else { await Q.attend(.7); await Q.anime(.5, v => { ch.dresse(Q, .022 * (1 - v)); }); Q.val('temps', 1); await Q.dit('mahaut', 'Il n’a même pas grincé.'); h.fin(); ch.lachent(Q); }
           Q.tait(); m.defige(12.3, 9.2); await monte(); } },
         { k: 'roue', qui: 'colin', nom: 'Parler à Colin', appel: 'Maître ! Il me manque deux jambes !', but: 'Colin vous attend, près de la grande roue.', async fait() {
-          await Q.dits(['colin', 'Cette pierre pèse comme dix hommes. Dans la roue, il en suffit d’un.'], ['colin', 'Marchez, et arrêtez-vous quand Renaud crie halte. Pas après. Halte.']); Q.tait(); await Q.agit([AXE[0], 1.2, AXE[2] + .5], 'Entrer dans la roue', 'Entrez dans la grande roue.', { r: 2.3, ic: 'marche' }); k.r.pose(...AXE, 0, 0, 0); Q.P.colin.pose(8.0, 2.3, [9.8, .5]); const R = ['Elle monte.', 'Encore.', 'Doucement…', 'Halte !', 'J’ai dit halte !'];
-          await roue(Q, { t: k.r, x: AXE[0], y: AXE[1], z: AXE[2] }, (tactile() ? 'Gardez le doigt appuyé' : 'Gardez la touche E appuyée') + ' pour marcher. Lâchez à « Halte ! »', { long: PLANCHER + .12, vise: () => [16.6, k.hb + .45, .75], leve: v => ch.leve(Q, v * (PLANCHER + .12), PI), dit: j => Q.crie('renaud', R[j], j > 2 ? 1.6 : 1.2) });
+          await Q.dits(['colin', 'Cette pierre pèse comme dix hommes. Dans la roue, il en suffit d’un.'], ['colin', 'Marchez, et arrêtez-vous quand Renaud crie halte. Pas après. Halte.']); Q.tait(); await Q.agit([AXE[0], 1.2, AXE[2] + .5], 'Entrer dans la roue', 'Entrez dans la grande roue.', { r: 2.3, ic: 'marche' }); Q.P.colin.pose(8.0, 2.3, [9.8, .5]); const R = ['Elle monte.', 'Encore.', 'Doucement…', 'Halte !', 'J’ai dit halte !'];
+          await roue(Q, k.r, (tactile() ? 'Gardez le doigt appuyé' : 'Gardez la touche E appuyée') + ' pour marcher. Lâchez à « Halte ! »', { long: PLANCHER + .12, vise: () => [16.6, k.hb + .45, .75], leve: v => ch.leve(Q, v * (PLANCHER + .12), PI), dit: j => Q.crie('renaud', R[j], j > 2 ? 1.6 : 1.2) });
           const y = k.hb; await Q.attend(.4); Q.J.son('grince'); await Q.anime(2.4, v => { ch.leve(Q, y, lerp(PI, PI / 2, v)); if (m.fixe) m.fixe.v = [lerp(16.6, 18.2, v), y + .4, lerp(.75, 2.6, v)]; }); await Q.anime(.5, v => { ch.leve(Q, lerp(y, PLANCHER, v), PI / 2); }); Q.J.son('choc'); ch.leve(Q, PLANCHER, PI / 2, true); await Q.dit('renaud', 'Posée.'); Q.tait(); m.defige(9.8, .75);
           await Q.dit('colin', 'Un homme dans la roue en vaut dix. J’ai recompté.'); Q.apprend('roue'); Q.tait(); Q.val('temps', 1); await monte(); } },
         { k: 'joint', qui: 'aelis', nom: 'Parler à Aélis', but: 'Allez voir Aélis et ses galettes, du côté nord.', async fait() {

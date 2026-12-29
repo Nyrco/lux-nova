@@ -8,6 +8,7 @@ import { litMaterial } from '../gfx/pipeline.js';
 import { levels } from '../arch/west.js';
 import { Corde, quat } from './objets.js';
 import { tactile } from './gestes.js';
+import { GrandeRoue, SOL_ROUE } from './engins.js';
 import { clamp, lerp } from '../core/util.js';
 const { PI, sin, cos, abs, min, max, floor } = Math;
 
@@ -55,12 +56,12 @@ export const lettres = n => n < 20 ? UN[n] : DIZ[floor(n / 10)] + (n % 10 === 1 
 export class Plateau {
   /** w : nu de la façade ; roue : [x, z] de la grande roue ; h : hauteur de la potence. */
   constructor(Q, w, { h = 34.75, roue = [w - 9.2, 7.1] } = {}) {
-    this.Q = Q; this.X = w - 4.95; this.h = h; this.bas = GND + .24; this.v = 0; this.th = 0; const M = Q.M; this.p = Q.chose(plateau(), freeCraft()); this.p.type = 'plateau'; this.p.m.ws.radius = 4; this.q = Q.chose(potence(4.95, h), freeCraft()); this.q.pose(this.X, 0, 0); this.q.m.ws.radius = 9; this.q.m.ws.center.set(this.X, h, 0);
-    const W = this.W = { x: roue[0], y: GND + 2.42, z: roue[1] }; Q.chose('roueS').pose(W.x, GND, W.z, 0); W.t = Q.chose('roueT').pose(W.x, W.y, W.z, 0, 0, .3); this.c = Q.suit(new Corde(M, .021, 2)); this.r = Q.suit(new Corde(M, .021, 30)); const y = h - .25; this.r.file([[this.X, y, .02], [this.X, y, 1.2], [this.X, y - .02, 2.30], [this.X - .02, y - .34, 2.50], ...[.25, .5, .75, 1].map(k => [lerp(this.X, W.x + .16, k), lerp(y - .34, W.y, k), lerp(2.50, W.z - .72, k)])]);
-    this.gens = []; this.va(this.bas); this.stop = Q.chaque(dt => { this.th += this.v * dt * .62; W.t.pose(W.x, W.y, W.z, 0, 0, .3 - this.th); const A = this.marcheur; if (A) { const b = abs(this.v) > .06; A.fait(b ? 'marche' : 'repos'); A.allure = b ? clamp(abs(this.v) * .95, .4, 1.3) : 1; } });
+    this.Q = Q; this.X = w - 4.95; this.h = h; this.bas = GND + .24; this.v = 0; const M = Q.M; this.p = Q.chose(plateau(), freeCraft()); this.p.type = 'plateau'; this.p.m.ws.radius = 4; this.q = Q.chose(potence(4.95, h), freeCraft()); this.q.pose(this.X, 0, 0); this.q.m.ws.radius = 9; this.q.m.ws.center.set(this.X, h, 0);
+    this.c = Q.suit(new Corde(M, .021, 2)); this.r = Q.suit(new Corde(M, .021, 30)); const y = h - .25, P = [this.X - .02, y - .34, 2.50], W = this.W = new GrandeRoue(Q, roue[0], roue[1], P), B = W.brin(P); this.r.file([[this.X, y, .02], [this.X, y, 1.2], [this.X, y - .02, 2.30], P, ...[.25, .5, .75, 1].map(k => P.map((q, j) => lerp(q, B[j], k)))]);
+    this.gens = []; this.va(this.bas); this.stop = Q.chaque(dt => { W.tourne(this.v * dt * .38); this.marcheur?.fait(abs(this.v) > .06 ? 'roue' : 'repos'); });
   }
   /** Quelqu'un dans la roue. */
-  dans(A) { this.marcheur = A; const W = this.W; A.pose(W.x, W.z + .12, PI / 2, 'repos'); A.hy = W.y - 2.05 + .05 - GND; A.p.y = GND + A.hy; A.a1 = PI / 2; A.salue = 0; return this; }
+  dans(A) { const W = this.W; this.marcheur = W.marcheur(A); A.pose(W.x, W.z + .12, PI / 2, 'repos'); A.sol = A.p.y = W.y - SOL_ROUE; A.a1 = PI / 2; A.salue = 0; return this; }
   /** Ce qui monte avec lui : objets et gens, posés par rapport au plateau. */
   porte(A, dy = 0) { this.gens.push([A, dy]); this.va(this.y); return this; }
   va(y, v = 0) { this.y = y; this.v = v; const X = this.X; this.p.pose(X, y, 0); this.c.tend([X, y + ANNEAU + .12, 0], [X, this.h - .42, 0]); for (const [A, dy] of this.gens) if (A.p) A.sol = y + dy; else A.pose(A.x, y + dy, A.z, A.a); if (this.niv) this.niv.y = y; return this; }

@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { litMaterial, G } from '../gfx/pipeline.js';
 import { T } from '../gfx/materials.js';
 import { serrees } from '../gfx/photos.js';
+import { fichier, enJson } from '../core/reseau.js';
 import { bakeClips, FRAMES } from './gestes.js';
+import { APLOMB } from './allure.js';
 import { clamp, lerp, rng } from '../core/util.js';
 
 // Affichage des habitants, des ouvriers et des bêtes : corps partagés, squelette lu dans une texture, tenue et outil
@@ -12,16 +14,18 @@ export const TOOLS = 0b111111111111111000000000000; // bits 12..26
 /** Mains fermées sur un manche : la droite, la gauche. Outils tenus d'une main, à deux mains, de la gauche. */
 export const POING = { D: 1 << 30, G: (1 << 31) >>> 0 }; const TIENT = new Set([12, 13, 14, 15, 17, 18, 19, 20, 21, 23, 24]), DEUX = new Set([14, 15, 18, 24]);
 const uClip = { value: new THREE.Vector4(1, 1, 0, 0) }, tClip = { value: null }, tVis = { value: null }, tPeau = { value: null };
+/** La pose du joueur, refaite à chaque image : une texture à elle, petite, pour ne pas toucher à celle où puisent tous les autres. */
+export const tMoi = { value: null };
 /** Visages : lignes de la table (0-11 formes, 12-17 expressions, 18-19 têtes de base, 20-31 normales). */
 export const VISAGE = { h_jeune: 0, h_fort: 1, h_large: 2, h_sec: 3, h_vieux: 4, h_vieux_rond: 5, h_gamin: 6, h_fin: 7, f_jeune: 8, f_mure: 9, f_vieille: 10, f_ronde: 11 };
 
-const VERT = /* glsl */`in vec3 position;in vec4 normal,aMat,aBone,aWt;in uint aCol;in vec4 iA,iB,iD,iE;in uvec4 iC;uniform highp sampler2D tClip,tVis;uniform vec4 uClip;
+const VERT = /* glsl */`in vec3 position;in vec4 normal,aMat,aBone,aWt;in uint aCol;in vec4 iA,iB,iD,iE;in uvec4 iC;uniform highp sampler2D tClip,tVis,tMoi;uniform vec4 uClip;
 #ifndef DEPTH_PASS
 out vec3 vP,vN,vR;out float vO;flat out vec4 vC;flat out vec4 vK;flat out int vM;flat out vec4 vT;
 #endif
 flat out float vF;
 mat3 tourne(vec2 a){float c=cos(a.x),s=sin(a.x),d=cos(a.y),e=sin(a.y);return mat3(c,0.,-s,0.,1.,0.,s,0.,c)*mat3(1.,0.,0.,0.,d,-e,0.,e,d);}
-vec4 B(float b,float k,float v){return textureLod(tClip,vec2((b*3.+k+.5)*uClip.x,(v+.5)*uClip.y),0.);}
+vec4 B(float b,float k,float v){float x=(b*3.+k+.5)*uClip.x;return abs(v-uClip.z)<.01?textureLod(tMoi,vec2(x,.5),0.):textureLod(tClip,vec2(x,(v+.5)*uClip.y),0.);}
 vec3 rgb(uint c){vec3 k=vec3(float((c>>16u)&255u),float((c>>8u)&255u),float(c&255u))/255.;return k*k;}
 void main(){uint bit=uint(aMat.y+.5);vF=float(iC.w>>24u)/255.;uint fw=uint(aMat.w+.5);if(((iC.x>>bit)&1u)==0u||vF<=0.||(fw>0u&&((iC.x>>(29u+fw))&1u)==1u)){gl_Position=vec4(0.,0.,9.,1.);
 #ifndef DEPTH_PASS
@@ -94,7 +98,7 @@ void main(){if(vF<.995&&hash12(gl_FragCoord.xy+floor(uTime*0.))>vF)discard;
 
 const dec = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
 let mat = null;
-const material = () => mat ||= litMaterial({ name: 'gens', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { tClip, uClip, tVis, tPeau, tNoise: T.noise }, depthFrag: 'flat in float vF;void main(){if(vF<.5)discard;oCol=vec4(1.);}' });
+const material = () => mat ||= litMaterial({ name: 'gens', side: THREE.DoubleSide, vert: VERT, frag: FRAG, uniforms: { tClip, uClip, tVis, tMoi, tPeau, tNoise: T.noise }, depthFrag: 'flat in float vF;void main(){if(vF<.5)discard;oCol=vec4(1.);}' });
 
 /** Un lot d'instances pour un niveau de détail donné. */
 class Lot {
@@ -109,9 +113,9 @@ class Lot {
 }
 
 /** Charge les corps et prépare les lots. */
-export async function loadGens(url = 'assets/gens.json', astc = false) { const r = await fetch(url), j = await r.json(); for (const k of ['court', 'long', 'femme', 'boeuf', 'cheval']) for (const l of j[k]) { l.P = dec(l.P, Int16Array); l.N = dec(l.N, Int8Array); l.A = dec(l.A, Uint8Array); const w = dec(l.W, Uint8Array), n = l.nv; l.Bo = new Uint8Array(n * 4); l.We = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) { l.Bo[i * 4 + c] = w[i * 8 + c]; l.We[i * 4 + c] = w[i * 8 + 4 + c]; } l.I = dec(l.I, Uint16Array); if (l.C) l.C = dec(l.C, Uint16Array); } const V = j.visages; V.D = dec(V.D, Int16Array); V.N = dec(V.N, Int8Array); V.B = dec(V.B, Int16Array); const d = url.replace(/[^/]*$/, 'peaux'); j.peaux = (astc && await serrees([d + '.json'], 6).catch(() => null)) || await peaux(d + '.webp'); return j; }
+export async function loadGens(url = 'assets/gens.json', astc = false) { const j = await fichier(url, enJson); for (const k of ['court', 'long', 'femme', 'boeuf', 'cheval']) for (const l of j[k]) { l.P = dec(l.P, Int16Array); l.N = dec(l.N, Int8Array); l.A = dec(l.A, Uint8Array); const w = dec(l.W, Uint8Array), n = l.nv; l.Bo = new Uint8Array(n * 4); l.We = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) { l.Bo[i * 4 + c] = w[i * 8 + c]; l.We[i * 4 + c] = w[i * 8 + 4 + c]; } l.I = dec(l.I, Uint16Array); if (l.C) l.C = dec(l.C, Uint16Array); } const V = j.visages; V.D = dec(V.D, Int16Array); V.N = dec(V.N, Int8Array); V.B = dec(V.B, Int16Array); const d = url.replace(/[^/]*$/, 'peaux'); j.peaux = (astc && await serrees([d + '.json'], 6).catch(() => null)) || await peaux(d + '.webp'); return j; }
 /** Les six peaux : couleur en haut de l'image, poils en bas ; assemblées en couches. */
-async function peaux(url) { const im = new Image(); im.src = url; await im.decode(); const n = 512, c = document.createElement('canvas'); c.width = n; c.height = n; const x = c.getContext('2d', { willReadFrequently: true }), o = new Uint8Array(n * n * 4 * 6); for (let k = 0; k < 6; k++) { x.drawImage(im, k * n, 0, n, n, 0, 0, n, n); const a = x.getImageData(0, 0, n, n).data; x.drawImage(im, k * n, n, n, n, 0, 0, n, n); const b = x.getImageData(0, 0, n, n).data, q = k * n * n * 4; for (let i = 0; i < n * n * 4; i += 4) { o[q + i] = a[i]; o[q + i + 1] = a[i + 1]; o[q + i + 2] = a[i + 2]; o[q + i + 3] = b[i]; } } c.width = c.height = 1; const t = new THREE.DataArrayTexture(o, n, n, 6); t.generateMipmaps = true; t.onUpdate = () => { t.onUpdate = null; t.image.data = null; }; return t; }
+async function peaux(url) { const im = await fichier(url, b => createImageBitmap(b)), n = 512, c = document.createElement('canvas'); c.width = n; c.height = n; const x = c.getContext('2d', { willReadFrequently: true }), o = new Uint8Array(n * n * 4 * 6); for (let k = 0; k < 6; k++) { x.drawImage(im, k * n, 0, n, n, 0, 0, n, n); const a = x.getImageData(0, 0, n, n).data; x.drawImage(im, k * n, n, n, n, 0, 0, n, n); const b = x.getImageData(0, 0, n, n).data, q = k * n * n * 4; for (let i = 0; i < n * n * 4; i += 4) { o[q + i] = a[i]; o[q + i + 1] = a[i + 1]; o[q + i + 2] = a[i + 2]; o[q + i + 3] = b[i]; } } im.close(); c.width = c.height = 1; const t = new THREE.DataArrayTexture(o, n, n, 6); t.generateMipmaps = true; t.onUpdate = () => { t.onUpdate = null; t.image.data = null; }; return t; }
 function tableVisages(V) { const n = V.n, nv = 12, ne = 6, H = 32, o = new Uint16Array(n * H * 4), h = THREE.DataUtils.toHalfFloat, put = (r, A, at, k) => { for (let c = 0; c < n; c++) for (let q = 0; q < 3; q++) o[(r * n + c) * 4 + q] = h(A[(at * n + c) * 3 + q] * k); }; for (let i = 0; i < nv + ne; i++) put(i, V.D, i, 5e-6); for (let i = 0; i < 2; i++) put(18 + i, V.B, i, 1 / 12000); for (let i = 0; i < nv; i++) put(20 + i, V.N, i, 1 / 127); const t = new THREE.DataTexture(o, n, H, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; }
 
 export const KINDS = ['court', 'long', 'femme', 'boeuf', 'cheval'];
@@ -119,12 +123,13 @@ export const KINDS = ['court', 'long', 'femme', 'boeuf', 'cheval'];
 export let CLIP = {};
 export class Folk {
   constructor(P, gens, q = 1) {
-    this.P = P; const b = bakeClips(), h = new Uint16Array(b.data.length); for (let i = 0; i < h.length; i++) h[i] = THREE.DataUtils.toHalfFloat(b.data[i]); const t = new THREE.DataTexture(h, b.w, b.h, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; tClip.value = this.tClip = t; uClip.value.set(1 / b.w, 1 / b.h, 0, 0); CLIP = this.clip = b.idx; this.lots = {}; this.near = lerp(5, 13, q); this.mid = lerp(45, 95, q); this.capNear = Math.round(lerp(6, 26, q)); tVis.value = tableVisages(gens.visages); { const t = gens.peaux; t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; tPeau.value = t; }
+    this.P = P; const b = bakeClips(), h = new Uint16Array(b.data.length); for (let i = 0; i < h.length; i++) h[i] = THREE.DataUtils.toHalfFloat(b.data[i]); const t = new THREE.DataTexture(h, b.w, b.h, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; tClip.value = this.tClip = t; uClip.value.set(1 / b.w, 1 / b.h, b.idx.joueur?.r ?? -9, 0); CLIP = this.clip = b.idx; this.lots = {}; this.near = lerp(5, 13, q); this.mid = lerp(45, 95, q); this.capNear = Math.round(lerp(6, 26, q)); tVis.value = tableVisages(gens.visages); { const t = gens.peaux; t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; tPeau.value = t; }
     for (const k of KINDS) { const an = k === 'boeuf' || k === 'cheval', L = gens[k]; this.lots[k] = [new Lot(P, L[0], an ? 12 : 48, L[1], [0]), new Lot(P, L[1], an ? 24 : 160, L[2], [0]), new Lot(P, L[2], an ? 24 : 420, null, [0])]; }
     this.sph = new THREE.Sphere(new THREE.Vector3(), 1.4); this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); this.count = 0;
   }
   /** Avance l'animation d'un acteur ; geste voulu dans p.clip, fondu enchaîné automatique. */
-  animate(p, dt) { const q = p.clip === 'prie' && p.kind !== 'court' ? 'prieR' : this.clip[p.clip] ? p.clip : 'repos', c = this.clip[q] || this.clip.repos; if (p.c1 !== q) { p.c0 = p.c1 || q; p.t0 = p.t1 ?? 0; p.c1 = q; p.t1 = c.v && this.clip[p.c0]?.v ? p.t0 : (p.ph ?? 0); p.mix = p.c0 === p.c1 ? 1 : 0; } const r = p.rate || 1; p.t1 = (p.t1 + dt * r / c.T) % 1; if (p.mix < 1) { p.mix = Math.min(1, p.mix + dt / .38); const o = this.clip[p.c0] || this.clip.repos; p.t0 = (p.t0 + dt * r / o.T) % 1; } }
+  /* p.rate : le rythme, une fois pour toutes ; dt est le temps, sans autre facteur. */
+  animate(p, dt) { const q = p.clip === 'prie' && p.kind !== 'court' ? 'prieR' : this.clip[p.clip] ? p.clip : 'repos', c = this.clip[q] || this.clip.repos; if (p.c1 !== q) { p.c0 = p.c1 || q; p.t0 = p.t1 ?? 0; p.c1 = q; p.t1 = !c.v ? p.ph ?? 0 : this.clip[p.c0]?.v ? p.t0 : p.t0 % 1 < .5 ? APLOMB : APLOMB + .5; p.mix = p.c0 === p.c1 ? 1 : 0; } const r = p.rate || 1; p.t1 = p.cale != null ? (p.cale % 1 + 1) % 1 /* une machine lui donne le pas */ : (p.t1 + dt * r / c.T) % 1; if (p.mix < 1) { p.mix = Math.min(1, p.mix + dt / .38); const o = this.clip[p.c0] || this.clip.repos; p.t0 = (p.t0 + dt * r / o.T) % 1; } }
   begin() { for (const k in this.lots) for (const l of this.lots[k]) l.begin(); const cam = this.P.camera; this.mx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); this.cp = cam.position; const f = this.P.focus[0]; this.fx = f.x; this.fz = f.z; this.fr2 = (f.half * 1.45) ** 2; this.count = 0; this.nn = 0; this.f = 1 / Math.tan(cam.fov * Math.PI / 360); }
   put(p) {
     if ((p.fade ?? 1) <= 0) return; const c = this.cp, dx = p.x - c.x, dy = p.y + .9 - c.y, dz = p.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * 1.9 / this.f, big = p.kind === 'boeuf' || p.kind === 'cheval'; this.sph.center.set(p.x, p.y + .9, p.z); this.sph.radius = big ? 2 : 1.5; const vis = this.fr.intersectsSphere(this.sph); if (!vis) { const ex = p.x - this.fx, ez = p.z - this.fz; if (ex * ex + ez * ez > this.fr2 || d > 140) return; } else if (d > 420) return;

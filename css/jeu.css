@@ -188,6 +188,7 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bo
 #titre .entrer { display: block; width: 100%; margin: 14px 0 4px; font-size: 21px; }
 #titre .autre { min-height: 44px; font-size: 18px; color: var(--rubrique); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; padding: 6px 10px; }
 #charge { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 10px; background: var(--nuit); transition: opacity .8s; padding: 20px; text-align: center; }
+.coupure { display: grid; justify-items: center; gap: 10px; margin-top: 10px; } .coupure p { max-width: 34ch; }
 #charge.parti { opacity: 0; pointer-events: none; }
 #charge h1 { font-size: clamp(40px, 11vw, 64px); color: #ecdfc0; } #charge p { color: #c9b78f; font-size: 19px; min-height: 28px; }
 #charge .cordeau { width: min(300px, 74vw); height: 34px; } #charge .cordeau path { fill: none; stroke: #c9b78f; stroke-width: 2; stroke-linecap: round; } #charge .cordeau path.fait { stroke: #c8553f; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .3s linear; }

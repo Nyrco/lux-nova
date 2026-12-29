@@ -275,7 +275,7 @@ function pousse(Ma, ch, dt) {
   e0.set(0, a + PI / 2, -r, 'YXZ'); ch.m.matrixWorld.compose(v0.set(W[0] + s * dx, W[1] + dy, W[2] + c * dx), q0.setFromEuler(e0), v1); ch.m.ws.center.set(x, y0 + .5, z); ch.x = x; ch.y = y0; ch.z = z; ch.a = a + PI / 2; ch.tenu = true; ch.tourne(); return prises(ch);
 }
 /** Prises des mains, en repère du monde. */
-export function prises(ch, T = ch.tenue) { const e = ch.m.matrixWorld.elements, P = v => [e[0] * v[0] + e[4] * v[1] + e[8] * v[2] + e[12], e[1] * v[0] + e[5] * v[1] + e[9] * v[2] + e[13], e[2] * v[0] + e[6] * v[1] + e[10] * v[2] + e[14]], V = v => [e[0] * v[0] + e[4] * v[1] + e[8] * v[2], e[1] * v[0] + e[5] * v[1] + e[9] * v[2], e[2] * v[0] + e[6] * v[1] + e[10] * v[2]], q = h => h && { g: P(h.g), ax: V(h.ax), dn: h.dn && V(h.dn), ouv: T.ouv || h.ouv }; return { d: q(T.d), g: q(T.g) }; }
+export function prises(ch, T = ch.tenue) { const e = ch.m.matrixWorld.elements, P = v => [e[0] * v[0] + e[4] * v[1] + e[8] * v[2] + e[12], e[1] * v[0] + e[5] * v[1] + e[9] * v[2] + e[13], e[2] * v[0] + e[6] * v[1] + e[10] * v[2] + e[14]], V = v => [e[0] * v[0] + e[4] * v[1] + e[8] * v[2], e[1] * v[0] + e[5] * v[1] + e[9] * v[2], e[2] * v[0] + e[6] * v[1] + e[10] * v[2]], q = h => h && { g: P(h.g), ax: V(h.ax), dn: h.dn && V(h.dn), ouv: T.ouv || h.ouv, gl: h.gl }; return { d: q(T.d), g: q(T.g) }; }
 
 /** Corde souple entre deux points. */
 export class Corde {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { prises, quat, Corde } from './objets.js';
 import { devant } from './gestes.js';
+import { GrandeRoue, SOL_ROUE } from './engins.js';
 import { OEIL } from './marche.js';
 import { Cloche, gibet, PENDUES, barre, fourches, pain, table, TABLE, bati, plaqueBrulee, potenceB, traineau } from './bronze.js';
 import { Etincelles } from './objets.js';
@@ -156,30 +157,32 @@ export class Levage {
   /** c : la cloche ; P : la poulie ; L : du fil à plomb au mur ; W : [[x, z], [x, z]], les roues ; face : cap de la cloche. */
   constructor(Q, c, P, L, W, face) {
     Object.assign(this, { Q, c, P, face, h: 0, s: 0, vs: 0, th: 0, on: 0, hommes: [] }); const M = Q.M, R = c.R; Q.chose(potenceB(L), freeCraft()).pose(P[0], P[1], P[2], 0); this.tr = Q.chose(traineau(R), freeCraft()).pose(P[0], GND, P[2], 0); this.tr.d = [1.7 * R, 1, 1.1 * R];
-    this.W = W.map(([x, z]) => { const w = { x, y: GND + 2.42, z }; Q.chose('roueS').pose(x, GND, z, 0).d = [2.0, 3, 1.5]; w.t = Q.chose('roueT').pose(x, w.y, z, 0, 0, .3); w.c = Q.suit(new Corde(M, .020, 3)); return w; }); this.b = [-1, 1].map(s => { const b = Q.suit(new Corde(M, .022, 3)); b.s = s; return b; }); this.g = Q.suit(new Corde(M, .014, 16)); this.g.montre(false); this.pose();
+    this.W = W.map(([x, z], i) => { const w = new GrandeRoue(Q, x, z, this.poulie(i)); w.tourne(i * .4); w.pied.d = [2.0, 3, 1.5]; w.c = Q.suit(new Corde(M, .020, 3)); return w; }); this.b = [-1, 1].map(s => { const b = Q.suit(new Corde(M, .022, 3)); b.s = s; return b; }); this.g = Q.suit(new Corde(M, .014, 16)); this.g.montre(false); this.pose();
   }
+  /** Où la corde de chaque roue passe sur la poulie. */
+  poulie(i) { const P = this.P; return [P[0] + (i ? .24 : -.24), P[1] - .02, P[2] + .08 * (i * 2 - 1)]; }
   /** Où elle est : le milieu de la cloche. */
   milieu(k = .9) { return [this.P[0] + this.s, GND + .30 + this.h + k * this.c.R, this.P[2]]; }
   pose() {
     const { c, P, h, s, W } = this, y = GND + .30 + h, R = c.R, X = P[0] + s, t = -s / max(4, P[1] - y); c.pose(X, y, P[2], this.face, 0, 0); c.pose(X + sin(t) * 0, y, P[2], this.face); for (const b of this.b) b.tend([P[0] + b.s * .22, P[1] - .16, P[2]], [X + b.s * .05 * R, y + 2.18 * R, P[2] + b.s * .02], h > .02 ? 0 : .02);
-    W.forEach((w, i) => { w.t.pose(w.x, w.y, w.z, 0, 0, -this.th - i * .4); w.c.tend([w.x + .16, w.y, w.z - .72], [P[0] + (i ? .24 : -.24), P[1] - .02, P[2] + .08 * (i * 2 - 1)], h > .02 ? .25 : .9); }); return this;
+    W.forEach((w, i) => { const p = this.poulie(i); w.c.tend(w.brin(p), p, h > .02 ? .25 : .9); }); return this;
   }
   /** n hommes montent dans les roues. */
-  equipe(L, n) { const W = this.W; this.hommes = L.slice(0, n); L.forEach((A, i) => { const dans = i < n; if (!dans && !A.dedans) return; A.la = false; A.halte(); A.dedans = dans; if (!dans) { A.pose(...A.dehors, [W[0].x, W[0].z]); A.sol = null; A.allure = undefined; return; } const w = W[i % 2], j = floor(i / 2), m = Math.ceil(n / 2), rang = min(3, m), x = rang < 2 ? 0 : rang < 3 ? [-.34, .34][j % 2] : [0, -.62, .62][j % 3], z = m > 3 ? (j < 3 ? -.26 : .26) : 0; A.pose(w.x + x, w.z + .06 + z, PI / 2, 'roue'); A.sol = w.y - Math.sqrt(1.97 ** 2 - x * x); A.salue = 0; A.allure = 0; }); this.marche(0); return this; }
+  equipe(L, n) { const W = this.W; this.hommes = L.slice(0, n); L.forEach((A, i) => { const dans = i < n; if (!dans && !A.dedans) return; A.la = false; A.halte(); A.dedans = dans; if (!dans) { A.pose(...A.dehors, [W[0].x, W[0].z]); A.sol = null; return; } const w = W[i % 2], j = floor(i / 2), m = Math.ceil(n / 2), rang = min(3, m), x = rang < 2 ? 0 : rang < 3 ? [-.34, .34][j % 2] : [0, -.62, .62][j % 3], z = m > 3 ? (j < 3 ? -.26 : .26) : 0; A.pose(w.x + x, w.z + .06 + z, PI / 2, 'roue'); A.sol = w.y - Math.sqrt(SOL_ROUE ** 2 - x * x); A.salue = 0; w.marcheur(A, i * .37); }); this.marche(0); return this; }
   /** Les roues tournent à v radians par seconde ; les hommes marchent au même pas. */
-  marche(v) { this.v = v; for (const A of this.hommes) A.allure = v * 1.45; }
-  tourne(dt) { this.th += this.v * dt; }
+  marche(v) { this.v = v; }
+  tourne(dt) { for (const w of this.W) w.tourne(this.v * dt); }
   /** On regarde les roues, puis la cloche. juste : -1 trop peu, 0 ce qu'il faut, 1 trop. */
   async essai(juste) {
     const Q = this.Q, m = Q.Ma, W = this.W, r0 = this.h; let gr = 0; const f = Q.chaque(dt => { this.tourne(dt); if (abs(this.v) > .05 && (gr -= dt * abs(this.v)) < 0) { gr = .55; Q.J.son('grince'); } this.pose(); }), [bx, by, bz] = this.milieu(1.2), oeil = [m.x, GND + OEIL, m.z], fx = W[0].x - 1.5, fz = W[0].z - 5.7; void oeil;
     m.fige([fx, GND + OEIL, fz], [W[0].x - .1, GND + 1.55, W[0].z], 1.0); await Q.attend(1.1); this.marche(.55); await Q.attend(1.5);
-    if (juste < 0) { this.marche(0); await Q.attend(.5); Q.crie('gilles', 'Elle ne bouge pas. … Ah si. Nous.', 2.8); this.marche(-2.4); Q.J.son('grince'); Q.anime(1.4, v => { this.h = r0 + .22 * (1 - v); }); await Q.attend(1.5); this.marche(-.6); Q.J.son('choc'); Q.M.shake = .12; await Q.attend(.5); this.marche(0); await Q.attend(.6); }
-    else if (juste > 0) { this.marche(3.0); await Q.attend(.5); m.fige([fx, GND + OEIL, fz], [bx, by + 1.2, bz], .5); Q.J.son('tendue'); await Q.anime(.7, v => { this.h = r0 + 2.6 * v; this.s = -.5 * v; }); Q.M.shake = .16; Q.J.son('choc'); for (let i = 0; i < 3; i++) await Q.anime(.8, v => { this.s = -.5 * (1 - i / 3) * Math.cos(v * PI) * (i % 2 ? -1 : 1); }); this.marche(-.8); await Q.anime(2.0, v => { this.h = r0 + 2.6 * (1 - v); this.s *= .96; }); this.s = 0; this.marche(0); Q.J.son('choc'); }
+    if (juste < 0) { this.marche(0); await Q.attend(.5); Q.crie('gilles', 'Elle ne bouge pas. … Ah si. Nous.', 2.8); this.marche(-1.3); Q.J.son('grince'); Q.anime(1.4, v => { this.h = r0 + .22 * (1 - v); }); await Q.attend(1.5); this.marche(-.6); Q.J.son('choc'); Q.M.shake = .12; await Q.attend(.5); this.marche(0); await Q.attend(.6); }
+    else if (juste > 0) { this.marche(1.4); await Q.attend(.5); m.fige([fx, GND + OEIL, fz], [bx, by + 1.2, bz], .5); Q.J.son('tendue'); await Q.anime(.7, v => { this.h = r0 + 2.6 * v; this.s = -.5 * v; }); Q.M.shake = .16; Q.J.son('choc'); for (let i = 0; i < 3; i++) await Q.anime(.8, v => { this.s = -.5 * (1 - i / 3) * Math.cos(v * PI) * (i % 2 ? -1 : 1); }); this.marche(-.8); await Q.anime(2.0, v => { this.h = r0 + 2.6 * (1 - v); this.s *= .96; }); this.s = 0; this.marche(0); Q.J.son('choc'); }
     else { m.fige([fx, GND + OEIL, fz], [bx, by, bz], 1.2); await Q.anime(1.6, v => { this.h = r0 + .45 * v; }); this.marche(0); this.tr.montre(false); this.tr.d = null; await Q.attend(.3); } f(); this.pose();
   }
   /** On retient la cloche au bout d'une corde pendant qu'elle monte. haut : jusqu'où ; garde : à combien du mur elle touche. fn(quoi). Rend le nombre de fois où elle a touché. */
   async guide(oeil, haut, txt, { garde = 1.7, vite = .74, fn } = {}) {
-    const Q = this.Q, m = Q.Ma, R = this.c.R, w = 2 * PI / 4.4; let t = 0, u = 0, n = 0, e = 0, son = 0; const vue = () => { const p = this.milieu(.7); return [p[0], p[1], p[2]]; }, att = () => { const p = this.milieu(0); return [p[0] - R * .93, p[1] + .06, p[2] - .12]; }; this.g.montre(true); m.fige(oeil, vue(), 1.0); await Q.attend(1.0); Q.but(txt); this.vs = .10; this.marche(.62); Q.bonTenu = () => this.vs > .04;
+    const Q = this.Q, m = Q.Ma, R = this.c.R, w = 2 * PI / 4.4; let t = 0, u = 0, n = 0, e = 0, son = 0; const vue = () => { const p = this.milieu(.7); return [p[0], p[1], p[2]]; }, att = () => { const p = this.milieu(0); return [p[0] - R * .93, p[1] + .06, p[2] - .12]; }; this.g.montre(true); m.fige(oeil, vue(), 1.0); await Q.attend(1.0); Q.but(txt); this.vs = .10; this.marche(.48); Q.bonTenu = () => this.vs > .04;
     Q.mainsScene = () => { const D = att(), a = atan2(oeil[0] - D[0], oeil[2] - D[2]), c = cos(a), s = sin(a), z = lerp(.52, .30, u), P = q => [oeil[0] - s * q + c * .10, oeil[1] - .50 - .10 * u + (q - .4) * .30, oeil[2] - c * q - s * .10], A = P(z + .10), B = P(z - .20), d = [D[0] - A[0], D[1] - A[1], D[2] - A[2]], l = hypot(...d), ax = d.map(v => v / l), h = (p, k) => ({ g: p, ax, dn: [-c * k * .85 - s * .3, .25, s * k * .85 - c * .3] }); this.g.tend(D, A, .25 + (1 - u) * l * .05); return { d: h(A, 1), g: h(B, -1) }; };
     await Q.tiens('Retenir', 'corde', (dt, p) => {
       t += dt; u += ((p ? 1 : 0) - u) * min(1, dt * 7); if (p && !son) { son = 1; Q.J.son('tendue'); } if (!p) son = 0; const A = Math.min(1, t / 3) * .62; this.vs += (-w * w * this.s + A * Math.sign(this.vs || 1) * .55 - (p ? 1.15 : 0)) * dt; this.s += this.vs * dt; const lim = garde * 1.02; if (this.s > garde && this.vs > 0) { this.vs *= -.45; this.s = garde; n++; Q.J.son('choc'); Q.J.son_?.sonne(Q.k.f, { v: .4, long: .3, ou: this.milieu(), portee: 80 }); Q.M.shake = .12; fn?.('touche', n); } this.s = clamp(this.s, -lim, lim); this.tourne(dt); this.h = min(haut, this.h + vite * dt); this.pose(); const V = vue(), f = m.fixe; if (f) { const k = min(1, dt * 4); f.v = f.v.map((q, j) => q + (V[j] - q) * k); f.p = oeil; f.d = .001; } for (const [s, q] of [['part', .5], ['mi', haut * .45], ['haut', haut * .85]]) if (this.h > q && !(e & (s === 'part' ? 1 : s === 'mi' ? 2 : 4))) { e |= s === 'part' ? 1 : s === 'mi' ? 2 : 4; fn?.(s, n); } return this.h >= haut;

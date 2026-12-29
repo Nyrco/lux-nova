@@ -41,7 +41,7 @@ uniform vec4 uFog;         // densité, hauteur, intensité soleil, voile
 uniform vec3 uFogCol;
 uniform vec4 uSeason;      // neige, humidité, automne, verdure
 uniform sampler2D uCloudTex; // ombre des nuages au sol
-uniform vec4 uCloud;       // couverture, décalage x, décalage z, force des ombres
+uniform vec4 uCloud;       // part des nuages photographiés (le soleil reste alors dégagé : pas d'ombre de nuage tout près), décalage x, décalage z, force des ombres
 uniform float uIndoor;
 `;
 
@@ -60,7 +60,7 @@ float shPCF(highp sampler2DShadow m,vec3 c,float size){
 vec3 glassTint(sampler2D g,vec3 c){vec4 t=texture(g,c.xy);return t.a<c.z+mix(-.0006,.0011,uIndoor)?t.rgb:vec3(1.);}
 float cloudShadow(vec3 P){
   if(uCloud.w<.01||uSunDir.y<.02)return 1.;
-  vec2 q=P.xz-uSunDir.xz*(P.y/max(uSunDir.y,.15));return 1.-uCloud.w*textureLod(uCloudTex,q/6000.+.5,0.).r;
+  vec2 q=P.xz-uSunDir.xz*(P.y/max(uSunDir.y,.15));return 1.-uCloud.w*mix(1.,smoothstep(60.,400.,distance(P,cameraPosition)),uCloud.x)*textureLod(uCloudTex,q/6000.+.5,0.).r;
 }
 // Lumière du soleil parvenue en P (colorée par les vitraux traversés)
 vec3 sunAt(vec3 P,vec3 N){

@@ -2,16 +2,18 @@ import * as THREE from 'three';
 import { M as T, W, R2 } from '../arch/cathedral.js';
 import { YARD } from '../world/site.js';
 import { GND, riverZ, riverW } from '../world/terrain.js';
-import { solve, legs, CLIPS } from '../world/gestes.js';
-import { PART, POING } from '../world/people.js';
+import { solve, legs, epaule, poignet, BRAS, CLIPS } from '../world/gestes.js';
+import { PART, POING, tMoi } from '../world/people.js';
 import { clamp, damp, lerp } from '../core/util.js';
 import { calme } from '../ui/dom.js';
-const { PI, sin, cos, abs, min, max, hypot, floor, ceil, round, atan2, tan } = Math, TAU = 2 * PI;
+const { PI, sin, cos, abs, min, max, hypot, floor, ceil, round, atan2, tan, sqrt } = Math, TAU = 2 * PI;
 
 // Marcher sur le chantier : les commandes (doigt, souris, clavier), les obstacles pris dans les vraies pierres,
 // le chemin jusqu'à l'endroit touché, et le corps du joueur (mains, manches, ombre).
 const PAS = .2, X0 = -92, Z0 = -46, NX = 800, NZ = 520, HS = [-.3, .1, .5, 1, 1.5], RAY = .34;
 export const OEIL = 1.64;
+/** De combien l'épaule s'avance pour atteindre une prise, puis de combien on se penche si cela ne suffit pas (m). */
+const TEND = .42, PENCHE = .42;
 const DISQUE = r => { const o = [], n = ceil(r / PAS); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (hypot(i, j) * PAS <= r + .03) o.push([i, j]); return o; };
 const D0 = DISQUE(RAY), SOLIDE = { banc: [.95, 0, .22], pignon: [0, 5.3, .55], pile: .95, eboulis: [7.6, 0, 4.4], pierreV: .42, auge: .5, block: .42, trough: .5, enclume: .3, bille: .4, grume: .5, etabli: .6, treteau: .55, tabouret: .16, brouette: [.8, 0, .26], cart: 1.35, barrel: .34, selle: .42, chene0: [0, 2.6, .36], chene1: [0, 2.4, .30], chene2: [0, 2.3, .34], roueS: [1.8, 0, .95], semelle: [.6, 0, .2], estrade: [1.4, 0, .42], lutrin: .34, caisseV: .5, tableau: [.95, 0, .16] };
 /** Écart d'angle ramené entre -π et π. */
@@ -29,8 +31,8 @@ function coupes(geo, y0, seuil = 2) {
 
 export class Marche {
   constructor(J) {
-    this.J = J; this.x = 0; this.y = 0; this.z = 0; this.a = 0; this.p = 0; this.v = [0, 0]; this.k = new Set(); this.ph = 0; this.mu = 0; this.j = null; this.pts = new Map(); this.libreA = true; this.cache = new Map(); this.bx = []; this.g = new Uint8Array(NX * NZ); this.porte = null; this.f = { x: 0, y: 0, z: 0, half: 17 }; this.chem = null; this.tete = null; this.fixe = null; this.actif = false; this.inc = 0; this.pas = 0; this.sig = -1; this.tg = 9;
-    this.buf = new Float32Array(180); this.half = new Uint16Array(180); this.tx = new THREE.DataTexture(this.half, 45, 1, THREE.RGBAFormat, THREE.HalfFloatType); this.tx.needsUpdate = true; this.at = new THREE.Vector2(); this.clavier();
+    this.J = J; this.x = 0; this.y = 0; this.z = 0; this.a = 0; this.p = 0; this.v = [0, 0]; this.k = new Set(); this.ph = 0; this.mu = 0; this.j = null; this.pts = new Map(); this.libreA = true; this.pen = [0, 0, 0]; this.cache = new Map(); this.bx = []; this.g = new Uint8Array(NX * NZ); this.porte = null; this.f = { x: 0, y: 0, z: 0, half: 17 }; this.chem = null; this.tete = null; this.fixe = null; this.actif = false; this.inc = 0; this.pas = 0; this.sig = -1; this.tg = 9;
+    this.buf = new Float32Array(180); this.half = new Uint16Array(180); this.tx = new THREE.DataTexture(this.half, 45, 1, THREE.RGBAFormat, THREE.HalfFloatType); this.clavier();
   }
   get M() { return this.J.M; } get D() { return this.J.M.plan.D; }
 
@@ -104,12 +106,14 @@ export class Marche {
 
   // ── Commandes ──────────────────────────────────────────────────────────────
   clavier() {
-    addEventListener('keydown', e => { if (!this.actif || e.target.closest?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return; this.k.add(e.code); if (/^Arrow/.test(e.code)) e.preventDefault(); if (/^(KeyW|KeyA|KeyS|KeyD|KeyZ|KeyQ|Arrow)/.test(e.code)) { this.chem = null; this.J.ui?.aide?.('marche'); } }); addEventListener('keyup', e => this.k.delete(e.code)); addEventListener('blur', () => { this.k.clear(); this.pts.clear(); this.j = null; });
+    addEventListener('keydown', e => { if (!this.actif || e.target.closest?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return; this.k.add(e.code); if (/^Arrow/.test(e.code)) e.preventDefault(); if (/^(KeyW|KeyA|KeyS|KeyD|KeyZ|KeyQ|Arrow)/.test(e.code)) { this.chem = null; this.J.ui?.aide?.('marche'); } }); addEventListener('keyup', e => { this.k.delete(e.code); if (/^(Meta|Control|Alt)/.test(e.code)) this.k.clear(); /* tant qu'une de ces touches est tenue, le relâchement des autres n'arrive pas toujours */ }); addEventListener('blur', () => this.relache()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.relache(); });
   }
+  /** Lève tous les doigts et toutes les touches : quand on quitte la page ou qu'on change de toile, leur relâchement ne nous parvient plus. */
+  relache() { this.k.clear(); this.pts.clear(); this.j = null; this.J.ui?.manette?.(null); this.J.R?.presse?.(false); }
   tourne(dx, dy, k) { if (this.fixe) this.fixe.main = 1.4; this.a += dx * k; this.a = ecart(0, this.a); this.p = clamp(this.p + dy * k * .92, -1.25, 1.3); if (this.tete) this.tete = null; this.J.ui?.aide?.('regard', hypot(dx, dy) * k); }
   /** Branche les doigts et la souris sur la toile. À refaire quand la toile change. */
   ecoute(c) {
-    const P = this.pts, on = () => this.actif && !this.fixe?.gele; this.toile = c;
+    const P = this.pts, on = () => this.actif && !this.fixe?.gele; this.toile = c; this.relache();
     c.addEventListener('pointerdown', e => { if (!this.actif) return; if (e.pointerType === 'mouse' && e.button !== 0) return; const w = innerWidth, h = innerHeight, m = e.pointerType !== 'mouse', gauche = m && e.clientX < w * .46 && e.clientY > h * .42 && !this.j; P.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), gauche, d: 0 }); try { c.setPointerCapture?.(e.pointerId); } catch { } this.J.R?.appui?.(e.clientX, e.clientY, true); });
     c.addEventListener('pointermove', e => {
       if (!this.actif) return; if (document.pointerLockElement === c) { const g = this.J.R?.geste; if (g?.souris) { g.souris(e.movementX, e.movementY); return; } if (on()) this.tourne(-e.movementX, -e.movementY, .0021); return; } const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.d = max(p.d, hypot(e.clientX - p.x0, e.clientY - p.y0)); p.x = e.clientX; p.y = e.clientY; if (this.J.R?.glisse?.(dx, dy, p)) return; if (!on()) return;
@@ -150,14 +154,14 @@ export class Marche {
     const v = min(3, 1 + l * .6) * dt; this.x -= gx / l * v; this.z -= gz / l * v;
   }
   camera(C, dt) {
-    const b = calme() ? 0 : this.mu * .020, bx = cos(this.ph * PI) * b * .5, by = abs(sin(this.ph * PI)) * b, s = sin(this.a), c = cos(this.a), cp = cos(this.p), e = this.y + OEIL + by + (this.dy = abs(this.dy || 0) < .002 ? 0 : damp(this.dy, 0, 8, dt)); this.sec = (this.sec || 0) + dt; C.position.set(this.x + c * bx, e, this.z - s * bx); C.lookAt(C.position.x - s * cp, e + sin(this.p), C.position.z - c * cp); C.updateMatrixWorld(); this.orbite();
+    const b = calme() ? 0 : this.mu * .020, bx = cos(this.ph * PI) * b * .5, by = abs(sin(this.ph * PI)) * b, s = sin(this.a), c = cos(this.a), cp = cos(this.p), e = this.y + OEIL + by + (this.dy = abs(this.dy || 0) < .002 ? 0 : damp(this.dy, 0, 8, dt)); this.sec = (this.sec || 0) + dt; const i = this.penche(dt); C.position.set(this.x + c * bx + i[0], e + i[1], this.z - s * bx + i[2]); C.lookAt(C.position.x - s * cp, e + sin(this.p), C.position.z - c * cp); C.updateMatrixWorld(); this.orbite();
   }
   /** Garde la caméra d'ensemble d'accord avec nos pas (ombres, sondes, distances en dépendent). */
   orbite() { const g = this.M.cam; g.c.x = g.g.x = this.x; g.c.y = g.g.y = this.y + OEIL; g.c.z = g.g.z = this.z; g.c.d = 12; }
   /** Regard tenu par une scène : { p:[x,y,z], v:[x,y,z], d: durée du mouvement }. */
-  fige(p, v, d = 1.2, o = {}) { const C = this.M.P.camera, dir = this.dir; this.fixe = { p0: [C.position.x, C.position.y, C.position.z], v0: this.fixe ? this.fixe.v.slice() : [C.position.x + dir[0] * 3, C.position.y + dir[1] * 3, C.position.z + dir[2] * 3], p, v, d: calme() ? .01 : d, t: 0, ...o }; this.arrete(); }
+  fige(p, v, d = 1.2, o = {}) { const C = this.M.P.camera, dir = this.dir, e = this.pen; this.fixe = { p0: [C.position.x - e[0], C.position.y - e[1], C.position.z - e[2]], v0: this.fixe ? this.fixe.v.slice() : [C.position.x + dir[0] * 3, C.position.y + dir[1] * 3, C.position.z + dir[2] * 3], p, v, d: calme() ? .01 : d, t: 0, ...o }; this.arrete(); }
   /** Rend le regard au joueur, là où la scène l'a laissé (ou à la place donnée). */
-  defige(x, z) { const f = this.fixe; if (!f) return; this.fixe = null; if (f.libre) { /* le regard est resté au joueur : on se relève sans qu'il bouge */ const e = this.M.P.camera.position; if (x != null || f.p) { let p = this.abord(x ?? f.p[0], z ?? f.p[2]) || [x ?? f.p[0], z ?? f.p[2]]; if (x == null && f.de && !this.chemin(...p, ...f.de)) p = f.de; /* pris derrière un tas : on ressort par où l'on est venu */ this.x = p[0]; this.z = p[1]; this.y = this.hauteur(...p); } this.dy = e.y - this.y - OEIL; if (abs(this.dy) > .8) this.dy = 0; this.p = clamp(this.p, -1.25, 1.3); this.tete = null; return; } if (x != null) { const p = this.abord(x, z) || [x, z]; this.x = p[0]; this.z = p[1]; this.y = this.hauteur(...p); } const dx = f.v[0] - this.x, dz = f.v[2] - this.z; if (hypot(dx, dz) > .2) this.a = atan2(-dx, -dz); this.p = clamp(atan2(f.v[1] - this.y - OEIL, max(.3, hypot(dx, dz))), -.9, .9); this.tete = null; }
+  defige(x, z) { const f = this.fixe; if (!f) return; this.fixe = null; if (f.libre) { /* le regard est resté au joueur : on se relève sans qu'il bouge */ const e = this.M.P.camera.position; if (x != null || f.p) { let p = this.abord(x ?? f.p[0], z ?? f.p[2]) || [x ?? f.p[0], z ?? f.p[2]]; if (x == null && f.de && !this.chemin(...p, ...f.de)) p = f.de; /* pris derrière un tas : on ressort par où l'on est venu */ this.x = p[0]; this.z = p[1]; this.y = this.hauteur(...p); } this.dy = e.y - this.pen[1] - this.y - OEIL; if (abs(this.dy) > .8) this.dy = 0; this.p = clamp(this.p, -1.25, 1.3); this.tete = null; return; } if (x != null) { const p = this.abord(x, z) || [x, z]; this.x = p[0]; this.z = p[1]; this.y = this.hauteur(...p); } const dx = f.v[0] - this.x, dz = f.v[2] - this.z; if (hypot(dx, dz) > .2) this.a = atan2(-dx, -dz); this.p = clamp(atan2(f.v[1] - this.y - OEIL, max(.3, hypot(dx, dz))), -.9, .9); this.tete = null; }
   /** Le corps tient sa place pour un geste, mais le regard reste au joueur : les yeux suivent l'ouvrage, sauf quand il les tourne lui-même. */
   poste(p, v, d = .4, o = {}) { const f = this.fixe; if (f?.libre && hypot(f.p[0] - p[0], f.p[1] - p[1], f.p[2] - p[2]) < .02) { f.v = v; return; } this.fige(p, v, d, { libre: 1, main: 0, vu: f?.vu || 0, de: f?.libre ? f.de : [this.x, this.z], ...o }); }
   /** Où regardent les yeux pendant un geste libre. */
@@ -166,7 +170,9 @@ export class Marche {
     // une fois que le joueur a regardé ailleurs, on ne ramène ses yeux que s'il ne voit plus ce qu'il fait
     if (f.vu) { const l = innerWidth < innerHeight ? .20 : .42; da = Math.sign(da) * max(0, abs(da) - l); dp = Math.sign(dp) * max(0, abs(dp) - .34); } const k = 1 - Math.exp(-dt * (f.vu ? 3.5 : 9 * clamp(f.t / f.d, .25, 1))); this.a = ecart(0, this.a + da * k); this.p += dp * k;
   }
-  camFixe(dt, C) { const f = this.fixe; f.t += dt; let k = clamp(f.t / f.d); k = k * k * (3 - 2 * k); const m = (a, b) => [0, 1, 2].map(i => lerp(a[i], b[i], k)), p = m(f.p0, f.p), v = m(f.v0, f.v); const r = calme() ? 0 : .004, w = (this.sec = (this.sec || 0) + dt); C.position.set(p[0] + sin(w * .9) * r, p[1] + sin(w * 1.3) * r, p[2]);
+  /** Penché vers l'ouvrage quand la prise est loin, puis redressé, sans à-coup. */
+  penche(dt) { const p = this.pen, w = this.incline; for (let i = 0; i < 3; i++) p[i] = damp(p[i], this.fixe && w ? w[i] : 0, 7, dt); return p; }
+  camFixe(dt, C) { const f = this.fixe; f.t += dt; let k = clamp(f.t / f.d); k = k * k * (3 - 2 * k); const m = (a, b) => [0, 1, 2].map(i => lerp(a[i], b[i], k)), p = m(f.p0, f.p), v = m(f.v0, f.v); const r = calme() ? 0 : .004, w = (this.sec = (this.sec || 0) + dt); const e = this.penche(dt); C.position.set(p[0] + sin(w * .9) * r + e[0], p[1] + sin(w * 1.3) * r + e[1], p[2] + e[2]);
     if (f.libre) { this.suitDesYeux(f, dt); const s = sin(this.a), c = cos(this.a), cp = cos(this.p), e = C.position; C.lookAt(e.x - s * cp, e.y + sin(this.p), e.z - c * cp); C.updateMatrixWorld(); if (!f.loin) { this.x = damp(this.x, p[0], 6, dt); this.z = damp(this.z, p[2], 6, dt); } this.mu = f.pas ? this.mu : damp(this.mu, 0, 8, dt); this.orbite(); return; }
     C.lookAt(v[0], v[1], v[2]); C.updateMatrixWorld(); const dx = v[0] - p[0], dz = v[2] - p[2]; this.a = atan2(-dx, -dz); this.p = atan2(v[1] - p[1], hypot(dx, dz) || .001); if (!f.loin) { this.x = damp(this.x, p[0], 6, dt); this.z = damp(this.z, p[2], 6, dt); } this.mu = damp(this.mu, 0, 8, dt); this.orbite(); }
 
@@ -175,11 +181,18 @@ export class Marche {
   habille() { const c = { colin: 0x9c7634, jehanne: 0x4c6656 }[this.J.S?.s?.qui]; return this.moi = { kind: 'court', vis: 1, peau: 1, barbe: -1, mask: (1 | 1 << PART.APRON) >>> 0, s: 1, look: [((c || 0x31486e) | 0x60 << 24) >>> 0, (0x4a3426 | 0x50 << 24) >>> 0, 0x5a4a3c], fade: 1, c0: 'joueur', c1: 'joueur', t0: 0, t1: 0, mix: 1, clip: 'joueur', x: 0, y: 0, z: 0, a: 0, ft: 1 }; }
   /** Calcule la pose (bras tendus vers ce qu'on tient) et l'envoie à la carte graphique. */
   corps(dt) {
-    const F = this.M.folk, moi = this.moi || this.habille(), C = this.M.P.camera, s = sin(this.a), c = cos(this.a), av = -.07 - .20 * clamp(-this.p * 1.15 - .12); if (this.sansCorps) return null; const E = C.position, assis = this.fixe && this.siege; if (assis) { /* assis : on voit ses genoux */ moi.x = E.x + s * this.siege.r; moi.z = E.z + c * this.siege.r; moi.y = this.siege.y; } else { moi.x = E.x - s * av; moi.z = E.z - c * av; moi.y = this.fixe ? E.y - OEIL : this.y; } moi.a = this.a + PI;
+    const moi = this.moi || this.habille(), C = this.M.P.camera, s = sin(this.a), c = cos(this.a), av = -.07 - .20 * clamp(-this.p * 1.15 - .12); if (this.sansCorps) { this.incline = null; return null; } const E = C.position, assis = this.fixe && this.siege; if (assis) { /* assis : on voit ses genoux */ moi.x = E.x + s * this.siege.r; moi.z = E.z + c * this.siege.r; moi.y = this.siege.y; } else { moi.x = E.x - s * av; moi.z = E.z - c * av; moi.y = this.fixe ? E.y - OEIL : this.y; } moi.a = this.a + PI;
     const u = this.ph * .5 + .25, m = this.mu, L = legs(u, { S: 1.15 * m + .02, lift: .10 * m, back: .55 }), b = cos(u * TAU), pr = clamp(-this.p); const o = { p: [0, .915 - .02 * m + .012 * m * cos(2 * u * TAU), -.03], pr: [.02 * m, -.10 * b * m, 0], s: [.03 + .10 * pr, .15 * b * m, 0], h: [0, 0, 0], hl: { sw: .06 - .36 * b * m, fx: .30 + .2 * m, ab: .10 }, hr: { sw: .06 + .36 * b * m, fx: .30 + .2 * m, ab: .10 }, fl: m > .03 ? L.fl : { p: [.115, .085, .03], t: .2 }, fr: m > .03 ? L.fr : { p: [-.125, .085, -.05], t: .25 } }; if (assis) { const A = CLIPS.assis[1](.5); for (const k of ['p', 'pr', 's', 'fl', 'fr']) o[k] = A[k]; o.s = [.10, 0, 0]; o.h = [.2, 0, 0]; }
     // repère du corps → mains voulues dans le monde
     const loc = w => { const dx = w[0] - moi.x, dz = w[2] - moi.z, cs = cos(moi.a), sn = sin(moi.a); return [cs * dx - sn * dz, w[1] - moi.y, sn * dx + cs * dz]; }, vec = d => { const cs = cos(moi.a), sn = sin(moi.a); return [cs * d[0] - sn * d[2], d[1], sn * d[0] + cs * d[2]]; };
-    const mains = this.mains; moi.mask = (moi.mask & 0x3fffffff | (mains?.d?.ax && !mains.d.ouv ? POING.D : 0) | (mains?.g?.ax && !mains.g.ouv ? POING.G : 0)) >>> 0; if (mains) for (const [k, q, sg] of [['hl', mains.g, 1], ['hr', mains.d, -1]]) if (q) { const g = loc(q.g); o[k] = q.ax ? { g, ax: vec(q.ax), dn: q.dn ? vec(q.dn) : undefined, pole: [sg * .7, -.7, -.25] } : { w: g, pole: [sg * .7, -.7, -.25], wr: q.wr || [-.3, 0, 0] }; const b = q.ax ? .10 : 0, ep = q.ep || [0, 0, 0], e = [.17 * sg + ep[0], 1.378 + ep[1], -.012 + ep[2]], v = [g[0] - e[0], g[1] - e[1], g[2] - e[2]], L = hypot(...v) || 1, m = .50 + b * .6, H = o[sg > 0 ? 'hl' : 'hr']; if (q.ep) H.sh = ep; if (L > m) { const k = min(.42, L - m) / L; H.sh = [ep[0] + v[0] * k, ep[1] + v[1] * k, ep[2] + v[2] * k]; } }
-    solve(o, this.buf, 0); const h = THREE.DataUtils.toHalfFloat; for (let i = 0; i < 180; i++) this.half[i] = h(clamp(this.buf[i], -60, 60)); const q = F.clip.joueur; if (q && this.M.P.renderer) { this.tx.needsUpdate = true; this.at.set(0, q.r); this.M.P.renderer.copyTextureToTexture(this.tx, F.tClip, null, this.at); } return moi;
+    const dehors = d => { const cs = cos(moi.a), sn = sin(moi.a); return [cs * d[0] + sn * d[2], d[1], cs * d[2] - sn * d[0]]; }, pen = this.pen; let veut = [0, 0, 0];
+    const mains = this.mains; moi.mask = (moi.mask & 0x3fffffff | (mains?.d?.ax && !mains.d.ouv ? POING.D : 0) | (mains?.g?.ax && !mains.g.ouv ? POING.G : 0)) >>> 0; if (mains) for (const [k, q, sg] of [['hl', mains.g, 1], ['hr', mains.d, -1]]) if (q) { const g = loc(q.g); o[k] = q.ax ? { g, ax: vec(q.ax), dn: q.dn ? vec(q.dn) : undefined, pole: [sg * .7, -.7, -.25] } : { w: g, pole: [sg * .7, -.7, -.25], wr: q.wr || [-.3, 0, 0] }; const e = epaule(o, sg, q.ep), P = q.ax ? poignet(g, o[k].ax, o[k].dn || [g[0] - e[0], g[1] - e[1], g[2] - e[2]], sg) : g, v = [P[0] - e[0], P[1] - e[1], P[2] - e[2]], H = o[k], tout = BRAS * .97 + TEND; let L = hypot(...v) || 1;
+      // la main glisse le long du manche plutôt que de le lâcher
+      if (q.gl && L > tout) { const A = H.ax, b = v[0] * A[0] + v[1] * A[1] + v[2] * A[2], c = b * b - L * L + tout * tout, u = clamp(c > 0 ? -b - sqrt(c) : -b, 0, q.gl); for (let i = 0; i < 3; i++) { v[i] += A[i] * u; H.g[i] += A[i] * u; } L = hypot(...v) || 1; }
+      const t = min(TEND, L - BRAS * .97); H.S = t > 0 ? [e[0] + v[0] / L * t, e[1] + v[1] / L * t, e[2] + v[2] / L * t] : e;
+      // trop loin pour le bras : c'est à la tête et au buste de se pencher. On compte depuis la place droite, pour ne pas se courir après.
+      if (this.fixe && !assis) { const d = dehors(v), w = [d[0] + pen[0], d[1] + pen[1], d[2] + pen[2]], l = hypot(...w), z = min(PENCHE, l - BRAS * .97 - TEND); if (z > 0 && z > hypot(...veut)) veut = w.map(q => q / l * z); } }
+    this.incline = veut;
+    solve(o, this.buf, 0); const h = THREE.DataUtils.toHalfFloat; for (let i = 0; i < 180; i++) this.half[i] = h(clamp(this.buf[i], -60, 60)); this.tx.needsUpdate = true; tMoi.value = this.tx; return moi;
   }
 }

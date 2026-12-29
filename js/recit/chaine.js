@@ -5,6 +5,7 @@ import { Lits, LOTS, PAR } from './lits.js';
 import { HAUT_PLATEAU } from './charges.js';
 import { Rampe, Tas } from './objets.js';
 import { brassee, tactile } from './gestes.js';
+import { GrandeRoue, SOL_ROUE } from './engins.js';
 import { GND } from '../world/terrain.js';
 import { PART, hold } from '../world/people.js';
 import { clamp, lerp } from '../core/util.js';
@@ -85,7 +86,7 @@ function poulie(T, q) { const M = T.R.M, P = typeof T.D.P === 'function' ? T.D.P
 /** Suit le mur : la potence, sa corde, son plateau, et la roue si on en a une. */
 export function treuil(R, T, W) {
   const q = T.D.mur(T); if (!q || T.leve) return; const L = poulie(T, q), o = T.L; if (o && hypot(o.x - L.x, o.z - L.z) < 2.2 && abs(o.y - L.y) < 1) return; T.L = L; T.pot ||= R.chose('potence'); T.cd ||= R.corde(.016, 12); if (PLATEAU[T.E.find(e => e.treuil).type]) T.plv ||= R.chose('plvide'); T.pot.pose(L.bx, L.y, L.bz, L.a).montre(!L.nu); T.mat ||= R.chose('mat'); T.mat.pose(L.bx, L.y, L.bz, L.a).montre(!L.nu); repos(R, T);
-  if (W) { if (!T.r) { const g = R.M.C.ground(W[0], W[1]); T.W = { x: W[0], y: g + 2.42, z: W[1], g }; R.chose('roueS').pose(W[0], g, W[1], 0); T.r = T.W.t = R.chose('roueT').pose(W[0], g + 2.42, W[1], 0); T.c1 = R.corde(.016, 12); } T.c1.tend([L.x - sin(L.a) * .11, L.y - .15, L.z - cos(L.a) * .11], [T.W.x, T.W.y - .19, T.W.z + .97], .3); }
+  if (W) { const P = [L.x - sin(L.a) * .11, L.y - .15, L.z - cos(L.a) * .11]; if (!T.W) { T.W = new GrandeRoue(R, W[0], W[1], P, R.M.C.ground(W[0], W[1])); T.c1 = R.corde(.016, 12); } T.c1.tend(P, T.W.vers(P).brin(P), .3); }
 }
 /** La corde au repos ; h : le plateau vide redescend encore. */
 const repos = (R, T, h = 0) => { const L = T.L, p = T.plv; p?.pose(L.x, L.g + .06 + h, L.z, L.a).montre(true); T.cd.tend([L.x, L.y - .41, L.z], [L.x, p ? L.g + .06 + h + HAUT_PLATEAU : L.g + 1.2, L.z], 0); };
@@ -109,10 +110,10 @@ export const tirer = ({ type = 'bloc', n = 4 } = {}) => async function* (R, T, j
 };
 /** Lève en marchant dans la roue : on garde le doigt appuyé, la charge monte ; en haut, on la décharge, et la suivante part. s : secondes par charge. */
 export const marcherRoue = ({ type = 'bloc', s = 2.9, noms = ['Elle monte.', 'Doucement…', 'C’est bon ! Une autre !'], qui } = {}) => async function* (R, T, j) {
-  const m = R.Ma, W = T.W, L = T.L, x0 = m.x, z0 = m.z, RR = 2.05, VM = 1.75, P = [W.x + .30, W.y - RR + .05 + OEIL, W.z + .12]; T.seule?.(); T.leve = 1; const la = T.eq.filter(q => q.A.sol != null && hypot(q.A.x - W.x, q.A.z - W.z) < 1.4); for (const q of la) q.A.p.ft = 0; /* la roue n'est pas pour deux */
-  let c = null, go = 0, v = 0, th = 0, ph = 0, der = .6, i = 0, n = 0; const vise = () => [L.x, L.g + .9 + min(c?.h || 0, 9) * .9, L.z], dit = k => { if (n < 1 && qui && R.P[qui]) R.crie(qui, noms[k], 1.2); }; m.poste(P.slice(), vise(), .4, { pas: 1 }); await R.attend(.32);
+  const m = R.Ma, W = T.W, L = T.L, x0 = m.x, z0 = m.z, VM = 1.75, P = [W.x + .30, W.y - SOL_ROUE + OEIL, W.z + .12]; T.seule?.(); T.leve = 1; const la = T.eq.filter(q => q.A.sol != null && hypot(q.A.x - W.x, q.A.z - W.z) < 1.4); for (const q of la) q.A.p.ft = 0; /* la roue n'est pas pour deux */
+  let c = null, go = 0, v = 0, ph = 0, der = .6, i = 0, n = 0; const vise = () => [L.x, L.g + .9 + min(c?.h || 0, 9) * .9, L.z], dit = k => { if (n < 1 && qui && R.P[qui]) R.crie(qui, noms[k], 1.2); }; m.poste(P.slice(), vise(), .4, { pas: 1 }); await R.attend(.32);
   const st = R.chaque(dt => {
-    go -= dt; v += ((go > 0 ? VM : 0) - v) * min(1, dt * (go > 0 ? 3.2 : 6)); th += v * dt / RR; const f0 = floor(ph); ph += abs(v) * dt / .72; if (floor(ph) !== f0 && v > .15) R.J.son('pasBois'); if ((der -= dt) < 0 && v > .3) { der = 1.6 + Math.random(); R.J.son('grince'); } W.t.pose(W.x, W.y, W.z, 0, 0, -th); m.mu = clamp(v / 1.3); m.ph = ph;
+    go -= dt; v += ((go > 0 ? VM : 0) - v) * min(1, dt * (go > 0 ? 3.2 : 6)); W.tourne(v * dt / SOL_ROUE); const f0 = floor(ph); ph += abs(v) * dt / .72; if (floor(ph) !== f0 && v > .15) R.J.son('pasBois'); if ((der -= dt) < 0 && v > .3) { der = 1.6 + Math.random(); R.J.son('grince'); } m.mu = clamp(v / 1.3); m.ph = ph;
     if (c && c.k < 1) { c.k = min(1, c.k + v * dt / (VM * s)); c.met(c.H * c.k, dt); if (i === 0 && c.k > .03) { i = 1; dit(0); } if (i === 1 && c.k > .74) { i = 2; dit(1); } } const f = m.fixe; if (f) { f.p = [P[0], P[1] + .028 * abs(sin(ph * PI)), P[2] + .012 * cos(ph * PI)]; const V = vise(), k = min(1, dt * 5); f.v = f.v.map((q, j) => q + (V[j] - q) * k); }
   }); R.mainsScene = () => ({});
   try {
@@ -122,8 +123,12 @@ export const marcherRoue = ({ type = 'bloc', s = 2.9, noms = ['Elle monte.', 'Do
     }
   } finally { st(); R.mainsScene = null; c?.ote(); T.leve = 0; for (const q of la) q.A.p.ft = 1; await R.cligne(() => m.defige(x0, z0)); }
 };
+/** Radians par seconde d'un homme qui marche dans la roue sans se presser. */
+const PAS_ROUE = .43, ELAN = .12;
+/** On prend son élan, on marche d'un pas égal, on ralentit. */
+const lance = k => k < ELAN ? k * k / (2 * ELAN * (1 - ELAN)) : k > 1 - ELAN ? 1 - (1 - k) ** 2 / (2 * ELAN * (1 - ELAN)) : (k - ELAN / 2) / (1 - ELAN);
 /** La même chose, faite par quelqu'un d'autre : la charge monte pendant s secondes. */
-export function monteSeule(R, T, s, type, n) { if (T.leve || !T.L) return; T.leve = 1; const c = charge(R, T, type, n); let t = 0; const st = R.chaque(dt => { t += dt; const k = min(1, t / (s * .92)), W = T.W; c.met(c.H * k * k * (3 - 2 * k), dt); if (W) W.t.pose(W.x, W.y, W.z, 0, 0, -t * .62); if (k >= 1) T.seule?.(); }); T.seule = () => { T.seule = null; st(); c.ote(1); T.leve = 0; }; }
+export function monteSeule(R, T, s, type, n) { if (T.leve || !T.L) return; T.leve = 1; const c = charge(R, T, type, n), D = s * .92; let t = 0, k0 = 0; const st = R.chaque(dt => { t += dt; const k = lance(min(1, t / D)); c.met(c.H * k, dt); T.W?.tourne((k - k0) * D * PAS_ROUE); k0 = k; if (t >= D) T.seule?.(); }); T.seule = () => { T.seule = null; st(); c.ote(1); T.leve = 0; }; }
 
 // ── Un mur, de la pierre brute à l'assise ────────────────────────────────────
 /** Des ouvrages déjà finis, tels qu'on les laisse derrière soi. */
@@ -138,7 +143,7 @@ const empile = (i, dx = .60, dz = .5, h = .27) => { const q = i % 6; return [(q 
 export const taille = (o = {}) => ({ nom: 'Tailler', ic: 'frappe', but: 'Taillez des pierres, au tréteau.', paie: 3, objet: 'bloc', ou: T => [T.B.x, T.B.y + .3, T.B.z], fait: tailler, range: (T, i) => { const B = T.B, [u, v, h] = empile(i), x = B.x + (o.cote || 1) * (1.45 + u), z = B.z - .55 - v; return [x, T.R.M.C.ground(x, z) + .13 + h, z, (i * 1.7 % 1 - .5) * .3]; }, aide: { ou: (T, i) => [T.B2.x + sin(T.B2.a) * .72, T.B2.z + cos(T.B2.a) * .72, T.B2.a + PI], geste: 'taille', outil: 'MALLET', s: 12 }, ...o });
 const tenez = () => tactile() ? 'Gardez le doigt appuyé' : 'Gardez la touche E appuyée';
 export const leve = (o = {}) => { const type = o.type || 'bloc', par = PLATEAU[type] ? 3 : 1, q = { ...o, type }; return o.roue
-  ? { treuil: 1, perche: 1, par, pret: T => T.L && T.W, nom: 'Entrer dans la roue', nomG: 'Marcher', butG: () => tenez() + ' : la charge monte tant que vous marchez.', ic: 'marche', but: 'Levez les pierres, avec la grande roue.', paie: 4, r: 2.4, ou: T => T.W ? [T.W.x, T.W.g + 1.2, T.W.z + .5] : [0, -99, 0], fait: marcherRoue(q), aide: { ou: (T, i) => T.W ? [T.W.x + 1.2 + i, T.W.z + 1.7, PI] : ici(T), perche: (T, i) => T.W && { x: T.W.x + .25, y: T.W.g + .42, z: T.W.z + .12 + i * .3, a: PI / 2 }, geste: 'roue', s: 11, debut: (R, T, A, n, s) => monteSeule(R, T, s - .4, type, n) }, ...q }
+  ? { treuil: 1, perche: 1, par, pret: T => T.L && T.W, nom: 'Entrer dans la roue', nomG: 'Marcher', butG: () => tenez() + ' : la charge monte tant que vous marchez.', ic: 'marche', but: 'Levez les pierres, avec la grande roue.', paie: 4, r: 2.4, ou: T => T.W ? [T.W.x, T.W.g + 1.2, T.W.z + .5] : [0, -99, 0], fait: marcherRoue(q), aide: { ou: (T, i) => T.W ? [T.W.x + 1.2 + i, T.W.z + 1.7, PI] : ici(T), perche: (T, i) => T.W && { x: T.W.x, y: T.W.y - SOL_ROUE, z: T.W.z + .12 + i * .3, a: PI / 2 }, geste: 'roue', s: 11, debut: (R, T, A, n, s) => { T.W.marcheur(A, A.p.ph || 0); monteSeule(R, T, s - .4, type, n); } }, ...q }
   : { treuil: 1, perche: 1, par, pret: T => T.L, nom: 'Tirer la corde', nomG: 'Tirer', ic: 'corde', but: 'Levez les pierres, à la corde.', paie: 3, r: 2.6, ou: T => T.L ? [T.L.x, T.L.g + 1.1, T.L.z] : [0, -99, 0], fait: tirer(q), aide: { ou: (T, i) => T.L ? [T.L.x + sin(T.L.a) * 2.3 + cos(T.L.a) * (1.1 + i), T.L.z + cos(T.L.a) * 2.3 - sin(T.L.a) * (1.1 + i), T.L.a + PI] : ici(T), geste: 'hale', s: 10, debut: (R, T, A, n, s) => monteSeule(R, T, s - .4, type, n) }, ...q }; };
 /** Près de l'endroit où l'on travaille, quand la potence n'est pas encore dressée. */
 const ici = T => T.ref ? [T.ref[0] + 1.4, T.ref[1] + 4.6, PI] : [20, 24, PI];

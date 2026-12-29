@@ -9,6 +9,7 @@ import { Recit } from './recit/moteur.js';
 import { CHAPITRES, NOTES } from './recit/chapitres.js';
 import { Son } from './audio/son.js';
 import { clamp } from './core/util.js';
+import { reseau } from './core/reseau.js';
 const { min, max, round } = Math, $id = i => document.getElementById(i), pause = ms => new Promise(r => setTimeout(r, ms));
 
 /** Finesses d'image, de la plus riche à la plus sobre. Après une coupure on descend d'un cran, et on s'en souvient. */
@@ -98,5 +99,7 @@ class Jeu {
   /** Résolution dynamique : garde l'image fluide. */
   regle_(br) { if ((this.tm = (this.tm || 0) + br) > (this.releves ? 60 : 12)) { this.tm = 0; this.releves = 1; this.releve(); } const r = this.fps || (this.fps = { n: 0, t: 0, a: 0 }); if (br > .5) return; r.n++; r.t += br; if (r.t < 1.2) return; const ms = r.t / r.n * 1000, aise = ms < 17.6 || this.saut > r.n * .8; r.n = r.t = this.saut = 0; this.ms = ms; const P = this.M.P; let s = P.resScale; if (this.qnom === 'legere' && !this.M.fin && s === 1 && devicePixelRatio > 1.6 && !reglages.v.palier && (navigator.deviceMemory || 0) >= 6) { this.vif = ms < 11.5 ? (this.vif || 0) + 1 : 0; if (this.vif > 7) { this.vif = 0; this.M.affine(); this.champ(); r.a = 0; return; } } if (ms > 26 && s > .5) s = max(.5, s * (ms > 40 ? .82 : .92)); else if (aise && s < 1 && ++r.a > 5) { s = min(1, s * 1.05); r.a = 0; } if (s !== P.resScale) { P.resScale = s; P.applyScale(); r.a = 0; const h = this.M.herbe; h?.regle(h.plein * max(.4, s)); } }
 }
-const J = window.jeu = new Jeu(); let parti = 0; const ouvrir = d => { if (parti++) return; J.demarre(d || {}).catch(e => { console.error(e); const p = $id('etape'); if (p) p.textContent = 'Le chantier n’a pas pu ouvrir : ' + e.message; }); };
+/** Le réseau a coupé pendant qu'on charge : on le dit là où le joueur regarde, avec de quoi réessayer. */
+reseau.dit = encore => { document.querySelector('.coupure')?.remove(); const o = $id('charge') || $id('attente'); if (encore && o) o.append(h('div.coupure', h('p', 'Le réseau ne répond plus. Le chantier attend qu’il revienne.'), h('button.taillebois', { type: 'button', onclick: encore }, 'Réessayer'))); };
+const J = window.jeu = new Jeu(); window.panne?.(null); let parti = 0; const ouvrir = d => { if (parti++) return; J.demarre(d || {}).catch(e => { console.error(e); reseau.dit(null); window.panne?.('Le chantier n’a pas pu ouvrir. Votre partie est gardée.'); }); };
 const chaud = window.claude?.hot; if (chaud?.ready) { chaud.ready(ouvrir); setTimeout(ouvrir, 5000); } else ouvrir(chaud?.data);

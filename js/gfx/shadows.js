@@ -35,7 +35,7 @@ export class Cascades {
   render(scene, i, swap) {
     const r = this.renderer, c = this.cams[i];
     r.setRenderTarget(this.t[i]); r.setClearColor(0xffffff, 1); r.clear(true, true, false);
-    swap(true, i > 0); c.layers.set(LAYER.SH0 + i); r.render(scene, c);
+    swap(true, i > 0); c.layers.set(LAYER.SH0 + i); for (const s of this.semis || []) s.ombre(i, c); r.render(scene, c);
     // cartes lointaines : second passage décalé d'un tiers de grain, pour fermer les fentes que l'arrondi des sommets laisse entre deux pierres
     if (i > 0) { const p = c.projectionMatrix.elements, x = p[12], y = p[13]; for (const [u, v] of [[.36, .22], [-.24, .34]].slice(0, 3 - i)) { p[12] = x + 2 * u / this.res[i]; p[13] = y + 2 * v / this.res[i]; r.render(scene, c); } p[12] = x; p[13] = y; }
     swap(false);

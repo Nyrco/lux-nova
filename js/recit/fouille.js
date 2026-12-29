@@ -32,7 +32,7 @@ export function outillage(r) {
 export const OUTILS = outillage(REGLAGES_OUTILS);
 export const outil = (R, k) => OUTILS[k][R.s.outils?.[k] || 0];
 /** Ceux qu'on engage : ce qu'ils mettent dans leur panier, ce qu'ils ôtent d'une pelletée, et leur entrain. */
-const AIDE = { panier: 24, coup: 3, vite: 1.35 };
+const AIDE = { panier: 24, coup: 3, vite: 1.92 };
 const BIAIS = .46, POUSSE = [.30, .22, .13], q1 = new THREE.Quaternion(), YY = new THREE.Vector3(0, 1, 0), e1 = new THREE.Vector3();
 let gM = null, gB = null; const gC = {};
 /** La terre dans un panier : c, son échelle ; o, sa place ; h, ce dont elle baisse quand il est vide ; r, sa largeur au fond ; bord, la hauteur où elle tombe. */
@@ -42,7 +42,7 @@ const comble = k => gC[k] ||= (() => { const g = combleGeo(), P = g.attributes.p
 /** Remet la terre comme on l'a laissée. */
 export function terrain(R, plein = 0) { const f = R.s.fosse, t = R.suit(new Terre(R.M, plein ? '9'.repeat(999) : f?.l || '', plein ? NMOTTES : f?.v || 0)); R.terre = t; R.chaque(dt => t.maj(min(dt, .05))); return t; }
 
-const PELLE = l => ({ d: { g: [0, 1.12, 0], ax: [1, 0, 0], dn: [.1, -.35, 1] }, g: { g: [0, lerp(.80, .56, l), 0], ax: [0, 1, 0] } });
+const PELLE = l => ({ d: { g: [0, 1.12, 0], ax: [1, 0, 0], dn: [.1, -.35, 1] }, g: { g: [0, lerp(.80, .56, l), 0], ax: [0, 1, 0], gl: 1.0 - lerp(.80, .56, l) /* elle remonte le manche quand on va loin */ } });
 /** La bêche en main, et la motte qu'elle porte. */
 class Beche {
   constructor(R, type, gros = 1) { this.R = R; this.type = type; this.gros = gros; this.o = R.chose(type); this.mo = R.suit(new Chose(R.M, gM ||= motteGeo(9, .116, .066, .130, 14, 9, -.55, 1.6), terreLibre())); this.mo.montre(false); this.x = 0; this.y = 0; this.z = 0; this.a = 0; this.rx = -.3; this.ro = 0; this.l = 0; this.k = 0; this.bas = 1; this.pret = false; this.sert = 0; }

@@ -81,7 +81,7 @@ ${CHAMP}void main(){vec2 q=(vUv-.5)*6000.+uSun.xz*(1650./max(uSun.y,.15))+uCl.yz
 
 const SKY_FRAG = /* glsl */`precision highp float;precision highp int;precision highp sampler3D;in vec2 vUv;layout(location=0) out vec4 o;
 ${NOISE}${ATMO}
-uniform vec3 uSun,uMoon,uMoonCol,uSunC,uAmb;uniform highp sampler3D uC3;uniform sampler2D uLut;uniform vec4 uCl;uniform vec3 uClP;uniform float uNight,uFrame,uVoile,uMix;uniform sampler2D uPrev;
+uniform vec3 uSun,uMoon,uMoonCol,uSunC,uAmb;uniform highp sampler3D uC3;uniform sampler2D uLut;uniform vec4 uCl;uniform vec3 uClP;uniform float uNight,uFrame,uVoile,uMix,uCalc;uniform sampler2D uPrev;
 // uCl: couverture, dx, dz, densité ; uClP: base, sommet, cirrus
 vec3 lut(vec3 d){return textureLod(uLut,hemiOct(d),0.).rgb;}
 ${CHAMP}float cl(vec3 p,float h,bool det){
@@ -99,15 +99,16 @@ void main(){
   // cirrus
   float c0=0.;{float t=9000./max(d.y,.04);vec2 q=(d.xz*t+uCl.yz*.4)/26000.;vec2 w=vec2(texture(uC3,vec3(q.x*.7,.1,q.y*.7)).b,texture(uC3,vec3(q.x*.7,.6,q.y*.7)).b)-.5;
     float n=texture(uC3,vec3(q.x*.9+w.x*.35,.8,q.y*3.1+w.y*.3)).b*.6+texture(uC3,vec3(q.x*2.8+w.x,.2,q.y*7.3)).b*.4;
-    c0=smoothstep(.5,.85,n)*uClP.z*smoothstep(.02,.22,d.y);}
+    c0=smoothstep(.5,.85,n)*uClP.z*smoothstep(.02,.22,d.y)*mix(smoothstep(.44,.66,texture(uC3,vec3(q.y*.31+.2,.45,q.x*.31)).b)*.7,1.,uCalc);}
   float mu=dot(d,uSun);
   col=mix(col,(uSunC*(.10+.55*hg(mu,.72))+uAmb*1.1)*.9,c0*.55);
+  float gris=smoothstep(.70,.98,uCl.x);col=mix(col,vec3(dot(col,vec3(.2126,.7152,.0722))),gris*.85); // ciel bouché : plus de bleu, même à l'horizon
   float jour=1.; // part du ciel visible à travers les nuages
   // cumulus : marche volumétrique
-  if(uCl.x>.02&&d.y>.012){
+  if(uCalc>.003&&uCl.x>.02&&d.y>.012){
     vec3 ro=vec3(0.,Re,0.);float t0=sph(ro,d,Re+uClP.x),t1=sph(ro,d,Re+uClP.y);t1=min(t1,t0+9000.);
     const int N=STEPS;float dt=(t1-t0)/float(N);float j=hash12(gl_FragCoord.xy+uFrame*7.31);
-    float T=1.;vec3 L=vec3(0.);float far=smoothstep(42000.,9000.,t0);
+    float T=1.;vec3 L=vec3(0.);float far=smoothstep(42000.,9000.,t0)*uCalc;
     float ph=mix(hg(mu,.8),hg(mu,-.18),.45)*1.0+.035;
     if(far>0.)for(int i=0;i<N;i++){
       float t=t0+(float(i)+j)*dt;vec3 p=d*t;float h=(length(ro+p)-Re-uClP.x)/(uClP.y-uClP.x);
@@ -122,6 +123,7 @@ void main(){
     vec3 cc=mix(L,col*(1.-T),haze*.85);
     col=mix(col,col*T+cc,far);jour=mix(1.,T,far);
   }
+  if(gris>.01){float t=1500./max(d.y,.07);vec2 q=(d.xz*t+uCl.yz)/17000.;float n=texture(uC3,vec3(q.x,.3,q.y)).b*.6+texture(uC3,vec3(q.y*2.6+.4,.7,q.x*2.6)).b*.4;col*=1.+gris*(n-.5)*1.5*smoothstep(.02,.3,d.y);} // le ventre des nuages de pluie
   // nuit
   col+=uNight*vec3(.0035,.0055,.011)*(1.-.5*d.y);
   col+=uMoonCol*(pow(max(dot(d,uMoon),0.),60.)*.02+pow(max(dot(d,uMoon),0.),900.)*.05);
@@ -149,10 +151,13 @@ export class Sky {
     this.lutPass = new Pass(`precision highp float;in vec2 vUv;layout(location=0) out vec4 o;${NOISE}${ATMO}uniform vec3 uSun;void main(){vec3 t;vec3 d=hemiOctDir(vUv);o=vec4(atmo(d,uSun,t),1.);}`, { uSun: { value: this.sunDir }, uMie: { value: this.mie } });
     this.pass = new Pass(SKY_FRAG.replace('STEPS', size >= 1200 ? '52' : size >= 1000 ? '44' : '36'), {
       uSun: { value: this.keyDir }, uMoon: { value: this.moonDir }, uMoonCol: { value: this.moonCol }, uSunC: { value: this.keyCol }, uAmb: { value: this.amb }, uC3: { value: this.c3.texture }, uLut: { value: this.lut.texture },
-      uCl: { value: new THREE.Vector4() }, uClP: { value: new THREE.Vector3(1300, 2700, .5) }, uNight: { value: 0 }, uFrame: { value: 0 }, uMie: { value: this.mie }, uVoile: { value: 0 }, uMix: { value: 1 }, uPrev: { value: null } }); this.neuf = true;
+      uCl: { value: new THREE.Vector4() }, uClP: { value: new THREE.Vector3(1300, 2700, .5) }, uNight: { value: 0 }, uFrame: { value: 0 }, uMie: { value: this.mie }, uVoile: { value: 0 }, uMix: { value: 1 }, uCalc: { value: 1 }, uPrev: { value: null } }); this.neuf = true;
     this.texture = this.maps[0].texture;
     this.ombre = rt(256, 256, { type: THREE.UnsignedByteType }); this.ombres = new Pass(OMBRE_FRAG, { uC3: { value: this.c3.texture }, uSun: { value: this.keyDir }, uCl: { value: new THREE.Vector4() } });
   }
+  /** Part des nuages photographiés (beau temps), et part des nuages calculés (ciel chargé, pluie), qui montent derrière eux. */
+  photo() { return this.nuages ? 1 - smooth(.66, .86, this.cover) : 0; }
+  calcul() { return this.nuages ? smooth(.50, .78, this.cover) : 1; }
   /** Couverture demandée (0..1) traduite en seuil du champ de nuages. */
   part() { const c = clamp(this.cover); return c < .62 ? .285 + .345 * c : lerp(.499, 1, Math.pow((c - .62) / .38, 1.25)); }
   /** Position du soleil : heure solaire, jour de l'année (1-365), latitude 49,4° N. */
@@ -193,7 +198,7 @@ export class Sky {
     for (let k = 0; k < n; k++) {
       if (this.tile === 0) {
         this.light(); this.lutPass.u.uMie.value = this.mie; this.lutPass.render(r, this.lut);
-        const u = this.pass.u; u.uCl.value.set(this.part(), this.wind[0], this.wind[1], this.density); this.ombres.u.uSun.value = this.keyDir; this.ombres.u.uCl.value = u.uCl.value; this.ombres.render(r, this.ombre); u.uClP.value.z = this.cirrus; u.uNight.value = this.night; u.uVoile.value = this.voile || 0; u.uMie.value = this.mie; u.uFrame.value = this.frame % 64; // moyenne avec la carte précédente : le grain de la marche disparaît
+        const u = this.pass.u; u.uCl.value.set(this.part(), this.wind[0], this.wind[1], this.density); this.ombres.u.uSun.value = this.keyDir; this.ombres.u.uCl.value = u.uCl.value; this.ombres.render(r, this.ombre); u.uCalc.value = this.calcul(); u.uClP.value.z = this.cirrus; u.uNight.value = this.night; u.uVoile.value = this.voile || 0; u.uMie.value = this.mie; u.uFrame.value = this.frame % 64; // moyenne avec la carte précédente : le grain de la marche disparaît
         u.uMix.value = this.neuf ? 1 : all ? .5 : .34; u.uPrev.value = this.maps[this.cur].texture; this.neuf = false;
       }
       const back = this.maps[1 - this.cur], h = this.size / this.tiles; const last = this.tile === this.tiles - 1;
@@ -207,8 +212,20 @@ export class Sky {
 
 /** Dôme visible : carte du ciel, disque solaire, lune, étoiles. */
 export const SKY_DOME_FRAG = u => /* glsl */`
-in vec3 vD;uniform vec3 uTrueSun,uSunDisk,uMoonDir,uMoonCol2;uniform float uNight,uVoile;
-void main(){vec3 d=normalize(vD);vec2 uv=hemiOct(d);vec4 sk=textureLod(uSky,uv,0.);vec3 c=sk.rgb;float cl=sk.a;
+in vec3 vD;uniform vec3 uTrueSun,uSunDisk,uMoonDir,uMoonCol2,uAmbC;uniform float uNight,uVoile;uniform sampler2D tNu;uniform vec4 uNu,uNu2;
+// Nuages de beau temps : leur forme et leur modelé viennent d'une photographie, leur lumière de l'heure qu'il est.
+// uNu : présence, cosinus et sinus du cap (il suit le soleil, puis dérive), sens ; uNu2 : manque de nuages, temps
+void nuages(vec3 d,inout vec3 c,inout float cl){
+ vec3 q=vec3(d.x*uNu.y+d.z*uNu.z,d.y,(d.z*uNu.y-d.x*uNu.z)*uNu.w);vec2 uv=hemiOct(q),b=q.xz/(q.y+.12)*5.;
+ vec2 n=texture(tNu,uv+(vec2(vnoise(b+uNu2.y),vnoise(b.yx+31.-uNu2.y))-.5)*.004*sat(d.y*3.)).ra;
+ float k=uNu2.x;if(k>.01)k=min(k*(.5+1.5*vnoise(q.xz*2.6/(q.y+.35)+uNu.w*9.)+.7*(.65-n.x)),.98); // peu de nuages : les uns maigrissent, d'autres disparaissent
+ float a=sat((n.y-k)/(1.-k))*uNu.x*smoothstep(.0,.03,d.y);if(a<.003)return;
+ float e=n.x*n.x*1.25,mu=dot(d,uSunDir),dir=sat((e-.26)/.74);
+ vec3 L=uSunCol*dir*(.30+.34*pow(sat(mu),6.)*(1.3-a))+uAmbC*(.50+.45*e);
+ float bas=smoothstep(.16,.02,uTrueSun.y)*smoothstep(-.16,-.05,uTrueSun.y);if(bas>.01){vec3 g=textureLod(uSky,hemiOct(normalize(vec3(uTrueSun.x,.05,uTrueSun.z))),3.).rgb;L+=g*vec3(1.25,.85,.72)*bas*e*(.25+.55*pow(sat(mu*.5+.5),2.));} // le couchant éclaire le dessous des nuages
+ float t=1200./max(d.y,.02);L=mix(L,c,1.-exp(-t/21000.));c=mix(c,L,a);cl*=1.-a*.97;
+}
+void main(){vec3 d=normalize(vD);vec2 uv=hemiOct(d);vec4 sk=textureLod(uSky,uv,0.);vec3 c=sk.rgb;float cl=sk.a;if(uNu.x>.003&&d.y>0.)nuages(d,c,cl);
  if(d.y<0.){c=mix(c,c*vec3(.55,.55,.5),sat(-d.y*6.));}
  float m=dot(d,uTrueSun);c+=uSunDisk*(smoothstep(.99994,.99998,m)*26.*cl*cl+(pow(max(m,0.),2200.)*.9+pow(max(m,0.),260.)*.10)*mix(.12,1.,cl))*step(-.01,d.y);
  if(uVoile>.02){float k=smoothstep(.5,1.,uVoile);vec3 sx=normalize(cross(uTrueSun,vec3(0.,1.,0.))),sy=cross(sx,uTrueSun);vec2 q=vec2(dot(d,sx),dot(d,sy));float rr=length(q)*58.;float an=atan(q.y,q.x);float co=pow(max(0.,1.02/max(rr,1.)),2.6)*(1.+.35*vnoise(vec2(an*3.,2.))+.3*sin(an*2.+.6));c+=k*vec3(.95,.97,1.08)*co*smoothstep(.98,1.04,rr)*.42;float bite=smoothstep(1.03,.97,length(q*58.-vec2((1.-uVoile)*2.2,(1.-uVoile)*.5)));if(m>0.)c*=1.-bite*smoothstep(1.06,1.,rr);}

@@ -15,6 +15,12 @@ const side = (p, s) => [p[0] * s, p[1], p[2]];
 /** Membre à deux os : position du coude ou du genou pour atteindre t. */
 function ik(a, t, L1, L2, pole) { let d = sub(t, a), D = len(d); const m = (L1 + L2) * .998, lo = abs(L1 - L2) * 1.05 + .02; const u = nrm(d); D = clamp(D, lo, m); const x = (L1 * L1 - L2 * L2 + D * D) / (2 * D), h = sqrt(max(0, L1 * L1 - x * x)); let b = sub(pole, mul(u, dot(pole, u))); b = len(b) < 1e-4 ? [0, 0, 1] : nrm(b); return { mid: add(a, add(mul(u, x), mul(b, h))), end: add(a, mul(u, D)), n: nrm(cross(u, b)) }; }
 const LA1 = len(sub(J.el, J.sh)), LA2 = len(sub(J.wr, J.el)), LL1 = len(sub(J.kn, J.hip)), LL2 = len(sub(J.an, J.kn));
+/** Place de l'épaule (s : 1 gauche, -1 droite) d'un corps dans la pose o, avancée de d. */
+export const epaule = (o, s, d = [0, 0, 0]) => { const Rp = eu(o.pr), sp = add(o.p || J.pelvis, mv(Rp, sub(J.spine, J.pelvis))); return add(sp, mv(mm(Rp, eu(o.s)), sub(add(side(J.sh, s), d), J.spine))); };
+/** Longueur du bras, de l'épaule au poignet. */
+export const BRAS = LA1 + LA2;
+/** Où doit être le poignet pour que la main (s : 1 gauche, -1 droite) serre g, le manche allant vers ax et l'avant-bras venant à l'opposé de dn. */
+export const poignet = (g, ax, dn, s) => { const a = nrm(ax), y = mul(nrm(sub(dn, mul(a, dot(dn, a)))), -1); return sub(g, mv([...cross(y, a), ...y, ...a], sub(side(J.grip, s), side(J.wr, s)))); };
 const restN = (a, m, e, pole) => nrm(cross(nrm(sub(e, a)), nrm(sub(pole, mul(nrm(sub(e, a)), dot(pole, nrm(sub(e, a))))))));
 
 /** Résout une pose et écrit les 15 matrices (3 lignes × 4) dans out. */
@@ -22,7 +28,7 @@ export function solve(o, out, off = 0) {
   const put = (b, R, pos, rest) => { const t = sub(pos, mv(R, rest)), k = off + b * 12; for (let r = 0; r < 3; r++) { out[k + r * 4] = R[r]; out[k + r * 4 + 1] = R[3 + r]; out[k + r * 4 + 2] = R[6 + r]; out[k + r * 4 + 3] = t[r]; } };
   const Rp = eu(o.pr), pp = o.p || J.pelvis; put(0, Rp, pp, J.pelvis); const sp = add(pp, mv(Rp, sub(J.spine, J.pelvis))), Rc = mm(Rp, eu(o.s)); put(1, Rc, sp, J.spine); const nk = add(sp, mv(Rc, sub(J.neck, J.spine))), Rh = mm(Rc, eu(o.h)); put(2, Rh, nk, J.neck); const toC = p => add(sp, mv(Rc, sub(p, J.spine)));
   for (const [s, a, b0] of [[1, o.hl, 3], [-1, o.hr, 6]]) {
-    const rs = side(J.sh, s), re = side(J.el, s), rw = side(J.wr, s), rg = side(J.grip, s), rn = restN(rs, re, rw, [0, 0, -1]); const S = toC(add(rs, a.sh || [0, 0, 0])); let mid, end, n, Rhand = null;
+    const rs = side(J.sh, s), re = side(J.el, s), rw = side(J.wr, s), rg = side(J.grip, s), rn = restN(rs, re, rw, [0, 0, -1]); const S = a.S || toC(add(rs, a.sh || [0, 0, 0])); let mid, end, n, Rhand = null;
     if (a.sw !== undefined) { const Ru = mm(Rc, mm(rz(s * (a.ab || .1)), mm(ry(s * (a.tw || 0)), rx(-a.sw)))); const u = mv(Ru, [0, -1, 0]), f = mv(mm(Ru, rx(-(a.fx || .2))), [0, -1, 0]); mid = add(S, mul(u, LA1)); end = add(mid, mul(f, LA2)); n = mv(Ru, [1, 0, 0]); }
     else { let pole = a.pole || [s * .5, -.55, -.7]; const X = p => a.c ? toC(p) : p; if (a.c) pole = mv(Rc, pole); if (a.w) ({ mid, end, n } = ik(S, X(a.w), LA1, LA2, pole)); else { const g = X(a.g), ax = nrm(a.c ? mv(Rc, a.ax) : a.ax); let dn = a.dn ? (a.c ? mv(Rc, a.dn) : a.dn) : sub(g, S); for (let k = 0; k < 4; k++) { const y = mul(nrm(sub(dn, mul(ax, dot(dn, ax)))), -1), x = cross(y, ax); Rhand = [...x, ...y, ...ax]; const w = sub(g, mv(Rhand, sub(rg, rw))); ({ mid, end, n } = ik(S, w, LA1, LA2, pole)); if (a.dn) break; dn = sub(end, mid); } } }
     const F = nrm(sub(end, mid)), U = nrm(sub(mid, S)); put(b0, mm(fr(U, n), tr(fr(nrm(sub(re, rs)), rn))), S, rs); const Rf = mm(fr(F, n), tr(fr(nrm(sub(rw, re)), rn))); put(b0 + 1, Rf, mid, re); put(b0 + 2, Rhand || mm(Rf, eu(a.wr)), end, rw);
@@ -36,8 +42,10 @@ const s1 = (u, p = 0) => sin((u + p) * TAU), c1 = (u, p = 0) => cos((u + p) * TA
 const FL = (x = .115, z = .03, t = .2) => ({ p: [x, .085, z], t }), FR = (x = .125, z = -.05, t = .25) => ({ p: [-x, .085, z], t });
 const hang = (sw = .03, fx = .28, ab = .10) => ({ sw, fx, ab });
 
+/** Le pied incliné de a, la pointe restant où elle est posée : hauteur et avancée de la cheville. */
+const TALON = .085, POINTE = .148, leve = a => [TALON * cos(a) + POINTE * sin(a), POINTE * (1 - cos(a)) + TALON * sin(a)];
 /** Jambes de marche : pied au sol sans glissement, déroulé du talon à l'orteil. */
-export function legs(u, { S = 1.2, st = .62, back = .58, lift = .10, w = .088, t = .12, up = 0 } = {}) { const foot = (ph, s) => { ph -= floor(ph); const L = S * st, zf = L * (1 - back), zb = -L * back, k = clamp(S / 1.2, .35, 1.2); let z, y, a; if (ph < st) { const q = ph / st, ho = smooth(.6, 1, q), hs = 1 - smooth(0, .16, q); z = lerp(zf, zb, q) + .045 * ho * k; y = .085 + .10 * ho * ho * k + .012 * hs; a = (.72 * ho - .24 * hs) * k; } else { const q = (ph - st) / (1 - st), e = q * q * (3 - 2 * q); z = lerp(zb + .045 * k, zf, e); y = .085 + .10 * k * (1 - smooth(0, .7, q)) + lift * sin(PI * min(1, q * 1.05)) + .012 * smooth(.8, 1, q); a = lerp(.72, -.24, smooth(0, .8, q)) * k; } return { p: [s * w, y + up, z], a, t }; }; return { fl: foot(u, 1), fr: foot(u + .5, -1) }; }
+export function legs(u, { S = 1.2, st = .62, back = .58, lift = .10, w = .088, t = .12, up = 0 } = {}) { const foot = (ph, s) => { ph -= floor(ph); const L = S * st, zf = L * (1 - back), zb = -L * back, k = clamp(S / 1.2, .35, 1.2), [y1, z1] = leve(.72 * k); let z, y, a; if (ph < st) { const q = ph / st, ho = smooth(.6, 1, q), hs = 1 - smooth(0, .16, q); const [yl, zl] = leve(.72 * ho * k); z = lerp(zf, zb, q) + zl; y = yl + .012 * hs * k; a = (.72 * ho - .24 * hs) * k; } else { const q = (ph - st) / (1 - st), e = q * q * (3 - 2 * q); z = lerp(zb + z1, zf, e); y = TALON + (y1 - TALON) * (1 - smooth(0, .7, q)) + lift * sin(PI * min(1, q * 1.05)) + .012 * k * smooth(.8, 1, q); a = lerp(.72, -.24, smooth(0, .8, q)) * k; } return { p: [s * w, y + up, z], a, t }; }; return { fl: foot(u, 1), fr: foot(u + .5, -1) }; }
 function gait(u, o = {}) { const { lean = .05, arms = .42, bob = .017, sway = .020, yaw = .11, S = 1.2 } = o, c = c1(u), k = clamp(S / 1.2, .3, 1.2); const y = .905 - .020 * k + bob * cos((u - .31) * 2 * TAU); return { p: [sway * c1(u, -.31), y - (o.drop || 0), -.01], pr: [lean * .4, -yaw * c * k, .025 * c1(u, -.31)], s: [lean * .6, yaw * 1.9 * c * k, -.03 * c1(u, -.31)], h: [-.03, -yaw * .9 * c * k, 0], hl: { sw: .05 - arms * c * k, fx: .32 + .16 * (1 - c) * k, ab: .10 }, hr: { sw: .05 + arms * c * k, fx: .32 + .16 * (1 + c) * k, ab: .10 }, ...legs(u, o) }; }
 /** Deux paumes ouvertes, droit devant, doigts en l'air. */
 const paumes = (y, z) => ({ hl: { g: [.165, y, z], ax: [-1, 0, 0], dn: [0, 1, .18], pole: [.8, -.6, -.1] }, hr: { g: [-.165, y, z], ax: [1, 0, 0], dn: [0, 1, .18], pole: [-.8, -.6, -.1] } });
@@ -52,6 +60,12 @@ export const CLIPS = {
   montre: [6, u => { const e = K(u, [[0, 0], [.16, 1], [.55, 1], [.72, .1], [.9, 0]]); return { p: [.015, .926, 0], pr: [0, -.1 * e, 0], s: [.02, -.18 * e, 0], h: [-.16 * e, -.12 * e + .2 * s1(u) * (1 - e), 0], hr: { sw: lerp(.12, 1.95 + .08 * s1(u * 3), e), fx: lerp(.5, .14, e), ab: lerp(.12, .22, e) }, hl: { sw: .1, fx: 1.7, ab: .5, tw: .75 }, fl: FL(.13, .06), fr: FR(.12, -.05) }; }],
   marche: [1.08, u => gait(u), 1.11],
   flane: [1.3, u => gait(u, { S: .88, arms: .3, lean: .02, lift: .07, back: .55 }), .68],
+  /** D'un bon pas, pour aller d'un endroit à l'autre. */
+  va: [.98, u => gait(u, { S: 1.44, arms: .46, lift: .11, bob: .020, st: .60 }), 1.469],
+  /** Au petit trot : les deux pieds quittent le sol entre deux appuis. */
+  court: [.70, u => { const g = gait(u, { S: 2.16, st: .36, back: .56, arms: .62, lean: .26, lift: .20, yaw: .13, drop: .03, bob: 0 }); g.p[1] -= .028 * cos((u - .18) * 2 * TAU); g.hl.fx = 1.25; g.hr.fx = 1.25; g.hl.sw *= .8; g.hr.sw *= .8; return g; }, 3.086],
+  /** Des petits pas sur place, pour se tourner. */
+  pietine: [.92, u => gait(u, { S: .05, st: .66, arms: .10, yaw: .03, sway: .024, bob: .006, lean: .02, lift: .055 }), .054],
   presse: [.86, u => gait(u, { S: 1.32, arms: .6, lean: .16, lift: .13, drop: .015 }), 1.53],
   porte: [1.16, u => { const g = gait(u, { S: 1.02, lean: .10, arms: .3, drop: .012 }); g.s = [.05, .05 * c1(u), .06]; g.h = [.02, .05, .10]; g.hr = { c: 1, w: [-.30, 1.565, .10], pole: [-.8, -.6, .15] }; return g; }, .88],
   seau: [1.12, u => { const g = gait(u, { S: 1.02, lean: .05, arms: .3 }); g.s[2] = .10; g.h[2] = -.05; g.hr = { sw: .02 + .06 * c1(u), fx: .10, ab: .16 }; g.hl = { sw: -.25 * c1(u), fx: .3, ab: .42 }; return g; }, .91],

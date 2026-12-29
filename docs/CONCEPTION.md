@@ -88,8 +88,24 @@ Dix surfaces photographiées (Poly Haven, domaine public ; auteurs et retouches 
 Ce que le joueur tient reste à cinquante centimètres de l'œil : ces objets (`fin` dans `js/arch/builder.js`, `OBJET` dans `js/gfx/materials.js`) prennent le bois et le fer à leur taille, des arêtes adoucies, un tranchant poli, de la rouille, de l'osier tressé. Les vêtements vus de près reçoivent un fil et des plis (`js/world/people.js`).
 Téléphone : textures serrées en ASTC, 12 Mo pour les dix ; les visages le sont aussi (1,3 Mo au lieu de 8), si bien que le jeu ne prend pas plus de mémoire qu'avant. Finesse retenue : 1024 points par carreau, parce qu'un téléphone affiche au plus 300 à 430 points par mètre. Réseau lent : on entre au bout de trente secondes, les matières se posent en arrivant.
 
+## Le ciel
+Le bleu, le soleil, la lune, les voiles d'altitude, le ciel couvert et la pluie sont calculés : ils suivent l'heure, la saison et le temps qu'il fait.
+Les nuages de beau temps, eux, viennent d'une photographie dont on a retiré le bleu (`tools/ciel.py`) : elle donne leur forme et leur modelé, le jeu les éclaire avec son propre soleil, roses au couchant, gris bleu sous la lune.
+La couche tourne avec le soleil et dérive un peu : elle est tournée de façon que le soleil reste toujours dans le bleu. Elle se retourne d'une scène à l'autre, ce qui fait deux ciels.
+Entre 50 et 78 % de couverture, le gris calculé monte derrière les nuages photographiés, qui s'effacent ensuite. Si la photo n'arrive pas, les nuages calculés prennent toute la place.
+Pourquoi pas le panorama entier : une seule heure, un seul temps, et plus de 60 Mo sur la carte graphique, contre 2,4.
+
+## Ce qui doit rester vrai dans les gestes
+- **Mains** (`tests/mains.test.mjs`) : elles tiennent l'outil ou la charge ; le corps se penche si la prise est trop loin.
+- **Marche** (`js/world/allure.js`, `tests/allure.test.mjs`) : le pied posé ne glisse pas, le rythme des jambes suit le chemin fait ; on part et on s'arrête d'aplomb sur un pied.
+- **Grande roue** (`js/recit/engins.js`, `tests/engins.test.mjs`) : l'homme marche à la vitesse de la roue, la roue enroule la corde qu'il faut, la corde quitte le tambour à la tangente et ne traverse ni la roue ni son chevalet.
+- **Commandes** (`tools/commandes.mjs`) : un appui bref n'est jamais perdu ; en quittant le jeu (appel, autre onglet, menu), tout se relâche.
+
 ## Technique
 `js/recit/etat.js` état du chantier lu par `Monde.chantier` ; `marche.js` marche, collisions, chemins, corps du joueur ; `acteurs.js` personnages ;
 `objets.js` choses à porter ; `moteur.js` scènes (fonctions asynchrones, reprise au début de la scène) ; `gestes.js` gestes à la première personne ; `chap*.js` textes et scènes.
 `js/ui/parchemin.js` interface. Zones de l'édifice bâties à la demande, au changement de chapitre. Téléphone : moins de 150 Mo de mémoire graphique.
 Sauvegarde à part (`luxnova.recit`), à chaque début de scène. Les anciennes parties restent intactes mais ne se reprennent pas ici.
+Chargement (`js/core/reseau.js`) : chaque fichier est redemandé s'il manque ou s'il se tait ; quand le réseau est tombé, le jeu le dit, attend son retour et propose « Réessayer ». Sans une matière, sans les polices ou sans les nuages photographiés, il s'ouvre quand même.
+Dessiner moins sans rien enlever de visible : `js/world/semis.js` ne garde des maisons et des arbres que ceux qui se voient (chaque ombre a sa propre liste, prise dans le champ du soleil), et un modèle allégé quand la différence ferait moins d'un point à l'écran.
+Mesurer : `tools/passes.mjs` (triangles, appels et temps, passe par passe), `tools/poses.mjs` (mêmes regards avant et après), `tools/memoire.mjs`, `tools/commandes.mjs`, `tools/reseau.mjs`, `tools/stricte.mjs`.

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { prises, TENUES, Corde, quat } from './objets.js';
 import { OEIL } from './marche.js';
+import { SOL_ROUE } from './engins.js';
 import { fil } from './mouvement.js';
 import { clamp, lerp } from '../core/util.js';
 const { PI, sin, cos, hypot, atan2, abs, min, max } = Math;
@@ -33,7 +34,7 @@ const SONDER = { d: { g: [-.16, 1.45, 0], ax: [1, 0, 0], dn: [.15, -.30, 1] }, g
 export async function touche(R, x, y, z, n, s = 1.6, ax = [0, 1, 0]) { const m = R.Ma, E = R.M.P.camera.position, d = m.dir, c = cos(m.a), si = sin(m.a), dep = [E.x + c * .28 + d[0] * .2, E.y - .55, E.z - si * .28 + d[2] * .2]; let k = 0, t = 0; R.mainsScene = dt => { t += dt; const p = [lerp(dep[0], x, k), lerp(dep[1], y + .05 * sin(t * 1.7) * k, k), lerp(dep[2], z, k)]; return { d: { g: p, ax, dn: [n[0], .15, n[1]], ouv: 1 } }; }; await R.anime(.45, q => { k = q; }); R.J.son('prend'); await R.attend(s * .7); await R.anime(.35, q => { k = 1 - q; }); R.mainsScene = null; }
 /** Coup de bêche : la lame entre, la motte se lève. */
 export async function beche(R, x, z, txt, n = 1) { const M = R.M, g = M.C.ground(x, z), b = R.chose('beche'), q = devant(R, x, g + .34, z, .84, { h: 1.44, libre: 1 }), a = q.a; let k = 0, r = 0; R.but(txt); R.mainsScene = () => { b.pose(x + sin(a) * r * .10, g + .14 - .22 * k + r * .26, z + cos(a) * r * .10, a + PI, -.30 - .30 * sin(PI * r)); return prises(b, BECHER); }; for (let i = 0; i < n; i++) { await R.toc('Bêcher'); let dit = 0; await R.anime(.84, v => { k = fil(v, [[0, 0], [.16, -.4], [.32, 1, 'i'], [.76, 1], [1, 0]]); r = fil(v, [[0, 0], [.40, 0], [.74, 1], [1, 0]]); if (dit < 1 && v > .31) { dit = 1; R.J.son('terre'); } if (dit < 2 && v > .70) { dit = 2; M.fx.puff(x, g + .1, z, .5, [.30, .22, .13], [0, .3, 0], 1.2); } }, false); } R.but(null); R.mainsScene = null; R.jette(b); R.Ma.defige(q.x, q.z); }
-const BECHER = { d: { g: [0, 1.12, 0], ax: [1, 0, 0], dn: [.1, -.35, 1] }, g: { g: [0, .80, 0], ax: [0, 1, 0] } };
+const BECHER = { d: { g: [0, 1.12, 0], ax: [1, 0, 0], dn: [.1, -.35, 1] }, g: { g: [0, .80, 0], ax: [0, 1, 0], gl: .24 } };
 /** Un maillet en main droite : bat(P) frappe un point du monde par-dessus. gauche() donne la place de l'autre main. */
 export function maillet(R, q, gauche = null, type = 'maillet') {
   const mt = R.chose(type), a = q.a, fx = -sin(a), fz = -cos(a), rx = cos(a), rz = -sin(a); let u = 0, v = 0, P = null, P0 = null; const pt = () => P0 ? [0, 1, 2].map(i => lerp(P0[i], P[i], v)) : P;
@@ -55,7 +56,7 @@ export async function niveler(R, b, { e = .11, ht = .4, d = 1.25, h = 1.42, a, p
 const VERSER = { ouv: 1, d: { g: [.155, .13, .03], ax: [0, 1, 0], dn: [-.15, .1, -1] }, g: { g: [-.155, .13, .03], ax: [0, 1, 0], dn: [.15, .1, -1] } };
 /** Un seau pris au tas A et vidé en B. verse(k) suit la matière qui tombe. */
 export async function verse(R, type, A, B, q, ton, vide) { const o = R.chose(type), v = R.chose('seau').montre(false), c = cos(q.a), s = sin(q.a), sg = (A[0] - B[0]) * c - (A[2] - B[2]) * s < 0 ? -1 : 1; let k = 0, t = 0, ob = o; const px = B[0] + c * sg * .24, pz = B[2] - s * sg * .24; R.mainsScene = () => { ob.pose(lerp(A[0], px, k), lerp(A[1], B[1] + .34, k) + .20 * sin(k * PI), lerp(A[2], pz, k), q.a, 0, sg * t); return prises(ob, VERSER); }; R.J.son('prend'); await R.anime(.34, x => { k = x; }); R.J.son('sable'); const n = R.chaque(() => { if (Math.random() < .7) R.M.fx.puff(B[0], B[1] + .16, B[2], .34, ton, [0, .1, 0], .7); }); await R.anime(.26, x => { t = 1.95 * x; vide?.(x); }); n(); o.montre(false); v.montre(true); ob = v; await R.anime(.26, x => { k = 1 - x; t = 1.95 * (1 - x); }); R.mainsScene = null; R.jette(o); R.jette(v); }
-const HOUER = { d: { g: [0, .74, 0], ax: [0, 1, 0] }, g: { g: [0, 1.12, 0], ax: [0, 1, 0] } };
+export const HOUER = { d: { g: [0, .74, 0], ax: [0, 1, 0], gl: .26 }, g: { g: [0, 1.12, 0], ax: [0, 1, 0], gl: .24 } };
 /** Gâche au rabot : n va-et-vient dans l'auge. fn(k) suit le mélange, de 0 à 1. */
 export async function gache(R, x, y, z, q, n, txt, fn) { const h = R.chose('houe'), c = cos(q.a), s = sin(q.a); let u = 0, l = 0; R.but(txt); R.mainsScene = () => { const lz = lerp(-.24, .20, u); h.pose(x + s * lz, y + .10 + l * .14, z + c * lz, q.a + .44, .92 + .14 * (1 - u)); return prises(h, HOUER); }; for (let i = 0; i < n; i++) { await R.toc('Gâcher', 'main'); R.J.son('gachis'); await R.anime(.24, k => { u = k; fn?.((i + k) / n); }); await R.anime(.07, k => { l = k; }); await R.anime(.18, k => { u = 1 - k; }); await R.anime(.06, k => { l = 1 - k; }); } R.but(null); R.mainsScene = null; R.jette(h); }
 /** Fait descendre une pierre pendue : on fait signe tant qu'on appuie. y1 : hauteur du lit. */
@@ -117,12 +118,12 @@ export async function hisse(R, cd, loin, n, txt, fn, { nom = 'Tirer', dit, cote 
 }
 /** Marche dans la grande roue. W : { t: la roue, x, y, z } ; vise() : ce qu'on regarde ; leve(k) : la charge, 1 à la bonne hauteur ; dit(i) : ce qu'on crie d'en haut. */
 export async function roue(R, W, txt, { vise, leve, dit, long = 2.5, dz = .12 } = {}) {
-  const m = R.Ma, RR = 2.05, P = [W.x + .30, W.y - RR + .05 + OEIL, W.z + dz]; let th = 0, v = 0, h = 0, ph = 0, i = 0, w = 0, rec = 0, der = 0; m.fige(P.slice(), vise(), .6); await R.attend(.6); R.but(txt); R.bonTenu = () => h < .99;
+  const m = R.Ma, P = [W.x + .30, W.y - SOL_ROUE + OEIL, W.z + dz]; let v = 0, h = 0, ph = 0, i = 0, w = 0, rec = 0, der = 0; m.fige(P.slice(), vise(), .6); await R.attend(.6); R.but(txt); R.bonTenu = () => h < .99;
   const suit = R.chaque(dt => { const V = vise(), f = m.fixe; if (!f) return; const k = min(1, dt * 3); f.v = f.v.map((q, j) => q + (V[j] - q) * k); f.p = [P[0], P[1] + .028 * abs(sin(ph * PI)), P[2] + .012 * cos(ph * PI)]; f.d = .001; });
   R.mainsScene = () => { m.mu = clamp(abs(v) / 1.3); m.ph = ph; return {}; };
   await R.tiens('Marcher', 'marche', (dt, p) => {
-    const vm = rec > 0 ? -1.7 : p ? (h > .84 ? .80 : 1.35) : 0; v += (vm - v) * min(1, dt * (p || rec > 0 ? 2.2 : 5)); th += v * dt / RR; h = max(0, h + v * dt * .32 / long); const p0 = Math.floor(ph); ph += abs(v) * dt / .72; if (Math.floor(ph) !== p0 && abs(v) > .15) R.J.son('pasBois'); if ((der -= dt) < 0 && abs(v) > .3) { der = 1.5 + Math.random(); R.J.son('grince'); }
-    W.t.pose(W.x, W.y, W.z, 0, 0, -th); leve(h); if (rec > 0) { rec -= dt; if (rec <= 0) w = 0; return false; } for (const [q, j] of [[.02, 0], [.50, 1], [.84, 2], [1, 3]]) if (h > q && i <= j) { i = j + 1; dit?.(j); }
+    const vm = rec > 0 ? -1.7 : p ? (h > .84 ? .80 : 1.35) : 0; v += (vm - v) * min(1, dt * (p || rec > 0 ? 2.2 : 5)); W.tourne(v * dt / SOL_ROUE); h = max(0, h + v * dt * .32 / long); const p0 = Math.floor(ph); ph += abs(v) * dt / .72; if (Math.floor(ph) !== p0 && abs(v) > .15) R.J.son('pasBois'); if ((der -= dt) < 0 && abs(v) > .3) { der = 1.5 + Math.random(); R.J.son('grince'); }
+    leve(h); if (rec > 0) { rec -= dt; if (rec <= 0) w = 0; return false; } for (const [q, j] of [[.02, 0], [.50, 1], [.84, 2], [1, 3]]) if (h > q && i <= j) { i = j + 1; dit?.(j); }
     if (h > 1.15) { R.J.son('choc'); R.M.shake = .35; rec = 1.5; i = 2; dit?.(4); return false; } return h > .985 && v < .05;
   }); R.bonTenu = null; R.but(null); suit(); R.mainsScene = null; return h;
 }

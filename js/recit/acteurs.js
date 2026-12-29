@@ -1,5 +1,5 @@
 import { PART, VISAGE, hold } from '../world/people.js';
-import { CLIPS } from '../world/gestes.js';
+import { marche as marcheVers, pivote } from '../world/allure.js';
 import { GND } from '../world/terrain.js';
 import { ecart, OEIL } from './marche.js';
 import { clamp, damp, lerp } from '../core/util.js';
@@ -83,6 +83,10 @@ export const GENS = {
   tiphaine: { nom: 'Tiphaine', de: 'charpentière', voix: 176, ...dame('f_mure', 1, ['HAIR', 'TRESSE', 'APRON'], 0x5f6a4a, 0x5a5240, .44, 0x4b4038, { s: 1.0 }) },
   gobert: { nom: 'Gobert', de: 'le carrier', voix: 90, ...homme('h_vieux_rond', 2, ['STRAWHAT', 'HAIR', 'BEARD'], 0x8a7348, 0x9c8a70, .85, 0x4b4038, { barbe: .7, s: 1.02 }) },
 };
+/** Ce qui reste à marcher après chaque point d'un chemin. */
+const restes = L => { const R = L.map(() => 0); for (let i = L.length - 2; i >= 0; i--) R[i] = R[i + 1] + hypot(L[i + 1][0] - L[i][0], L[i + 1][1] - L[i][1]); return R; };
+/** Ce qu'on quitte volontiers des pieds pour se tourner. */
+const DEBOUT = /^(repos|parle|montre|paume|veille|guide|pose|taille|gache|table|equarrit)$/;
 const POSTURE = /^(repos|parle|montre|assis|chauffe|paume|veille)$/;
 
 export class Acteur {
@@ -112,10 +116,10 @@ export class Acteur {
   tic(dt) {
     const p = this.p, R = this.R, m = R.Ma, C = R.M.C; p.fade = clamp(p.fade + clamp((p.ft ?? 1) - p.fade, -dt * 2, dt * 2)); if (p.fade <= 0) return; const dx = m.x - p.x, dz = m.z - p.z, d = hypot(dx, dz);
     if (this.suis && (this.tr = (this.tr || 0) - dt) < 0) { this.tr = .45; if (d > 3.4) { const s = sin(m.a), c = cos(m.a), g = this.cote ? -1 : 1, L = [[m.x + s * 1.5 + c * 1.2 * g, m.z + c * 1.5 - s * 1.2 * g], [m.x + s * 1.6 - c * 1.2 * g, m.z + c * 1.6 + s * 1.2 * g]].find(q => m.libre(q[0], q[1], m.hauteur(q[0], q[1]))) || [m.x, m.z], Q = m.chemin(p.x, p.z, L[0], L[1]); if (Q) this.route = { L: Q, i: 0, a: null, vite: d > 7 ? 2 : 1 }; if (d > 45 && !R.voit(p.x, p.y + 1, p.z)) { p.x = m.x + s * 7; p.z = m.z + c * 7; const b = m.abord(p.x, p.z); if (b) { p.x = b[0]; p.z = b[1]; } p.y = C.ground(p.x, p.z); this.route = null; } } }
-    const q = this.route; if (q) {
-      let w = q.L[q.i], ex = w[0] - p.x, ez = w[1] - p.z, e = hypot(ex, ez); while (q.i < q.L.length - 1 && e < .35) { w = q.L[++q.i]; ex = w[0] - p.x; ez = w[1] - p.z; e = hypot(ex, ez); } const der = q.i === q.L.length - 1; if (this.suis && d < 1.9 || der && (e < .12 || e < .8 && d < .75)) { /* le joueur occupe la place : à côté, c'est aussi bien */ this.route = null; if (q.a != null) this.a1 = q.a; else this.a1 = p.a; this.prend(); q.ok?.(); } else {
-        const marche = q.porte ? ({ BUCKET: 'seau', BROUETTE: 'brouette', CANDLE: 'procession', CROZIER: 'crosse' }[q.porte] || 'porte') : q.vite ? 'presse' : 'marche', v0 = CLIPS[marche][2] * p.s, v = q.vite === 2 ? 4.4 : q.vite ? 2.5 : 1.45; p.rate = v / v0; p.clip = marche; const a = atan2(ex, ez), t = ecart(p.a, a); p.a += t * min(1, dt * 7); const pas = min(e, v * dt * (abs(t) > 1.1 ? .35 : 1)); p.x += ex / e * pas; p.z += ez / e * pas; if (d < .62 && !this.suis) { const k = .62 - d; p.x -= dx / (d || 1) * k; p.z -= dz / (d || 1) * k; } }
-    } else { p.rate = this.allure ?? 1; const libre = POSTURE.test(this.geste); let a = this.a1 ?? p.a; if (libre && this.salue && d < 4.6 && (this.dit > 0 || d < 3.4 || R.face === this)) a = atan2(dx, dz); if (!this.assis) p.a += ecart(p.a, a) * min(1, dt * 3.6); p.clip = this.dit > 0 && this.geste === 'repos' ? 'parle' : this.geste; }
+    const q = this.route; p.cale = !q && this.geste === 'roue' && this.cale ? this.cale() : null; if (q) {
+      let w = q.L[q.i], ex = w[0] - p.x, ez = w[1] - p.z, e = hypot(ex, ez); while (q.i < q.L.length - 1 && e < .35) { w = q.L[++q.i]; ex = w[0] - p.x; ez = w[1] - p.z; e = hypot(ex, ez); } const der = q.i === q.L.length - 1, R0 = q.R ||= restes(q.L), loin = e + R0[q.i]; if (loin < (q.m ?? 1e9) - .004) { q.m = loin; q.b = 0; } else q.b = (q.b || 0) + dt; /* on le pousse, ou quelqu'un tient la place : il est arrivé */ const bute = der && (e < .9 && q.b > .25 || q.b > 3); if (this.suis && d < 1.9 || bute || der && (e < .012 || e < .8 && d < .75)) { /* le joueur occupe la place : à côté, c'est aussi bien */ this.route = null; if (q.a != null) this.a1 = q.a; else this.a1 = p.a; this.prend(); q.ok?.(); } else {
+        const marche = q.porte ? ({ BUCKET: 'seau', BROUETTE: 'brouette', CANDLE: 'procession', CROZIER: 'crosse' }[q.porte] || 'porte') : q.vite ? 'court' : 'va', v = q.porte && q.vite ? 1.9 : q.vite === 2 ? 3.9 : q.vite ? 2.9 : 1.62, a = atan2(ex, ez), t = ecart(p.a, a); p.a += t * min(1, dt * 7); const pas = min(e, marcheVers(p, e + R0[q.i], v * (abs(t) > 1.1 ? .35 : 1), marche, dt)); if (e > 0) { p.x += ex / e * pas; p.z += ez / e * pas; } if (d < .62 && !this.suis) { const k = .62 - d; p.x -= dx / (d || 1) * k; p.z -= dz / (d || 1) * k; } }
+    } else { p.vm = 0; p.rate = this.allure ?? 1; const libre = POSTURE.test(this.geste); let a = this.a1 ?? p.a; if (libre && this.salue && d < 4.6 && (this.dit > 0 || d < 3.4 || R.face === this)) a = atan2(dx, dz); const tour = !this.assis && pivote(p, ecart(p.a, a), dt); p.clip = tour && DEBOUT.test(this.geste) ? 'pietine' : this.dit > 0 && this.geste === 'repos' ? 'parle' : this.geste; }
     if (this.suis) for (const id in R.P) { const A = R.P[id], ex = p.x - A.p.x, ez = p.z - A.p.z, e = hypot(ex, ez); if (A === this || !(A.p.fade > .4) || e > .72 || abs(A.p.y - p.y) > 1) continue; const k = min(.72 - e, dt * 1.8), u = e || 1; p.x += (e ? ex : 1) / u * k; p.z += ez / u * k; } // deux personnes ne tiennent pas dans la même robe
     const f = m.fixe; if (f && !this.pres) { const ex = p.x - f.p[0], ez = p.z - f.p[2], e = hypot(ex, ez), t = .84 - e; if (t > 0 && abs(p.y + 1.6 - f.p[1]) < 1.5) { const k = min(t, dt * 2.6), u = e || 1; p.x += (e ? ex : 1) / u * k; p.z += ez / u * k; } } // on s'écarte de qui se penche sur son ouvrage
     const y = C.ground(p.x, p.z) + this.hy + (m.relief?.(p.x, p.z) || 0); p.y = this.sol != null ? this.sol : abs(y - p.y) > 2 ? y : damp(p.y, y, 10, dt);

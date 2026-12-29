@@ -24,6 +24,12 @@
 </div>
 
 <noscript><p style="position:fixed;inset:0;display:grid;place-content:center;background:#17110c;color:#ecdfc0;font:18px serif;padding:24px;text-align:center;z-index:99">Ce jeu a besoin de JavaScript et de WebGL 2.</p></noscript>
+<script>
+/* Avant que le jeu soit là pour parler : un module perdu en route ne doit pas laisser l'écran muet. */
+window.panne = function (t) { var o = document.getElementById('charge'), d = document.querySelector('.coupure'); clearTimeout(panne.t); if (d) d.remove(); if (!t) panne.la = 1; if (!t || !o) return; d = document.createElement('div'); d.className = 'coupure'; var p = document.createElement('p'), b = document.createElement('button'); p.textContent = t; b.type = 'button'; b.className = 'taillebois'; b.textContent = 'Réessayer'; b.onclick = function () { location.reload(); }; d.append(p, b); o.append(d); };
+panne.t = setTimeout(function () { if (!panne.la) panne('Le réseau est lent aujourd’hui. On attend encore, ou l’on recommence.'); }, 30000);
+addEventListener('error', function (e) { if (!panne.la && (e.message || /^SCRIPT$/.test(e.target && e.target.tagName))) panne('Le réseau a coupé en route.'); }, true);
+</script>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>

@@ -21,3 +21,9 @@ Pour chacune, `tools/matieres.py` part des images de 2048 points (teinte, relief
 - `<nom>.webp` et `<nom>-relief.webp` : pour les autres. Le relief empile x, y et hauteur.
 
 `../peaux.json` contient les visages de `../peaux.webp` (MakeHuman, CC0) serrés de la même façon.
+
+## Les nuages (`../ciel.json`, `../ciel.webp`)
+
+[Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), Greg Zaal (photographie) et Jarod Guest (retouche du ciel), Poly Haven, CC0. Panorama de 4096 × 2048 points en haute dynamique.
+
+Le jeu n'affiche pas le panorama tel quel : une photo n'a qu'une heure, qu'un temps et qu'un soleil, et pèserait plus de 60 Mo sur la carte graphique d'un téléphone. `tools/ciel.py` en retire le bleu et ne garde que les nuages : leur épaisseur et leur modelé, 2048 × 2048 points pour la moitié haute du ciel, soit 2,4 Mo en ASTC, à peu près la finesse de la photo. Le nuage qui touchait le soleil a été raccourci. Le jeu éclaire ensuite ces nuages avec son propre soleil, sa propre heure et sa lune ; la couche tourne avec le soleil, dérive avec le vent et se retourne d'une scène à l'autre. Le bleu, les voiles d'altitude, le ciel couvert et la pluie restent calculés (`js/gfx/sky.js`).

@@ -37,7 +37,8 @@ Tout est dans [`js/reglages-outils.js`](js/reglages-outils.js) : prix et puissan
 | `js/gfx/` | l'image : lumière, ombres, ciel, matières |
 | `js/ui/`, `css/` | l'interface |
 | `js/audio/` | les sons et la musique, calculés en direct |
-| `assets/` | corps et visages, polices, matières photographiées |
+| `js/core/` | les bases communes : calculs, hasard, chargement des fichiers |
+| `assets/` | corps et visages, polices, matières et nuages photographiés |
 | `tools/`, `dev*.html` | outils de fabrication et d'essai, inutiles pour jouer |
 | `docs/CONCEPTION.md` | comment le jeu est pensé |
 
@@ -58,6 +59,7 @@ Les outils qui ouvrent un navigateur (`tools/*.mjs`) demandent en plus [Playwrig
 |---|---|---|
 | Moteur 3D (`vendor/`) | [three.js](https://threejs.org) 0.180 | MIT, `vendor/three-licence.txt` |
 | Pierre, terre, bois, fer, pavés… (`assets/matieres/`) | [Poly Haven](https://polyhaven.com) : Rob Tuytel, Amal Kumar, Dimitrios Savva, Rico Cilliers | CC0, détail dans [`SOURCES.md`](assets/matieres/SOURCES.md) |
+| Nuages de beau temps (`assets/ciel.*`) | [Poly Haven](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) : Greg Zaal, Jarod Guest | CC0, détail dans [`SOURCES.md`](assets/matieres/SOURCES.md) |
 | Visages et mains (dans `assets/gens.json`, `assets/peaux.*`) | [MakeHuman](http://www.makehumancommunity.org) | CC0 |
 | Lettres (`assets/fontes.json`) | Metamorphous, Alegreya, Alegreya Sans | SIL OFL 1.1, `docs/licences/` |
 

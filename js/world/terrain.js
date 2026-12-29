@@ -90,8 +90,10 @@ export class Terrain {
   constructor(P) {
     this.P = P; const N = 230, map = u => { const s = Math.sign(u), a = abs(u); return s * (a * 300 + a ** 4.5 * 2900); }; const pos = new Float32Array((N + 1) ** 2 * 3), nor = new Float32Array((N + 1) ** 2 * 3), xs = Array.from({ length: N + 1 }, (_, i) => map(i / N * 2 - 1)); let k = 0;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = xs[i] + 20, z = xs[j] + 30, e = max(.8, min(20, (abs(xs[i]) + abs(xs[j])) * .01)); const h = height(x, z); pos[k] = x; pos[k + 1] = h; pos[k + 2] = z; const nx = height(x - e, z) - height(x + e, z), nz = height(x, z - e) - height(x, z + e), l = hypot(nx, 2 * e, nz); nor[k] = nx / l; nor[k + 1] = 2 * e / l; nor[k + 2] = nz / l; k += 3; }
-    const idx = new Uint32Array(N * N * 6); k = 0; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
+    // cinq pièces de côté, qui partagent les mêmes sommets : on n'envoie que celles qui sont dans le champ
+    const Q = 5, q = N / Q, ap = new THREE.BufferAttribute(pos, 3), an = new THREE.BufferAttribute(nor, 3), pieces = []; for (let v = 0; v < Q; v++) for (let u = 0; u < Q; u++) {
+      const idx = new Uint16Array(q * q * 6), B = new THREE.Box3(), V = new THREE.Vector3(); k = 0; for (let j = v * q; j < (v + 1) * q; j++) for (let i = u * q; i < (u + 1) * q; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d; for (const e of [a, d]) B.expandByPoint(V.fromArray(pos, e * 3)); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', ap); g.setAttribute('normal', an); g.setIndex(new THREE.BufferAttribute(idx, 1)); B.min.y -= 3; B.max.y += 3; g.boundingBox = B; g.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); pieces.push(g); }
     this.splat = splat(); USURE.tY.value ||= aire(P.q.sh[0] > 1024); vide(); this.mat = litMaterial({ name: 'terrain', uniforms: { tN: T.noise, tS: { value: this.splat }, tH: { value: feutre() }, ...DIG, ...USURE, ...S },
       vert: 'in vec3 position,normal;out vec3 vP,vN;void main(){vP=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', depthFrag: `in vec3 vP;${DIG_GLSL}void main(){if(dug(vP.xz))discard;oCol=vec4(1.);}`,
       frag: /* glsl */`in vec3 vP,vN;uniform sampler2D tN,tS,tH;uniform float uForces;${DIG_GLSL}${USURE_GLSL}${PRE_GLSL}
@@ -133,7 +135,7 @@ void main(){
   float sn=uSeason.x*smoothstep(.0,.35,uSeason.x*1.25-.25+hb*.5-dirt*.36-slope*1.4+(n1.x-.5)*.5);a=mix(a,vec3(.86,.89,.94),sn);rough=mix(rough,.85,sn);
   if(uForces>.01)a=mix(a,vec3(lum(a)),uForces*.7);
   Surf s;s.P=vP;s.N=N;s.Ng=Ng;s.V=V;s.alb=a;s.rough=rough;s.f0=.03;s.metal=0.;s.ao=mix(.7+.3*t.h,.9,pr0);s.trans=pr0*(.34+2.2*pow(sat(dot(-V,uSunDir)),3.));s.emis=vec3(0.);vec4 c=shade(s);c.rgb=applyFog(c.rgb,vP);oCol=c;}` });
-    const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; P.add(m, { shadow: [2] }); this.mesh = m; this.river();
+    for (const g of pieces) { const m = new THREE.Mesh(g, this.mat); m.matrixAutoUpdate = false; m.ws = g.boundingSphere; P.add(m, { shadow: [2] }); } this.river();
   }
   river() {
     const n = 150, pos = [], idx = []; for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, x = Math.sign(u) * (abs(u) * 420 + abs(u) ** 3 * 2300), z = riverZ(x), w = riverW(x) + 7; pos.push(x, WATER, z - w, x, WATER, z + w); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k, k - 1, k + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeBoundingSphere();
