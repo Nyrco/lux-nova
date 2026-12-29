@@ -8,6 +8,7 @@ import { Eclats } from '../world/eclats.js';
 import { GND } from '../world/terrain.js';
 import { G } from '../gfx/pipeline.js';
 import { POINTE, migre } from './etat.js';
+import { passe } from './passe.js';
 import { clamp, damp, lerp } from '../core/util.js';
 const { PI, sin, cos, abs, min, max, hypot, atan2, round } = Math;
 
@@ -34,7 +35,7 @@ export class Recit {
   async joue() {
     const T = this.tour = {}; try {
       for (; ;) {
-        const C = this.C[this.s.ch]; if (!C) break; const i = this.s.sc; if (i >= C.scenes.length && !this.doit(C, i)) { this.s.ch++; this.s.sc = 0; continue; } await this.p(ok => this.ui.voile(true, ok)); this.masque = true; this.menage(); const page = i ? null : this.ui.page(C.titre, typeof C.texte === 'function' ? C.texte(this) : C.texte); await this.J.respire(); await this.J.prepare(tout(C, i)); if (T !== this.tour) return; this.M.jourFixe = null; this.M.force = null; this.branche(); const w0 = this.doit(C, i), D0 = w0 && TRAVAUX[w0]; if (w0) { if (D0.ouvrages) await this.J.prepare(D0.ouvrages); await D0.fait?.(this); this.dresse(w0); } else C.pose(this, i); this.J.fige(); this.Ma.releve(); this.garde(); if (page) await this.p(ok => page.attend(ok)); this.masque = false; this.libere(); this.ui.voile(false);
+        const C = this.C[this.s.ch]; if (!C) break; const i = this.s.sc; if (i >= C.scenes.length && !this.doit(C, i)) { this.s.ch++; this.s.sc = 0; continue; } await this.p(ok => this.ui.voile(true, ok)); this.masque = true; this.menage(); const page = i ? null : this.ui.page(C.titre, typeof C.texte === 'function' ? C.texte(this) : C.texte); await this.J.respire(); if (this.s.refaire) { await this.J.rebatit(this.s.refaire); if (T !== this.tour) return; delete this.s.refaire; } await this.J.prepare(tout(C, i)); if (T !== this.tour) return; this.M.jourFixe = null; this.M.force = null; this.branche(); const w0 = this.doit(C, i), D0 = w0 && TRAVAUX[w0]; if (w0) { if (D0.ouvrages) await this.J.prepare(D0.ouvrages); await D0.fait?.(this); this.dresse(w0); } else C.pose(this, i); this.J.fige(); this.Ma.releve(); this.garde(); if (page) { page.passe(() => this.passeChapitre()); await this.p(ok => page.attend(ok)); } this.masque = false; this.libere(); this.ui.voile(false);
         for (let n = 0; this.s.sc < C.scenes.length; this.s.sc++, n++) { const c = C.scenes[this.s.sc]; if (c.si && !c.si(this)) continue; let w = null; for (let v; (v = this.doit(C, this.s.sc)); w = v) { await this.travaille(v, n || w); if (T !== this.tour) return; } if ((n || w) && c.avant) await this.saute(C, c); this.garde(); this.libere(); this.ui.passer(C.intro && !this.s.flags.passe && !c.travail ? () => this.sauteIntro() : null); this.sansPaie = c.gratuit || C.gratuit ? 1 : 0; await (c.joue || c)(this); this.but(null); this.sansPaie = 0; if (T !== this.tour) return; }
         for (let w; (w = this.doit(C, this.s.sc));) { await this.travaille(w, this.enPlace !== w); if (T !== this.tour) return; } this.s.ch++; this.s.sc = 0; this.garde();
       }
@@ -67,6 +68,8 @@ export class Recit {
   relance() { this.arrete(); Object.assign(this.S, { s: JSON.parse(this.snap) }); this.S.date(); return this.joue(); }
   /** Passe l'introduction du chapitre : ce qu'elle aurait appris est écrit d'un coup, et l'on reprend juste après. */
   sauteIntro() { const C = this.C[this.s.ch]; if (!C?.intro) return; this.J.son('page'); this.arrete(); const s = JSON.parse(this.snap); C.intro(s); this.S.s = s; this.S.date(); this.garde(); return this.joue(); }
+  /** Passe le chapitre : ses gens le finissent sans lui (passe.js), et l'on reprend au début du suivant. */
+  passeChapitre() { const C = this.C[this.s.ch]; if (!C) return; this.J.son('page'); this.arrete(); this.S.s = passe(JSON.parse(this.snap), C); this.S.date(); this.garde(); return this.joue(); }
   /** Remet la foule du récit et ses crochets sur le monde courant. */
   branche() { this.Ma.moi = null; const C = this.M.C; C.perso = Object.values(this.P); C.moi = dt => { if (this.J.etat !== 'jeu' || this.Ma.sansCorps) return null; this.porte(dt); return this.Ma.corps(dt); }; C.vie = (p, dt) => { const c = this.M.P.camera.position, dx = p.x - c.x, dz = p.z - c.z; if (dx * dx + dz * dz < 200) vivant(p, dt, c.x, c.z, c.y); }; }
   /** Met le monde à jour avec l'état qu'on vient d'écrire, avant de poser gens et choses dessus. */

@@ -161,6 +161,7 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bo
 .modes { font-size: 17.5px; line-height: 1.36; padding: 10px 0 14px; } .modes b { font: 400 15px var(--titre); color: var(--rubrique); }
 .encre[type="button"], .fermer { min-height: 46px; padding: 8px 4px; font-size: 18.5px; color: var(--rubrique); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .fermer { align-self: center; margin-top: 4px; }
+.passeur { margin-top: 10px; text-align: center; } .passeur .encre { padding: 8px 14px; }
 
 /* ── Tableau d'embauche et étal : des affiches clouées sur des planches ───── */
 .etal { cursor: default; background: rgba(23, 17, 12, .50); }

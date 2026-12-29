@@ -37,7 +37,7 @@ export class Monde {
   }
   /** Ajoute au monde les ouvrages d'un nouveau chapitre, sans toucher à ce qui est debout. */
   async etend(ids, step) {
-    const B = this.B, L = ids.filter(i => !B.by[i]); if (!L.length) return; const P = this.P; P.scope = this.scope; const neufs = await B.generate(f => step?.(f, 'On taille les pierres'), L); this.W.ajoute(neufs); P.scope = null; this.ids = Object.keys(B.by); if (this.par.ouvrages) this.par.ouvrages = [...new Set([...this.par.ouvrages, ...L])];
+    const B = this.B, L = ids.filter(i => !B.by[i]); if (!L.length) return; const P = this.P; P.scope = this.scope; const neufs = await B.generate(f => step?.(f, 'On taille les pierres'), L); this.W.ajoute(neufs); if (neufs.some(i => i.p.found)) this.tr.etend(B); P.scope = null; this.ids = Object.keys(B.by); if (this.par.ouvrages) this.par.ouvrages = [...new Set([...this.par.ouvrages, ...L])];
   }
   /** Retaille les tympans quand le chapitre a choisi leur sujet. */
   retailler(sj) { const B = this.B; this.plan.art.sujet = sj; for (const it of B.items) if (/^tymp[CNS]$/.test(it.p.key)) B.remplace(it); if (B.prog['fa-port']) B.set('fa-port', B.prog['fa-port'], 1e-4); }

@@ -78,33 +78,35 @@ export async function* gacher(R, T, j) {
     }
   } finally { R.mainsScene = null; R.jette(h); m.defige(); }
 }
-/** Verse un seau de mortier du bord, sans s'arrêter de regarder : on penche, la pâte tombe d'un paquet. sol : où elle arrive. */
-export async function verser(R, o, P, { sol = P[1] } = {}) {
-  const M = R.M, m = R.Ma, E = o.m.matrixWorld.elements, p0 = [E[12], E[13], E[14]], pas = recule(m, P[0], P[2], .75, 1.35), v = R.chose('seau').montre(false); R.lache(); voit(m, P[0], P[1] + .1, P[2], .4); let b = 0, k = 0, ob = o, nb = 0; const fl = litM(R, [.46, .36], .085, 0).pose(P[0], sol, P[2], m.a).haut(0), cap = () => atan2(m.x - P[0], m.z - P[2]), T = { ouv: 1, d: { g: [.158, .13, 0], ax: [0, .2, 1], dn: [-1, .1, 0] }, g: { g: [-.158, .13, 0], ax: [0, .2, 1], dn: [1, .1, 0] } };
-  R.mainsScene = mains(() => { const a = cap(), X = [m.x - sin(a) * .62, m.y + .86, m.z - cos(a) * .62]; ob.oriente(lerp(p0[0], X[0], k), lerp(p0[1], X[1], k), lerp(p0[2], X[2], k), quat(-b * 2.0, a, 0)); return prises(ob, T); }); m.libreA = false; m.v = [0, 0];
+/** Le mortier qui part de E et s'étale où il doit, pour de bon : la nappe j du fond de la fosse. */
+const VOL = .46, elance = (E, C) => [(C[0] - E[0]) / VOL, (C[1] - E[1]) / VOL + 4.9 * VOL, (C[2] - E[2]) / VOL];
+const etale = (R, L, j, t = VOL * .8) => { const C = L.centre(j); R.attend(t).then(() => { if (L.mort) return; R.J.son('gachis', C); R.M.fx.puff(C[0], C[1] + .15, C[2], .45, MORTIER, [0, .2, 0], .8); return R.anime(.40, k => { if (!L.mort) L.etale(j, k); }, false); }).catch(() => { }); };
+export function coule(R, L, j, E) { const v = elance(E, L.centre(j)); let n = 0; R.anime(.20, k => { for (; n < k * 24; n++) R.eclats('mortier', E[0] + hasard(.14), E[1] + hasard(.08), E[2] + hasard(.14), { n: 1, v, e: .45, t: .042, sol: L.centre(j)[1], dure: .4 }); }, false).catch(() => { }); etale(R, L, j); }
+/** Verse un seau de mortier du bord, sans s'arrêter de regarder : on penche, la pâte part d'un paquet. Elle va à sa place dans les lits de la fosse, et y reste. */
+export async function verser(R, o, L) {
+  const m = R.Ma, j = L.seau(), C = L.centre(j), E = o.m.matrixWorld.elements, p0 = [E[12], E[13], E[14]], pas = recule(m, C[0], C[2], 1.0, 2.1), v = R.chose('seau').montre(false); R.lache(); voit(m, C[0], C[1] + .1, C[2], .4); let b = 0, k = 0, ob = o, nb = 0;
+  const cap = () => atan2(m.x - C[0], m.z - C[2]), T = { ouv: 1, d: { g: [.158, .13, 0], ax: [0, .2, 1], dn: [-1, .1, 0] }, g: { g: [-.158, .13, 0], ax: [0, .2, 1], dn: [1, .1, 0] } };
+  R.mainsScene = mains(() => { const a = cap(), d = .54 + .22 * b, X = [m.x - sin(a) * d, m.y + .84 + .10 * sin(min(1, b) * PI), m.z - cos(a) * d]; ob.oriente(lerp(p0[0], X[0], k), lerp(p0[1], X[1], k), lerp(p0[2], X[2], k), quat(-b * 2.0, a, 0)); return prises(ob, T); }); m.libreA = false; m.v = [0, 0];
   try {
-    await R.anime(.40, u => {
-      pas(min(1, u * 1.6)); k = min(1, u * 2.6); b = fil(u, [[0, 0], [.18, 0], [.62, 1], [1, .8]]); if (u > .34) { if (!nb) R.J.son('gachis'); const a = cap(), e = ob.m.matrixWorld.elements, L = [e[12] + e[4] * .26, e[13] + e[5] * .26, e[14] + e[6] * .26]; for (const q = clamp((u - .34) / .42) * 26; nb < q; nb++) R.eclats('mortier', L[0] + hasard(.12), L[1] + hasard(.06), L[2] + hasard(.12), { n: 1, v: [-sin(a) * .9, -.8, -cos(a) * .9], e: .35, t: .042, sol, dure: 2 }); }
-      if (u > .62 && ob === o) { o.montre(false); v.montre(true); ob = v; }
-      if (u > .46) fl.haut(clamp((u - .46) / .5), .45 + .55 * clamp((u - .46) / .54));
-    }, false); M.fx.puff(P[0], sol + .2, P[2], .55, MORTIER, [0, .2, 0], .9); R.attend(3).then(() => R.anime(1.2, k => fl.haut(1 - k))).then(() => R.jette(fl)).catch(() => { }); /* la flaque s'enfonce entre les cailloux */
+    await R.anime(.46, u => {
+      pas(min(1, u * 1.6)); k = min(1, u * 2.6); b = fil(u, [[0, 0], [.16, -.10], [.60, 1], [1, .8]]);
+      if (u > .34) { if (!nb) { R.J.son('gachis'); etale(R, L, j, VOL); } const e = ob.m.matrixWorld.elements, l = [e[12] + e[4] * .26, e[13] + e[5] * .26, e[14] + e[6] * .26]; for (const q = clamp((u - .34) / .36) * 30; nb < q; nb++) R.eclats('mortier', l[0] + hasard(.13), l[1] + hasard(.06), l[2] + hasard(.13), { n: 1, v: elance(l, C), e: .42, t: .044, sol: C[1], dure: .4 }); }
+      if (u > .60 && ob === o) { o.montre(false); v.montre(true); ob = v; }
+    }, false);
   } finally { R.mainsScene = null; m.libreA = true; R.jette(v); }
 }
 
 // ── Au bord de la fosse ──────────────────────────────────────────────────────
-/** Jette les pierres dans la fosse, l'une après l'autre : on se penche vers le tas, on lance. */
+/** Jette les pierres dans la fosse, l'une après l'autre : on se penche vers la brouette, on lance ; chacune va à sa place. */
 export async function* jeter(R, T, j) {
-  const M = R.M, m = R.Ma, V = T.D.jet(T), q = await campe(R, V.vise[0], V.vise[1], V.vise[2], V.d, { a: V.a, sol: V.g }), c = cos(q.a), s = sin(q.a), cote = V.cote, W = (x, y, z) => [q.x + c * x + s * z, q.g + y, q.z - s * x + c * z]; let o = null, k = 0, l = 0; const jetees = T.jetees ||= [];
-  R.mainsScene = mains(() => { const y = lerp(.70, 1.20, k), P = W(lerp(cote * .78, 0, k), y - .06 * l, lerp(.30, -.50 - .28 * l, k)); if (o && !l) o.pose(P[0], P[1], P[2], q.a + (1 - k) * .6, -.25 * k); const w = .24 + l * .10, h = e => ({ g: [P[0] + c * w * e, P[1] - .05 + l * .12, P[2] - s * w * e], ax: [-s, 0, -c], dn: [-c * e, .1, s * e], ouv: 1 }); return { d: h(1), g: h(-1) }; });
+  const m = R.Ma, L = T.L, V = T.D.jet(T), q = await campe(R, V.vise[0], V.vise[1], V.vise[2], V.d, { a: V.a, sol: V.g }), c = cos(q.a), s = sin(q.a), cote = V.cote, W = (x, y, z) => [q.x + c * x + s * z, q.g + y, q.z - s * x + c * z]; let o = null, k = 0, l = 0, n = -1;
+  R.mainsScene = mains(() => { const P = W(lerp(cote * .78, 0, k), lerp(.70, 1.02, k) - .06 * l, lerp(.30, -.62 - .28 * l, k)); if (o && !l) o.pose(P[0], P[1], P[2], q.a + (1 - k) * .6, -.25 * k); const w = .28 + l * .10, h = e => ({ g: [P[0] + c * w * e, P[1] - .05 + l * .12, P[2] - s * w * e], ax: [-s, 0, -c], dn: [-c * e, .1, s * e], ouv: 1 }); return { d: h(1), g: h(-1) }; });
   try {
     for (; ;) {
-      if (!T.engage(j)) return; o = R.chose('bloc'); k = 0; l = 0; let parti = 0; const b = o, B = V.tombe(); V.prend();
-      await R.anime(.60, v => {
-        k = fil(v, [[0, 0], [.10, 0], [.56, 1], [1, 1]]); if (v > .60 && !parti) { parti = 1; const A = [b.x, b.y, b.z], a = b.a, t = max(.26, Math.sqrt(2 * max(.1, A[1] - B[1]) / 9.8)); o = null; R.anime(t, w => { if (!b.mort) b.pose(lerp(A[0], B[0], w), lerp(A[1], B[1], w * w) + .10 * sin(min(1, w * 1.4) * PI), lerp(A[2], B[2], w), a + w * B[3], -.25 - w * B[4]); }, false).then(() => { if (b.mort) return; b.pose(B[0], B[1], B[2], a + B[3], 0, hasard(.2)); R.J.son('chute'); M.shake = .10; M.fx.puff(B[0], B[1] + .1, B[2], .6, [.60, .55, .45], [0, .3, 0], 1.3); R.eclats('mortier', B[0], B[1], B[2], { n: 6, v: [0, 1.3, 0], e: .9, t: .020, sol: B[1] - .10, dure: 3 }); }).catch(() => { }); }
-        l = v < .56 ? 0 : max(.01, sin(clamp((v - .56) / .44) * PI));
-      }, false); jetees.push(b); while (jetees.length > 7) R.jette(jetees.shift()); yield 1;
+      if (!T.engage(j)) return; n = L.prend(); o = R.chose(L.ou(n).type); k = 0; l = 0; V.prend(); const b = o;
+      await R.anime(.60, v => { k = fil(v, [[0, 0], [.10, 0], [.56, 1], [1, 1]]); if (v > .60 && o) { o = null; L.lance(n, [b.x, b.y, b.z], { o: b, a: b.a, rx: -.25 }); n = -1; } l = v < .56 ? 0 : max(.01, sin(clamp((v - .56) / .44) * PI)); }, false); yield 1;
     }
-  } finally { R.mainsScene = null; if (o) R.jette(o); m.defige(); }
+  } finally { R.mainsScene = null; if (o) R.jette(o); if (n >= 0) L.rend(n); m.defige(); }
 }
 
 // ── Là-haut ──────────────────────────────────────────────────────────────────

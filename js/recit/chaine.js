@@ -1,17 +1,19 @@
 import { OEIL } from './marche.js';
 import { LIFT } from '../world/works.js';
-import { gacher, jeter, maconner, tailler, verser } from './metiers.js';
+import { coule, gacher, jeter, maconner, tailler, verser } from './metiers.js';
+import { Lits, LOTS, PAR } from './lits.js';
 import { HAUT_PLATEAU } from './charges.js';
 import { Rampe, Tas } from './objets.js';
 import { brassee, tactile } from './gestes.js';
 import { GND } from '../world/terrain.js';
+import { PART, hold } from '../world/people.js';
 import { clamp, lerp } from '../core/util.js';
 const { PI, sin, cos, abs, min, max, hypot, floor } = Math;
 
 // Ce que les ouvrages à faire de ses mains ont en commun : trouver où le mur en est, lever une charge, monter la poser.
 
-/** Milieu de la tranchée à l'abscisse x, près de z0, et son bord du côté du midi. */
-export function tranchee(M, x, z0) { const t = M.tr; let b = z0, bd = 1e9; for (let z = 1; z < 23; z += .25) { const d = t.dist(x, z); if (d < -.45) { const e = abs(z - z0); if (e < bd) { bd = e; b = z; } } } let e = b; for (let z = b; z < 26; z += .25) if (t.dist(x, z) < 0) e = z; return { z: b, bord: e }; }
+/** Le bord, du côté du midi, de la tranchée qui passe en x au plus près de z0. */
+export function tranchee(M, x, z0) { const t = M.tr; let b = z0, bd = 1e9; for (let z = 1; z < 23; z += .25) if (t.dist(x, z) < -.45) { const e = abs(z - z0); if (e < bd) { bd = e; b = z; } } let e = b; for (let z = b; z < 26; z += .25) if (t.dist(x, z) < 0) e = z; return e; }
 
 /** Le mur qui monte : l'endroit où l'on pose en ce moment, au plus près de ref. On ne retient que les murs qui ont un échafaudage :
  *  c'est de là qu'on travaille. On y cherche un lit de pierres plat, au bord, que rien ne cache. haut : étage à partir duquel on préfère
@@ -54,8 +56,6 @@ function lit(M, c) {
     for (const e of [1, -1]) for (let i = 1; i < 3 && b.rang.length < 3 && libre(b.u + Math.round(e * i * LONG / PAS)); i++) b.rang.push(e * i * LONG); b.rang.sort((a, c) => a - c);
   } return b;
 }
-/** Au fond d'une fosse : la pierre qu'on pose en ce moment, au plus près de ref. */
-export function auFond(R, id, ref, filtre) { const B = R.M.B; let b = null, bs = 1e9; for (const it of B.active(id)) { if (filtre && !filtre(it)) continue; const f = B.front(it), s = f ? hypot(f.x - ref[0], f.z - ref[1]) : 1e9; if (s < bs) { bs = s; b = f; } } return b; }
 /** Là où il n'y a pas d'échafaudage, toit ou voûte : on travaille à côté de la pièce qui monte, du côté dir. */
 export function acote(R, id, ref, { filtre, dir = [0, 1], monte = .85, recul = .95, decale } = {}) { const B = R.M.B; let b = null, bs = 1e9; for (const it of B.active(id)) { if (filtre && !filtre(it)) continue; const f = B.front(it), s = f ? hypot(f.x - ref[0], f.z - ref[1]) : 1e9; if (s < bs) { bs = s; const v = decale?.(it); if (v) { f.x += v[0]; f.y += v[1]; f.z += v[2]; } b = { it, f: { ...f }, front: f, q: null, k: 9, a: Math.atan2(...dir), oeil: [f.x + dir[0] * recul, f.y + monte, f.z + dir[1] * recul] }; } } return b; }
 /** Sous le toit, au bord de la grande voûte : une suite de places libres, d'un côté puis de l'autre. nb : combien de pierres à chacune. */
@@ -167,31 +167,40 @@ export function elever(o) {
   }; return D;
 }
 
-/** Remplir une fosse de fondation : le mortier, les pierres, et on recommence. o.A : l'auge ; o.tasP : les tas de pierres ; o.x : [de, à], où l'on longe la fosse ; o.ref, o.filtre : les pierres qu'on suit. */
+/** Remplir une fosse de fondation : le mortier, les pierres, et on recommence. Ses gens ont rempli le reste ; il garde un pan, devant lui, où chaque seau et chaque pierre va à sa place et y reste (lits.js).
+ *  o.A : l'auge ; o.tas : le sable et la chaux, comptés depuis l'auge ; o.tasP : les tas de pierres ; o.pan : ce pan. x et z0, où trouver le bord de la fosse qui regarde le midi, ou B, ce bord { x, z, a } ;
+ *  y : le bas du premier lit ; murs(B) : ce qui est déjà bâti autour, bas : jusqu'où ; k et tient(it) : la pièce de l'ouvrage qu'on arrête à k pour laisser la place, les autres sont finies ;
+ *  dedans(x, z) : la fosse, si ce n'est pas une tranchée ; degage : [x, z, r], le tas de terre qu'on a emmené. */
 export function fonder(o) {
-  const v = (x, R) => val(x, R), g = (T, x, z) => T.R.M.C.ground(x, z);
-  /** Le bord de la fosse, devant les pierres qu'on pose en ce moment. */
-  const bord = o.bord ? T => { const b = o.bord(T), n = [sin(b.a), cos(b.a)], t = [cos(b.a), -sin(b.a)]; return { ...b, n, t }; } : T => { const M = T.R.M, X = v(o.x, T.R), q = auFond(T.R, o.id, v(o.ref, T.R), o.filtre), x = clamp(q ? q.x : (X[0] + X[1]) / 2, ...X), t = tranchee(M, x, o.z0 || 13); return { x, z: t.bord, y: q ? q.y : -3, n: [0, 1], t: [1, 0] }; };
-  /** Un point près du bord : u le long de la fosse, v en s'en éloignant. */
-  const pres = (T, u, v) => { const b = bord(T); return [b.x + b.t[0] * u + b.n[0] * v, b.z + b.t[1] * u + b.n[1] * v]; }, visee = T => { const p = pres(T, 0, -.5); return [p[0], GND + .3, p[1]]; };
+  const v = (x, R) => val(x, R), g = (T, x, z) => T.R.M.C.ground(x, z), p = o.pan;
+  /** Un point près du bord : u le long de la fosse, w en s'en éloignant. */
+  const pres = (T, u, w) => T.L.en(u, -w), visee = T => { const q = pres(T, 0, -.5); return [q[0], GND, q[1]]; };
   /** D'où l'on jette, et la brouette de pierres qui attend à côté, la roue vers la fosse. */
   const jet = T => {
-    const R = T.R, m = R.Ma, b = bord(T), a = Math.atan2(b.n[0], b.n[1]), ok = u => { const P = pres(T, u, .5), y = g(T, ...P); return m.libre(...P, y) && m.droit(m.x, m.z, ...P); }, U = [0, .5, -.5, 1, -1, 1.5, -1.5].find(ok) || 0, p = pres(T, U, -1.25), P = pres(T, U, .5), h = g(T, ...P), Q = c => pres(T, U + c * .95, .95), cote = T.bq && hypot(T.bq.x - Q(-1)[0], T.bq.z - Q(-1)[1]) < .3 ? -1 : [1, -1].find(c => m.libre(...Q(c), h)) || 1, [x, z] = Q(cote), w = a + PI / 2;
-    const B = T.bq ||= { q: 3, o: R.chose('brouetteB3').pose(x, h, z, w), x, z }; if (hypot(B.x - x, B.z - z) > .5) { const o = B.o, X = B.x, Z = B.z; B.x = x; B.z = z; R.anime(.3, k => { if (!o.mort) o.pose(lerp(X, x, k), h, lerp(Z, z, k), w); }).catch(() => { }); }
-    return { vise: [p[0], GND - .75, p[1]], d: 1.75, a, g: h, cote, tombe: () => { const [X, Z] = pres(T, U + (Math.random() - .5) * 1.5, -1.0 - Math.random() * .8); return [X, max(-4.6, bord(T).y) + .13, Z, Math.random() * 2, .4 + Math.random() * .5]; },
+    const R = T.R, m = R.Ma, { B: { a }, n, t } = T.L, ok = u => { const P = pres(T, u, .5), y = g(T, ...P); return m.libre(...P, y) && m.droit(m.x, m.z, ...P); }, U = [0, .5, -.5, 1, -1, 1.5, -1.5].find(ok) || 0, P = pres(T, U, .5), h = g(T, ...P), Q = c => pres(T, U + c * .95, .95), cote = T.bq && hypot(T.bq.x - Q(-1)[0], T.bq.z - Q(-1)[1]) < .3 ? -1 : [1, -1].find(c => m.libre(...Q(c), h)) || 1, [x, z] = Q(cote), w = a + PI / 2;
+    const B = T.bq ||= { q: 3, o: R.chose('brouetteM3').pose(x, h, z, w), x, z }; if (hypot(B.x - x, B.z - z) > .5) { const o = B.o, X = B.x, Z = B.z; B.x = x; B.z = z; R.anime(.3, k => { if (!o.mort) o.pose(lerp(X, x, k), h, lerp(Z, z, k), w); }).catch(() => { }); }
+    const but = pres(T, U, -.95); return { vise: [but[0], T.L.suivant[1] + .10, but[1]], d: 1.5, a, g: h, cote,
       /** On prend une pierre dans la brouette. Vide, une autre arrive. */
-      prend() { B.q--; const v = B.o; B.o = R.chose(B.q ? 'brouetteB' + B.q : 'brouette').pose(x, h, z, w); R.jette(v); if (B.q) return; B.q = 3; const o = B.o, n = R.chose('brouetteB3').montre(false); B.o = n; R.attend(.25).then(() => R.anime(.36, k => { if (n.mort) return; const e = 1.7 * (1 - k); n.montre(true).pose(x + b.n[0] * e, h, z + b.n[1] * e, w); if (!o.mort) o.pose(x + b.t[0] * cote * 1.3 * k, h, z + b.t[1] * cote * 1.3 * k, w); })).then(() => R.jette(o)).catch(() => { }); } };
+      prend() { B.q--; const v = B.o; B.o = R.chose(B.q ? 'brouetteM' + B.q : 'brouette').pose(x, h, z, w); R.jette(v); if (B.q) return; B.q = 3; const o = B.o, N = R.chose('brouetteM3').montre(false); B.o = N; R.attend(.25).then(() => R.anime(.36, k => { if (N.mort) return; const e = 1.7 * (1 - k); N.montre(true).pose(x + n[0] * e, h, z + n[1] * e, w); if (!o.mort) o.pose(x + t[0] * cote * 1.3 * k, h, z + t[1] * cote * 1.3 * k, w); })).then(() => R.jette(o)).catch(() => { }); } };
   };
   return {
-    heure: [8.4, 17.2], ...o, bord, jet, avance(R, k, T) { R.S.ouvrage(o.id, lerp(.02, 1, k), { d: 1, eq: 0 }); R.S.date(...o.date(k, R)); },
+    heure: [8.4, 17.2], tableau: T => [...pres(T, 4, 3.55), T.L.B.a - 1.28], ...o, jet, avance(R, k, T) { R.S.ouvrage(o.id, lerp(.95, .99, k), { d: 1, eq: 0 }); R.S.date(...o.date(k, R)); },
     pose(R, T) {
-      const M = R.M, s = R.s; s.bel = 1; o.monde(R, T); R.meteo({ cover: .32, pluie: 0, vent: .6, ...o.ciel }); R.heure(lerp(8.4, 17.2, T.k), true); R.dh = 0; R.pret(); const [x, z] = v(o.A, R), A = T.A = { x, z, a: 0, y: M.C.ground(x, z) }; R.chose('auge').pose(x, A.y, z, 0); T.pate = R.suit(new Tas(M, { rx: .58, rz: .30, h: .20, a: [.44, .34, .21], b: [.84, .81, .74], carre: 1, part: .28, mele: 1, seed: 3 })); T.pate.pose(x, A.y + .10, z, 0).haut(.18);
-      R.suit(new Tas(M, { rx: .72, rz: .64, h: .52, a: [.44, .34, .21], b: [.44, .34, .21], seed: 2 })).pose(x - 2.3, A.y, z - .3); R.suit(new Tas(M, { rx: .56, rz: .52, h: .38, a: [.84, .81, .74], b: [.84, .81, .74], part: 1, seed: 5 })).pose(x + 2.2, A.y, z - .2); T.P = v(o.tasP, R).map(([u, w], i) => { const h = M.C.ground(u, w); R.chose('tasP').pose(u, h, w, .1 * i); return [u, h + .8, w]; }); o.place(R, T); T.n < T.N && jet(T);
+      const M = R.M, s = R.s; s.bel = 1; o.monde(R, T); R.meteo({ cover: .32, pluie: 0, vent: .6, ...o.ciel }); R.heure(lerp(8.4, 17.2, T.k), true); R.dh = 0; M.tr.plein(p.dedans || ((x, z) => M.tr.dist(x, z)), v(p.degage, R)); R.pret();
+      const X = v(p.x, R), B = p.B || { x: X, z: tranchee(M, X, p.z0), a: 0 }; M.B.tiens(o.id, it => p.tient(it) ? p.k : 2); R.suit({ ote() { M.B.tiens(o.id); M.tr.plein(); this.mort = true; } }); T.L = R.suit(new Lits(R, { B, y: p.y, lits: o.n / (LOTS * PAR), cadre: { murs: p.murs(B), haut: GND - .1, bas: p.bas } })).pose(floor(T.t.f[1] / PAR), T.t.f[2]);
+      const [x, z] = v(o.A, R), A = T.A = { x, z, a: 0, y: M.C.ground(x, z) }, [[sx, sz], [cx, cz]] = o.tas || [[-2.3, -.3], [2.2, -.2]]; R.chose('auge').pose(x, A.y, z, 0); T.pate = R.suit(new Tas(M, { rx: .58, rz: .30, h: .20, a: [.44, .34, .21], b: [.84, .81, .74], carre: 1, part: .28, mele: 1, seed: 3 })); T.pate.pose(x, A.y + .10, z, 0).haut(.18);
+      R.suit(new Tas(M, { rx: .72, rz: .64, h: .52, a: [.44, .34, .21], b: [.44, .34, .21], seed: 2 })).pose(x + sx, A.y, z + sz); R.suit(new Tas(M, { rx: .56, rz: .52, h: .38, a: [.84, .81, .74], b: [.84, .81, .74], part: 1, seed: 5 })).pose(x + cx, A.y, z + cz); T.P = v(o.tasP, R).map(([u, w], i) => { const h = M.C.ground(u, w); R.chose('tasP').pose(u, h, w, .1 * i); return [u, h + .8, w]; }); o.place(R, T); T.n < T.N && jet(T);
     },
     etapes: [
       gacheur(i => [-1.1 + (i % 4) * .52, -1.25 - floor(i / 4) * .5]),
-      { nom: 'Prendre le seau', nom2: 'Verser', ic: 'main', porte: 1, par: 3, but: 'Prenez un seau de mortier.', but2: 'Versez-le dans la fosse.', paie: 2, r: 1.7, r2: 2.1, ou: visee, fait: (R, T, P, q) => verser(R, q, P, { sol: max(-4.6, bord(T).y) }), aide: { ou: T => [...pres(T, -1.2, .75), pres(T, -1.2, -3)], porte: 'BUCKET', pose: (R, T, A) => { const p = pres(T, -1.2, -.5); R.M.fx.puff(p[0], GND, p[1], .5, [.72, .68, .58], [0, -.6, 0], .9); } } },
-      { nom: 'Jeter une pierre', nomG: 'Jeter', ic: 'main', but: 'Le mortier attend ses pierres. Jetez-les dans la fosse.', paie: 2, r: 2.1, ou: visee, fait: jeter, aide: { par: 3, source: T => { const b = bord(T); let q = T.P[0], e = 1e9; for (const p of T.P) { const d = hypot(p[0] - b.x, p[2] - b.z); if (d < e) { e = d; q = p; } } return q; }, charge_: q => 'brouetteB' + q, ou: T => [...pres(T, 2.2, 2.0), pres(T, 2.2, -3)], pose: (R, T) => { const p = pres(T, 2.2, -1); R.M.fx.puff(p[0], bord(T).y + .3, p[1], .7, [.60, .55, .45], [0, .3, 0], 1.4); } } },
+      { nom: 'Prendre le seau', nom2: 'Verser', ic: 'main', porte: 1, par: PAR, but: 'Prenez un seau de mortier.', but2: 'Versez-le dans la fosse.', paie: 2, r: 1.7, r2: 2.1, ou: visee, fait: (R, T, P, q) => verser(R, q, T.L), aide: { ou: T => [...pres(T, 1.78, -.25), pres(T, 0, -.9)], porte: 'BUCKET', pose(R, T, A) { hold(A.p, PART.BUCKET); R.attend(.38).then(() => hold(A.p, 0)).catch(() => { }); coule(R, T.L, T.L.seau(), [A.x + sin(A.p.a) * .55, A.y + .95, A.z + cos(A.p.a) * .55]); } } },
+      { nom: 'Jeter une pierre', nomG: 'Jeter', ic: 'main', but: 'Le mortier attend ses pierres. Jetez-les dans la fosse.', paie: 2, r: 2.1, ou: visee, fait: jeter, aide: {
+        par: PAR, source: T => { const [x, z] = pres(T, 0, 0); let q = T.P[0], e = 1e9; for (const p of T.P) { const d = hypot(p[0] - x, p[2] - z); if (d < e) { e = d; q = p; } } return q; }, charge_: q => 'brouetteM' + q, ou: T => [...pres(T, -1.0, 2.7), pres(T, -1.0, -3)],
+        /** La brouette bascule : ses pierres roulent l'une après l'autre, chacune à sa place. */
+        pose(R, T, A, q, it) {
+          const b = R.chose('brouette').pose(it.x, it.y, it.z, it.a, 0, it.rz), r = it.rz, s = sin(A.p.a), c = cos(A.p.a); R.attend(.22).then(() => R.anime(.3, k => { if (!b.mort) b.pose(it.x, lerp(it.y, A.y, k), it.z, it.a, 0, r * (1 - k)); })).then(() => R.jette(b)).catch(() => { });
+          for (let i = 0; i < q; i++) { const j = T.L.prend(), e = (i - (q - 1) / 2) * .22, P = [A.x + s * 2.5 + c * e, A.y + .50 + i * .10, A.z + c * 2.5 - s * e]; R.attend(i * .13).then(() => T.L.lance(j, P, { a: A.p.a + i, saut: .16 })).catch(() => { }); }
+        } } },
     ],
   };
 }

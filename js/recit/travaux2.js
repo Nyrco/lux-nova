@@ -1,3 +1,4 @@
+import { autour } from './lits.js';
 import { Tas } from './objets.js';
 import { cheviller, claveler, daller, equarrir, sculpter } from './metiers.js';
 import { couper, morceau, sceller, sertir } from './metiers2.js';
@@ -118,10 +119,11 @@ export const SUITE = {
 
   // ── La fosse de la façade ──────────────────────────────────────────────────
   facade: fonder({
-    id: 'fa-fond', n: 36, lot: 6, gages: 2, x: D => [D.xF + 1.5, D.xF + 11], ref: D => [D.xF + 5, 20], filtre: i => i.p.z > 5, z0: 18.8, A: D => [D.xF + 8.1, 22.3], tasP: D => [[D.xF + 11.8, 20.9], [D.xF - .6, 21.2]], ouvrages: [...EGLISE, 'fa-fond'], date: an(1196, 1199, .4, .8),
-    avant: () => 'Un an plus tôt, c’était un trou de Perrin. Aujourd’hui, c’est une fosse, longue comme la façade. Il faut la remplir avant d’y poser une porte.',
-    monde(R) { const s = R.s; R.S.atelier('puits', 'loge', 'forge', 'verrerie'); finis(R, EGLISE); s.flags.sacre = 2; s.flags.vieille = [0, 0]; for (const f of ['mur', 'bouche', 'portes']) delete s.flags[f]; s.flags.maison = s.choix.long ? 0 : 1; s.qui = 'colin'; s.cour = .5; s.grue = false; R.S.gens({ tailleurs: 1, sculpteurs: 0, charpentiers: 0, forgerons: 1, verriers: 0, manoeuvres: 0 }); R.S.reserve({ pierre: .3, bois: .1, chaux: .2, fer: .1, plomb: .05, verre: .05, taille: .2 }); },
-    place(R) { const w = R.M.plan.D.xF; vitrer(R); R.Ma.pose(w + 8.2, 30.2, [w + 8, 20]); R.qui('perrin', 'perrin2').pose(w + 7.3, 27.5, [w + 8.2, 30.2]); R.qui('jehanne').pose(w + 9.5, 27.7, [w + 8.2, 30.2]); },
+    id: 'fa-fond', n: 36, lot: 6, gages: 2, A: D => [D.xF + 9.8, 26.5], tas: [[1.9, .9], [1.2, 2.0]], tasP: D => [[D.xF + 5.5, 25.9], [D.xF + 5.0, 28.2]],
+    pan: { x: D => D.xF + 7.2, z0: 18.8, y: -1.6, murs: B => autour([-8.20, 6.30], B.z - 17.05), bas: -2.2, k: .667, tient: it => it.p.key === 'fondW2' && it.p.z > 15, degage: D => [D.xF + 8.1, 25.5, 4.6] }, ouvrages: [...EGLISE, 'fa-fond'], date: an(1196, 1199, .4, .8),
+    avant: () => 'Un an plus tôt, c’était un trou de Perrin. Aujourd’hui, c’est une fosse, longue comme la façade, et presque pleine. Il reste un pan à remplir avant d’y poser une porte.',
+    monde(R) { const s = R.s; R.S.atelier('puits', 'loge', 'forge', 'verrerie'); finis(R, EGLISE); s.flags.sacre = 2; s.flags.vieille = [0, 0]; for (const f of ['mur', 'bouche', 'portes']) delete s.flags[f]; s.flags.maison = s.choix.long ? 0 : 1; s.qui = 'colin'; s.cour = .5; s.grue = false; R.S.gens({ tailleurs: 1, sculpteurs: 0, charpentiers: 0, forgerons: 1, verriers: 0, manoeuvres: 0 }); R.S.reserve({ pierre: .3, bois: 0, chaux: .2, fer: .1, plomb: .05, verre: .05, taille: .2 }); },
+    place(R) { const w = R.M.plan.D.xF; vitrer(R); R.Ma.pose(w + 7.5, 26.1, [w + 7.2, 20.6]); R.qui('perrin', 'perrin2').pose(w + 5.1, 20.7, [w + 7.2, 20.8]); R.qui('jehanne').pose(w + 6.0, 24.6, [w + 7.5, 26.1]); },
     async debut(R) { await R.dits(['perrin', 'Mon dernier trou, Colin. Je l’ai fait beau. Dommage de le reboucher.'], ['jehanne', 'Moi, je compte les pierres. Une sur deux, sinon je m’embrouille.']); },
     mots: { 3: ['jehanne', 'Ça fait vingt ! Ou quarante !'] },
     aides: [

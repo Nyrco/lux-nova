@@ -2,9 +2,10 @@ import { Tas, Trace } from './objets.js';
 import { Fouille, LOT, terrain } from './fouille.js';
 import { Echoppe } from './echoppe.js';
 import { marcher } from './gestes.js';
-import { FOSSE, NMOTTES } from '../world/terre.js';
+import { FOSSE, NMOTTES, auBord } from '../world/terre.js';
+import { PAN, autour } from './lits.js';
 import { equarrir, cheviller, plomber, voussoyer } from './metiers.js';
-import { assise, auFond, banc, enHaut, finis, elever, fonder, gacheur, acote, porteur, surCintre, taille, leve, pose, interieur, auPied } from './chaine.js';
+import { assise, banc, enHaut, finis, elever, fonder, gacheur, acote, porteur, surCintre, taille, leve, pose, interieur, auPied } from './chaine.js';
 import { SUITE } from './travaux2.js';
 import { GND } from '../world/terrain.js';
 import { clamp, lerp } from '../core/util.js';
@@ -43,11 +44,11 @@ export const TRAVAUX = {
   },
   // ── La chapelle de la pointe : le pied des murs ────────────────────────────
   socle: fonder({
-    id: 'cx-fond', n: 36, lot: 6, ouvrages: POINTE, A: [38.4, 4.4], tasP: [[38.2, -3.0], [37.9, -.4]], date: k => [1163, lerp(.33, .35, k)], tableau: () => [36.0, 1.6, PI / 2],
-    bord: T => { const q = auFond(T.R, 'cx-fond', [43, 0]); return { x: FOSSE.x0, z: clamp(q ? q.z : 0, -2.4, 2.4), y: q ? q.y : -1.9, a: -PI / 2 }; },
-    avant: () => 'Le gravier est à nu. On n’y pose pas un mur tout sec : il faut d’abord remplir la fosse. Un lit de mortier, un lit de pierres, jusqu’en haut.',
+    id: 'cx-fond', n: 36, lot: 6, ouvrages: POINTE, A: [38.4, 4.4],
+    pan: { B: { x: FOSSE.x0, z: 0, a: -PI / 2 }, y: -1.6, murs: () => [...autour([-3.91, 3.91], 1.89, 0).slice(0, 2), [-3.1, -PAN.L / 2, 1.89, 4.79], [PAN.L / 2, 3.1, 1.89, 4.79], [-PAN.L / 2, PAN.L / 2, PAN.P, 4.79]], bas: -1.98, k: 0, tient: () => true, dedans: auBord }, tasP: [[38.2, -3.0], [37.9, -.4]], date: k => [1163, lerp(.33, .35, k)], tableau: () => [36.0, 1.6, PI / 2],
+    avant: () => 'Le gravier est à nu. On n’y pose pas un mur tout sec : les maçons remplissent d’abord la fosse. Ils vous gardent un pan, au bord : un seau de mortier, trois pierres, et on recommence.',
     monde(R) { R.M.jourFixe = null; R.S.atelier('puits'); R.S.gens({ manoeuvres: 0 }); R.S.reserve({ pierre: .05, bois: .03, chaux: .08 }); R.s.cour = .08; terrain(R, 1); },
-    place(R) { R.Ma.pose(39.0, 1.4, [44, 0]); R.qui('oudart').pose(40.6, 2.9, [39.0, 1.4]); R.qui('perrin').pose(40.7, -2.6, [39.0, 1.4]); },
+    place(R) { R.Ma.pose(39.0, 1.4, [44, 0]); R.qui('oudart').pose(41.2, 3.1, [39.0, 1.4]); R.qui('perrin').pose(40.7, -2.6, [39.0, 1.4]); },
     async debut(R) { await R.dits(['oudart', 'Un lit de mortier, un lit de pierres. C’est tout ce qui tiendra la chapelle debout.'], ['perrin', 'Et le chœur, derrière. Alors ne lésinez pas, maître.']); },
     aides: [
       { id: 'baudouin', j: 0, dit: 'Baudouin. Je gâche le mortier et je chante faux. Les deux vont ensemble.', oui: 'Trois de sable, un de chaux !' },
@@ -71,11 +72,12 @@ export const TRAVAUX = {
   }),
   // ── Les fondations ─────────────────────────────────────────────────────────
   fondations: fonder({
-    id: 'ch-fond', n: 27, lot: 3, x: [7.5, 38], ref: [22, 17], filtre: i => i.p.z > 2.5 || i.p.x > 38, A: [25.2, 25.6], tasP: [[37.5, 19.4], [32.3, 18.5], [19.9, 18.5], [13.4, 18.5]], date: k => [1163, lerp(.72, .83, k)],
-    avant: () => 'La première pierre est posée. Il reste à remplir la fosse : un lit de mortier, un lit de pierres, jusqu’en haut.',
+    id: 'ch-fond', n: 54, lot: 6, A: [24.5, 19.9], tas: [[1.9, .9], [1.2, 2.0]], tasP: [[20.2, 19.3], [19.7, 21.6]], date: k => [1163, lerp(.72, .83, k)],
+    pan: { x: 21.9, z0: 13, y: -1.9, murs: B => autour([-3.13, 3.12], B.z - 11.2), bas: -2.2, k: .667, tient: it => it.p.key === 'fondB' && it.p.z > 0 && abs(it.p.x - 21.9) < 1, degage: [22.5, 21.1, 3] },
+    avant: () => 'La première pierre est posée. Depuis, trente hommes remplissent la fosse. Il reste un pan, sous vos pieds : un seau de mortier, trois pierres, et on recommence.',
     monde(R) { R.s.prof ??= 1; R.S.atelier('puits'); R.S.gens({ manoeuvres: 0 }); R.S.reserve({ pierre: .05, bois: .03, chaux: .10 }); R.s.cour = .10; },
-    place(R) { R.Ma.pose(22.8, 27.4, [25, 14]); R.qui('oudart').pose(21.9, 24.2, [22.8, 27.4]); R.qui('perrin').pose(23.4, 23.6, [22.8, 27.4]); },
-    async debut(R) { await R.dits(['oudart', 'Un lit de mortier, un lit de pierres. Et on recommence jusqu’à la Toussaint.'], ['perrin', 'Visez bien, maître. En bas, c’est moi qui range.']); },
+    place(R) { R.Ma.pose(22.2, 19.4, [21.9, 14]); R.qui('oudart').pose(20.7, 17.9, [22.2, 19.4]); R.qui('perrin').pose(19.8, 14.1, [21.9, 14.2]); },
+    async debut(R) { await R.dits(['oudart', 'Un lit de mortier, un lit de pierres. Et on recommence jusqu’à la Toussaint.'], ['perrin', 'Une pierre, une place. Visez bien, maître : je n’ai pas envie de redescendre.']); },
     aides: [
       { id: 'baudouin', j: 0, dit: 'Baudouin. J’ai appris une autre chanson. Je la chante faux aussi.', oui: 'Trois de sable, un de chaux !' },
       { id: 'herve', j: 2, dit: 'Hervé. La chapelle était petite, ça ouvre l’appétit. Vous avez plus gros ?', oui: 'J’en prends trois ?' },
