@@ -2,7 +2,7 @@ import { autour } from './lits.js';
 import { Tas } from './objets.js';
 import { cheviller, claveler, daller, equarrir, sculpter } from './metiers.js';
 import { couper, morceau, sceller, sertir } from './metiers2.js';
-import { acote, elever, finis, fonder, gacheur, interieur, leve, porteur, pose, surCintre, taille } from './chaine.js';
+import { CULEE, acote, elever, finis, fonder, gacheur, interieur, leve, porteur, pose, surCintre, taille } from './chaine.js';
 import { famille, vitrer } from './vitrail.js';
 import { GND } from '../world/terrain.js';
 import { lerp } from '../core/util.js';
@@ -46,7 +46,7 @@ export const SUITE = {
 
   // ── Les vitraux en place ───────────────────────────────────────────────────
   vitraux: elever({
-    n: 6, gages: 1.5, L: [['ch-ver', 0, 1]], ref: [21.9, 12], P: [21.9, 9.2, PI, 8.2], cherche: surCintre, places: [[21.875, 4.35, 12.46, 0, -1], [28.125, 4.35, 12.46, 0, -1], [21.875, 5.2, 12.46, 0, -1], [28.125, 5.2, 12.46, 0, -1]], ouvrages: [...CHOEUR, 'ch-ver'], date: k => [1183, lerp(.24, .33, k)],
+    n: 6, gages: 1.5, L: [['ch-ver', 0, 1]], ref: [21.9, 12], P: [21.9, 9.2, PI, 8.2], mat: 'matH', cherche: surCintre, places: [[21.875, 4.35, 12.46, 0, -1], [28.125, 4.35, 12.46, 0, -1], [21.875, 5.2, 12.46, 0, -1], [28.125, 5.2, 12.46, 0, -1]], ouvrages: [...CHOEUR, 'ch-ver'], date: k => [1183, lerp(.24, .33, k)],
     avant: () => 'On tend des toiles devant chaque fenêtre. Derrière, on monte le verre. Personne ne doit rien voir avant la Pentecôte. Même pas vous.',
     monde(R) { R.S.atelier('puits', 'loge', 'forge', 'verrerie'); finis(R, CHOEUR); delete R.s.works['ch-sol']; R.S.reserve({ pierre: .2, bois: .1, chaux: .15, fer: .2, plomb: .4, verre: .6, taille: .1 }); },
     place(R, T) { interieur(R); vitrer(R, { eveque: false, voile: 1 }); T.pile = [11.6, 1.4]; R.chose('caisseV').pose(12.1, 0, 1.4, PI / 2); for (let i = 0; i < 3; i++) R.suit(famille(R.M, i & 1)).pose(11.62 - i * .06, .375, 1.4, -PI / 2, -.17); R.Ma.pose(8.2, .5, [14, 3]); R.qui('heloise').pose(10.4, 2.2, [8.2, .5]); R.qui('colin', 'colin2').pose(18.6, 7.2, [12, 2]); },
@@ -103,7 +103,7 @@ export const SUITE = {
   // ── La nef ─────────────────────────────────────────────────────────────────
   nef: elever({
     n: 30, lot: 3, gages: 2, L: [['n1-murs', .345, .47, 3], ['n1-murs', .47, 1, 1], ['n1-haut', .16, .86, 5]], loin: [['tr-haut', .35, 1, 0, .4], ['tr-char', 0, 1, .4, .7], ['tr-vout', 0, 1, .6, 1], ['n2-fond', 0, 1, 0, .15], ['n2-murs', 0, 1, .15, .7], ['n1-vbas', 0, 1, .25, .5, { strike: 0 }], ['n1-trib', 0, 1, .3, .5], ['n2-vbas', 0, 1, .55, .85, { strike: 0 }], ['n2-trib', 0, 1, .7, .9], ['n2-haut', 0, .8, .8, 1]],
-    ref: [-15.6, 14.4], filtre: i => (/aisleWall|tri|cle/.test(i.p.key)) && i.p.z > 0, P: (T, q) => q.q.z > 12 ? null : [-15.6, 16.3, 0, 18.8], W: [-8.2, 23.4], ouvrages: EGLISE, date: an(1190, 1196),
+    ref: [-15.6, 14.4], filtre: i => (/aisleWall|tri|cle/.test(i.p.key)) && i.p.z > 0, col: q => q.z > 12 || q.z < 10 /* le bas-côté se monte du dehors */, P: (T, q) => q.q.z > 12 ? null : CULEE(-12.5), W: [-8.2, 23.4], ouvrages: EGLISE, date: an(1190, 1196),
     avant: () => 'Un bas-côté, puis l’autre. Une travée, puis la suivante. On ne compte plus les gens sur le chantier. Eux, ils se comptent tous les samedis, devant la bourse.',
     monde(R) { const s = R.s; R.S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, [...NEUF, 'tr-fond', 'tr-murs', 'n1-fond']); s.flags.sacre = 2; s.flags.maison = s.choix.long ? 0 : 1; s.flags.vieille = [0, 0]; s.flags.mur = 1; s.flags.bouche = 0; R.S.gens({ tailleurs: 4, charpentiers: 2, forgerons: 1, manoeuvres: 4 }); R.S.reserve({ pierre: .3, bois: .4, chaux: .35, fer: .3, plomb: .3, verre: .1, taille: .4 }); },
     place(R, T) { vitrer(R); auge(R, T, -21.4, 23.2); R.Ma.pose(-15.4, 27.2, [-15, 14]); R.qui('perrin').pose(-13.2, 25.8, [-15.4, 27.2]); R.qui('colin', 'colin3').pose(-17.6, 25.2, [-15.4, 27.2]); },
@@ -195,7 +195,7 @@ export const SUITE = {
   }),
   /** La cage de chêne où pendront les cloches. */
   beffroi: elever({
-    n: 6, gages: 3, L: [['cloches', .26, 1]], cherche: acote, dir: [0, 1], recul: .95, oeilH: .62, ref: D => [D.xF + 6, 14], filtre: i => /beffroi2/.test(i.p.key), P: T => [T.R.M.plan.D.xF + 6.25, 22.8, 0, 44], W: D => [D.xF + 14.0, 25.0], B: D => [D.xF + .8, 27.2, .1], B2: D => [D.xF - 3.6, 27.8, .05], tronc: 1, ouvrages: [...EGLISE, 'fa-fond', 'fa-port', 'fa-rose', 'fa-ver', 'fa-sol', 'fa-tourN', 'fa-tourS', 'cloches'], date: an(1218, 1219, .72, .95, 1),
+    n: 6, gages: 3, L: [['cloches', .26, 1]], cherche: acote, dir: [0, 1], recul: .95, oeilH: .62, ref: D => [D.xF + 6, 14], filtre: i => /beffroi2/.test(i.p.key), P: T => [T.R.M.plan.D.xF + 6.25, 21.5, 0, 42.1] /* debout sur le rebord de la tour, au pied du beffroi */, W: D => [D.xF + 14.0, 25.0], B: D => [D.xF + .8, 27.2, .1], B2: D => [D.xF - 3.6, 27.8, .05], tronc: 1, ouvrages: [...EGLISE, 'fa-fond', 'fa-port', 'fa-rose', 'fa-ver', 'fa-sol', 'fa-tourN', 'fa-tourS', 'cloches'], date: an(1218, 1219, .72, .95, 1),
     avant: () => 'Une tour ne porte pas une cloche. Elle porte une cage de chêne, et la cage porte la cloche. Sinon, au premier coup, tout le monde redescend.',
     monde(R) { ouest(R); finis(R, ['fa-port', 'fa-rose', 'fa-ver', 'fa-sol', 'fa-tourN', 'fa-tourS']); }, place(R, T) { const w = R.M.plan.D.xF; vitrer(R); for (const [x, z, a] of [[3.6, 29.4, .08], [3.9, 30.0, .02]]) R.chose('bille').sol(w + x, z, a, .15); R.Ma.pose(w + 6.6, 29.4, [w + 6, 20]); R.qui('mahaut', 'mahaut2').pose(w + 4.6, 27.0, [w + 6.6, 29.4]); R.qui('jehanne', 'jehanne3').pose(w + 8.8, 27.4, [w + 6.6, 29.4]); },
     async debut(R) { await R.dits(['mahaut', 'Du chêne, des chevilles, et pas un clou. Le fer chante faux quand la cloche sonne.'], ['jehanne', 'Et le bois ?'], ['mahaut', 'Le bois écoute.']); },

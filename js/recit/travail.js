@@ -49,7 +49,7 @@ export class Travail {
   constructor(R, id, D) {
     this.R = R; this.id = id; this.D = D; this.N = D.n; const s = R.s; let t = s.travail; if (!t || t.id !== id) t = s.travail = { id, f: D.etapes.map(() => 0), eq: [], moi: D.etapes.map(() => 0), vus: [] };
     const L = this.lot = D.lot || 1; if (t.l !== L) { /* une partie d'avant les petits gestes comptait par lots entiers */ if (id !== 'fosse') for (const k of ['f', 'moi']) t[k] = t[k].map(v => min(D.n, Math.round(v / (t.l || 1)) * L)); t.l = L; }
-    this.suite = 1; /* d'un geste au suivant, la tablette ne bouge pas */ this.t = t; this.d = t.f.slice(); this.st = D.etapes.map(() => []); this.eq = []; this.tc = 0; this.main = null; this.att = 0; this.fini = false;
+    this.suite = 1; /* d'un geste au suivant, la tablette ne bouge pas */ this.t = t; this.d = t.f.slice(); this.st = D.etapes.map(() => []); this.eq = []; this.tc = 0; this.main = null; this.att = 0; this.fini = this.n >= this.N; /* quitté juste après la dernière pierre : en revenant, l'ouvrage est fini */
   }
   /** Ce que vaut une étape : le chapitre paie mieux un maître qui a bâti. */
   gage(e) { return gage(this.D, e); }

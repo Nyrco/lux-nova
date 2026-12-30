@@ -5,7 +5,7 @@ import { marcher } from './gestes.js';
 import { FOSSE, NMOTTES, auBord } from '../world/terre.js';
 import { PAR, PIED, autour } from './lits.js';
 import { equarrir, cheviller, plomber, voussoyer } from './metiers.js';
-import { assise, banc, enHaut, finis, elever, fonder, gacheur, acote, porteur, surCintre, taille, leve, pose, interieur, auPied } from './chaine.js';
+import { CULEE, assise, banc, enHaut, finis, elever, fonder, gacheur, acote, porteur, surCintre, taille, leve, pose, interieur, auPied } from './chaine.js';
 import { SUITE } from './travaux2.js';
 import { GND } from '../world/terrain.js';
 import { clamp, lerp } from '../core/util.js';
@@ -60,9 +60,9 @@ export const TRAVAUX = {
   }),
   // ── La chapelle de la pointe : les murs ────────────────────────────────────
   pointe: elever({
-    n: 24, lot: 3, L: [['cx-murs', .02, .80]], ref: [46, 4.4], filtre: i => /chapel/.test(i.p.key), col: q => q.z > 1.2, B: [42.6, 9.4, .1], B2: [46.4, 10.0, -.1], ouvrages: POINTE, date: k => [1163, lerp(.36, .46, k)],
+    n: 24, lot: 3, L: [['cx-murs', 0, .80]], ref: [46, 4.4], filtre: i => /chapel/.test(i.p.key), col: q => q.z > 1.2, B: [42.6, 9.4, .1], B2: [46.4, 10.0, -.1], ouvrages: POINTE, date: k => [1163, lerp(.36, .46, k)],
     avant: () => 'Le mortier a pris. On a remis la terre autour des pierres, et on l’a damée. Les murs, eux, viennent du vieux cloître : leurs pierres ont déjà porté un toit, elles en porteront un autre. Il reste à les retailler, à les lever, à les poser.',
-    monde(R) { R.S.atelier('puits'); finis(R, ['cx-fond']); R.S.reserve({ pierre: .08, bois: .10, chaux: .10 }); R.s.cour = .10; },
+    monde(R) { R.S.atelier('puits'); finis(R, ['cx-fond']); R.S.reserve({ pierre: .08, bois: .10, chaux: .10 }); R.s.cour = .10; terrain(R, 2); },
     place(R) { R.chose('tasP').sol(40.0, 8.2, .3); R.Ma.pose(43.6, 12.4, [44.6, 3]); R.qui('oudart').pose(45.4, 11.6, [43.6, 12.4]); R.qui('colin').pose(41.8, 11.0, [43.6, 12.4]); },
     async debut(R) { await R.dits(['oudart', 'Le haut du mur est au bout d’une corde. Et la corde, c’est vous.'], ['colin', 'Moi, je compte les pierres. J’en suis à une.']); },
     mots: { 3: ['colin', 'Trois ! Ou quatre. Celle-là compte double.'], 6: ['oudart', 'On voit déjà les fenêtres. Enfin, l’air entre les pierres.'] },
@@ -152,7 +152,7 @@ export const TRAVAUX = {
 
   // ── Tribunes et murs hauts ─────────────────────────────────────────────────
   tribunes: elever({
-    n: 30, lot: 3, L: [['ch-trib', .128, 1, 4, { eq: 0 }], ['ch-haut', 0, .985, 6, { eq: 0 }]], ref: [20, 16], filtre: i => i.p.z > 0 && i.p.x > 6, P: (T, q) => q.q.z > 12 ? null : [15.6, 16.3, 0, 18.8], W: [28.6, 21.4], B: [21.4, 23.0, .1], B2: [17.6, 23.8, .1], date: k => [1177 + floor(k * .99), .46 + k * .3], ouvrages: ['ch-fond', 'ch-murs', 'ch-vbas', 'ch-trib', 'ch-haut'],
+    n: 30, lot: 3, L: [['ch-trib', .128, 1, 4, { eq: 0 }], ['ch-haut', 0, .985, 6, { eq: 0 }]], ref: [20, 16], filtre: i => i.p.z > 0 && i.p.x > 6, P: (T, q) => q.q.z > 12 ? null : CULEE(12.5), W: [28.6, 21.4], B: [21.4, 23.0, .1], B2: [17.6, 23.8, .1], date: k => [1177 + floor(k * .99), .46 + k * .3], ouvrages: ['ch-fond', 'ch-murs', 'ch-vbas', 'ch-trib', 'ch-haut'],
     avant: () => 'Au-dessus des voûtes basses, on élève les tribunes. Et par-dessus les tribunes, les grands murs, avec leurs fenêtres. À la fin, il n’y aura plus rien au-dessus de vous.',
     monde(R) { R.S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, ['ch-fond', 'ch-murs', 'ch-vbas']); R.S.reserve({ pierre: .1, bois: .4, chaux: .25, fer: .3, taille: .3 }); },
     place(R, T) { R.chose('tasP').sol(23.6, 25.0, .2); R.Ma.pose(24.4, 26.6, [24, 14]); R.qui('renaud').pose(26.4, 24.4, [24.4, 26.6]); R.qui('colin', 'colin2').pose(23.0, 21.0, [24.4, 26.6]); },
@@ -168,7 +168,7 @@ export const TRAVAUX = {
 
   // ── La charpente ───────────────────────────────────────────────────────────
   charpente: elever({
-    n: 8, L: [['ch-char', .095, .235]], cherche: acote, dir: [0, 1], ref: [16, 8], filtre: i => /trib/.test(i.p.key) && i.p.z > 0, decale: () => [0, -.75, 2.0], ouvrages: [...HAUT, 'ch-char'], P: [14.2, 16.3, 0, 18.8], W: [22.6, 21.6], B: [17.6, 25.2, .1], B2: [13.4, 25.8, .05], tronc: 1, date: k => [1178, .82 + k * .17],
+    n: 8, L: [['ch-char', .095, .235]], cherche: acote, dir: [0, 1], ref: [16, 8], filtre: i => /trib/.test(i.p.key) && i.p.z > 0, decale: () => [0, -.75, 2.0], ouvrages: [...HAUT, 'ch-char'], P: CULEE(12.5), W: [22.6, 21.6], B: [17.6, 25.2, .1], B2: [13.4, 25.8, .05], tronc: 1, date: k => [1178, .82 + k * .17],
     async fait(R) { delete R.s.works['ch-vout']; },
     avant: R => (R.s.choix.toit ? 'Renaud a démonté ses pierres mouillées sans dire un mot. ' : '') + 'Mahaut a couché une forêt pendant l’hiver. Ses chênes arrivent un par un, ronds et pleins de mousse. Il faut qu’ils deviennent un toit.',
     monde(R) { R.S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, HAUT); R.S.reserve({ pierre: .1, bois: .6, chaux: .2, fer: .3, taille: .2 }); },
@@ -188,7 +188,7 @@ export const TRAVAUX = {
 
   // ── Le plomb ───────────────────────────────────────────────────────────────
   plomb: elever({
-    n: 21, lot: 3, L: [['ch-char', .505, 1]], cherche: acote, dir: [0, 1], ref: [16, 9], filtre: i => /tribLead|RoofL/.test(i.p.key) && (i.p.z > 0 || /Roof/.test(i.p.key)), decale: i => /trib/.test(i.p.key) ? [0, -.62, 2.0] : null, ouvrages: [...HAUT, 'ch-char'], P: [14.2, 16.3, 0, 18.8], W: [22.6, 21.6], date: k => [1179, .55 + k * .4],
+    n: 21, lot: 3, L: [['ch-char', .505, 1]], cherche: acote, dir: [0, 1], ref: [16, 9], filtre: i => /tribLead|RoofL/.test(i.p.key) && (i.p.z > 0 || /Roof/.test(i.p.key)), decale: i => /trib/.test(i.p.key) ? [0, -.62, 2.0] : null, ouvrages: [...HAUT, 'ch-char'], P: CULEE(12.5), W: [22.6, 21.6], date: k => [1179, .55 + k * .4],
     avant: () => 'Le plomb est venu d’Angleterre par la rivière. Une feuille pèse autant qu’un moine. Mahaut dit qu’elles sont plus faciles à plier.',
     monde(R) { R.S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, HAUT); R.S.reserve({ pierre: .1, bois: .3, chaux: .2, fer: .3, plomb: .4, taille: .2 }); },
     place(R, T) { T.tas = [27.0, 25.0]; for (let i = 0; i < 5; i++) R.chose('feuilleP').pose(T.tas[0] + .02 * (i % 2), R.M.C.ground(...T.tas) + .02 + i * .05, T.tas[1], .05 * (i % 3)); R.chose('treteau').sol(T.tas[0] + 1.5, T.tas[1], .4, 0); R.Ma.pose(24.0, 27.4, [24, 14]); R.qui('mahaut').pose(25.2, 24.6, [24.0, 27.4]); R.qui('colin', 'colin2').pose(22.6, 24.0, [24.0, 27.4]); },

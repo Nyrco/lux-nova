@@ -40,7 +40,8 @@ const DANS = { panier: { c: [1, 1, 1], o: [0, 0, 0], h: .175, r: .80, bord: .25,
 const comble = k => gC[k] ||= (() => { const g = combleGeo(), P = g.attributes.position, d = DANS[k]; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) * d.c[0] + d.o[0], P.getY(i) * d.c[1] + d.o[1], P.getZ(i) * d.c[2] + d.o[2]); g.computeBoundingSphere(); g.computeBoundingBox(); return g; })();
 
 /** Remet la terre comme on l'a laissée. */
-export function terrain(R, plein = 0) { const f = R.s.fosse, t = R.suit(new Terre(R.M, plein ? '9'.repeat(999) : f?.l || '', plein ? NMOTTES : f?.v || 0)); R.terre = t; R.chaque(dt => t.maj(min(dt, .05))); return t; }
+/** plein : la fosse est finie de creuser (1), ou la terre y est remise (2). */
+export function terrain(R, plein = 0) { const f = R.s.fosse, t = R.suit(new Terre(R.M, plein > 1 ? '' : plein ? '9'.repeat(999) : f?.l || '', plein > 1 ? 0 : plein ? NMOTTES : f?.v || 0)); if (plein > 1) t.remet(); R.terre = t; R.chaque(dt => t.maj(min(dt, .05))); return t; }
 
 const PELLE = l => ({ d: { g: [0, 1.12, 0], ax: [1, 0, 0], dn: [.1, -.35, 1] }, g: { g: [0, lerp(.80, .56, l), 0], ax: [0, 1, 0], gl: 1.0 - lerp(.80, .56, l) /* elle remonte le manche quand on va loin */ } });
 /** La bêche en main, et la motte qu'elle porte. */

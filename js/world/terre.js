@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { litMaterial } from '../gfx/pipeline.js';
 import { T as TX, S as SAISON } from '../gfx/materials.js';
 import { Mason, frame } from '../arch/builder.js';
-import { clamp, lerp, rng, noise2 } from '../core/util.js';
+import { clamp, lerp, rng, noise2, smooth } from '../core/util.js';
 import { DIG, GND } from './terrain.js';
 import { Pool, VERT as V_LOT, VFREE } from './pool.js';
 import { WM } from './works.js';
@@ -166,6 +166,8 @@ export class Terre {
     const w = this.R[m * 2 + 1]; return w > 0 && r > 0 ? min(y, -r * w) : y;
   }
   fosse(j0, j1, i0, i1) { const r = this.bas; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.h[j * this.nx + i] = this.creux(i, j, r); this.touche(j0, j1); }
+  /** La terre est remise dans la fosse et damée : elle affleure, un peu bombée, sans un brin d'herbe. */
+  remet() { const nx = this.nx, h = this.h; for (let m = 0; m < this.jp * nx; m++) { const i = m % nx, j = (m - i) / nx, a = max(this.R[m * 2], this.R[m * 2 + 1] > .02 ? 1 : 0); h[m] = a > 0 ? smooth(0, 1, a) * (.036 + noise2(i * .16, j * .16) * .008 + noise2(i * .7, j * .7) * .004) : 0; } this.touche(0, this.jp - 1); this.maj(0); }
   /** Rayon du tas, au sol, et sa hauteur. */
   get tas() { const v = (this.V + this.bosses.reduce((s, b) => s + b.v * (1 - b.r), 0)) * MOTTE * F.foison, H = cbrt(3 * v * F.pente * F.pente / PI); return { H, R: H / F.pente }; }
   /** Le tas : un cône arrondi qui grandit avec ce qu'on y verse, et une bosse là où la terre vient de tomber. */
