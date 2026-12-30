@@ -36,12 +36,14 @@ void main(){vec4 w=modelMatrix*vec4(position,1.);
  vP=w.xyz;vN=mat3(modelMatrix)*normal.xyz;vE=aEdge*4.;vI=aInfo;vO=aInfo.z/255.;vI.x=aInfo.x/255.;vA=2.;vS=.37;
 #endif
  gl_Position=projectionMatrix*viewMatrix*w;}`;
-let mPool = null, mFree = null, mPierre = null, mVieille = null;
+let mPool = null, mFree = null, mPierre = null, mVieille = null, mMain = null;
 export const poolCraft = () => mPool ||= craftMaterial({ vert: VERT });
 /** Matériau pour pièces orientées librement (grues, cordages, roues). */
 export const freeCraft = () => mFree ||= craftMaterial({ vert: VFREE, objet: 1 });
 /** Même liberté pour la pierre appareillée : pans de mur qui tombent, sculptures descendues. */
 export const freeStone = () => mPierre ||= stoneMaterial({ vert: VPIERRE });
+/** La pierre qu'on a en main, avant qu'elle n'entre dans le mur : même grain et même teinte que là-bas. */
+export const pierreMain = graine => { mMain ||= stoneMaterial({ vert: VPIERRE.replace('vA=2.;vS=.37;', 'vA=.002;vS=uGr;').replace('in vec3 position;', 'uniform float uGr;in vec3 position;'), uniforms: { uGr: { value: .37 } } }); mMain.uniforms.uGr.value = graine; return mMain; };
 /** Pierre de trois cents ans : crasse, lichen, et un reste de couleur. */
 export const vieillePierre = () => mVieille ||= stoneMaterial({ vert: VPIERRE, uniforms: { uUsure: { value: .9 }, uPaint: { value: .30 } } });
 

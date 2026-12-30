@@ -16,6 +16,8 @@ export function buildPlan(params = {}, art = { sujet: null }) {
   const end = () => { let t1 = 0; for (const p of seq) t1 = Math.max(t1, p.w + p.d); for (const p of seq) { p.a = p.w / t1; p.b = (p.w + p.d) / t1; } };
   const k18 = 2 * Math.tan(PI / 10), Lh = D.hCh + .65 * k18, Lc = D.hCh + .45 * k18; // les murs du rond-point se rejoignent sur l'arête extérieure
   const at = (ang, r, xc = D.xC) => ({ x: xc + r * cos(ang), z: r * sin(ang), ang: facing(-cos(ang), -sin(ang)) }); // chevet, +z local vers le centre
+  /** On retient chacune de ses pierres : elle se pose à la main, une par une (js/recit/pierres.js). */
+  const suivi = f => () => { const a = Mason.suivi; Mason.suivi = true; try { return f(); } finally { Mason.suivi = a; } };
   const N = 0, S = PI, sides = [[-1, N], [1, S]];
 
   // Travées droites : i = numéro à partir de la croisée, xm = milieu
@@ -56,7 +58,7 @@ export function buildPlan(params = {}, art = { sujet: null }) {
   // ── La chapelle de la pointe ───────────────────────────────────────────────
   // Le premier bâtiment du chantier : la chapelle d'axe, à l'est. Elle se bâtit seule, avant tout le reste, et le chœur viendra s'y appuyer.
   { const q = at(0, D.oR), r = at(0, D.oR + 1.9); begin('cx-fond'); put('fondXO', () => foundation(D.oCh + .1, 1.7, 0, CX.prof + .9), q.x, q.z, q.ang, 0, 1.4, { enfoui: true }); put('fondXK', () => foundation(6.2, 3.7, 0, CX.prof + .9), r.x, r.z, r.ang, .4, 1.6, { enfoui: true }); end();
-    begin('cx-murs'); put('ambWall', () => P.ambWall(D), q.x, q.z, q.ang, 0, 2.6, { sc: 'ambWallG' }); put('chapel', () => P.chapel(D), q.x, q.z, q.ang, .2, 3.2); end();
+    begin('cx-murs'); put('ambWallX', suivi(() => P.ambWall(D, { gros: true })), q.x, q.z, q.ang, 0, 2.6, { sc: 'ambWallG' }); put('chapelX', suivi(() => P.chapel(D, { gros: true })), q.x, q.z, q.ang, .2, 3.2, { sc: 'chapel' }); end();
     begin('cx-sol'); put('autelC', () => Floor.chapelAltar(), q.x, q.z, q.ang, 0, .7); put('parure_vierge', () => Floor.chapelOr('vierge'), q.x, q.z, q.ang, .8, .4, { mat: 'craft' }); put('vierge', () => Floor.vierge(), q.x, q.z, q.ang, 1, .2); end(); }
 
   // ── Transept ───────────────────────────────────────────────────────────────

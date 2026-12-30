@@ -18,8 +18,8 @@ function etat(R, B, L, k) { const o = B.b; B.b = R.chose(L[k]).pose(B.x, o ? o.y
 function neuf(R, B, L, y, dx = -.9) { etat(R, B, L, 0); const b = B.b, c = cos(B.a), s = sin(B.a); R.anime(.24, k => { if (B.b !== b || b.mort) return; const e = 1 - k; b.pose(B.x + c * dx * e, y - .42 * e + .30 * sin(k * PI), B.z - s * dx * e, (B.s ?? B.a) + .5 * e); }).catch(() => { }); }
 
 /** Taille une pierre au ciseau, bout par bout. fini : ce qu'elle devient (bloc, ou claveau à feuilles). */
-export async function* tailler(R, T, j, { fini = 'bloc', D = .40 } = {}) {
-  const M = R.M, m = R.Ma, B = T.B, L = ETATS[fini], n = L.length, y = B.y + .13, q = await campe(R, B.x, y + .04, B.z, .92, { a: B.a, cotes: 1, h: 1.56 }), c = cos(q.a), s = sin(q.a), ab = B.a + (abs(ecart(q.a, B.a)) < 1 ? 0 : PI), cb = cos(ab), sb = sin(ab), HT = .30, X = fini === 'bloc' ? [.15, -.01, -.16] : [.10, .13, 0, -.13]; if (B.s !== ab) { B.s = ab; B.b?.pose(B.x, B.b.y, B.z, ab); }
+export async function* tailler(R, T, j, { fini = 'bloc', D = .40, L = ETATS[fini] } = {}) {
+  const M = R.M, m = R.Ma, B = T.B, n = L.length, y = B.y + .13, q = await campe(R, B.x, y + .04, B.z, .92, { a: B.a, cotes: 1, h: 1.56 }), c = cos(q.a), s = sin(q.a), ab = B.a + (abs(ecart(q.a, B.a)) < 1 ? 0 : PI), cb = cos(ab), sb = sin(ab), HT = .30, X = fini === 'bloc' ? [.15, -.01, -.16] : [.10, .13, 0, -.13]; if (B.s !== ab) { B.s = ab; B.b?.pose(B.x, B.b.y, B.z, ab); }
   const ci = R.chose('ciseau'), mt = R.chose('maillet'); let u = .42, r = 0, x = X[B.k || 0];
   const pied = () => { const z = fini === 'bloc' ? .150 : .125; return [B.x + cb * x + sb * z, y + .125 - r * .022, B.z - sb * x + cb * z]; };
   R.mainsScene = mains(() => { const p = pied(); ci.pose(p[0], p[1], p[2], q.a, .42, -.52); const e = ci.m.matrixWorld.elements, h = [p[0] + e[4] * HT, p[1] + e[5] * HT, p[2] + e[6] * HT]; return { d: brandit(mt, q, h, u), g: { g: [p[0] + e[4] * .17, p[1] + e[5] * .17, p[2] + e[6] * .17], ax: [e[4], e[5], e[6]], dn: [c * .8, -.1, -s * .8] } }; });
@@ -110,9 +110,9 @@ export async function* jeter(R, T, j) {
 }
 
 // ── Là-haut ──────────────────────────────────────────────────────────────────
-const TR = { d: { g: [0, .005, .075], ax: [0, 0, -1], dn: [-.55, -.75, -.2] } }, deux = (l, y = -.03, z = .02) => ({ ouv: 1, d: { g: [l, y, z], ax: [0, 0, 1], dn: [-1, .1, 0] }, g: { g: [-l, y, z], ax: [0, 0, 1], dn: [1, .1, 0] } });
+export const TR = { d: { g: [0, .005, .075], ax: [0, 0, -1], dn: [-.55, -.75, -.2] } }, deux = (l, y = -.03, z = .02) => ({ ouv: 1, d: { g: [l, y, z], ax: [0, 0, 1], dn: [-1, .1, 0] }, g: { g: [-l, y, z], ax: [0, 0, 1], dn: [1, .1, 0] } });
 /** Un lit de mortier frais, prêt à recevoir une pierre. */
-const litM = (R, w, h = .045, carre = 1) => R.suit(new Tas(R.M, { rx: w[0], rz: w[1], h, a: [.44, .34, .21], b: [.84, .81, .74], carre, part: .42, mele: .92, seed: 4 }));
+export const litM = (R, w, h = .045, carre = 1) => R.suit(new Tas(R.M, { rx: w[0], rz: w[1], h, a: [.44, .34, .21], b: [.84, .81, .74], carre, part: .42, mele: .92, seed: 4 }));
 
 /** Pose des pierres l'une à côté de l'autre, puis un rang par-dessus : la truelle étale, la pierre vient, un coup de maillet. Tout d'un même élan.
  *  q : l'endroit ({ f, oeil, rang }) ; place(i) → { x, y, rz } : la place de la i-ième pierre, si ce n'est pas le long d'un mur droit ; L : où l'on garde ce qu'on a posé. */

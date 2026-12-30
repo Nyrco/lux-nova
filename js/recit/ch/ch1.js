@@ -91,7 +91,7 @@ export default {
       Q.ui.passer(null); await Q.dits(['oudart', 'À vous le premier coup de bêche. C’est l’usage.']); await Q.attend(.5);
     },
     // ── La chapelle, et la vraie question ────────────────────────────────────
-    { travail: ['fosse', 'socle', 'pointe'], ouvrages: ['cx-fond', 'cx-murs', 'cx-sol'], avant: 'On pose le toit la veille de la Saint-Jean. Une porte, un autel, des fenêtres sans verre. C’est petit. C’est entier.', async joue(Q) {
+    { travail: ['fosse', 'socle', 'pointe'], ouvrages: ['cx-fond', 'cx-murs', 'cx-sol'], avant: 'On démonte les planches la veille de la Saint-Jean. Une porte, un autel, des fenêtres sans verre. C’est petit. C’est entier.', async joue(Q) {
       const S = Q.S, m = Q.Ma, o = Q.P.oudart, c = Q.P.colin, C = new Chandelles(Q), l = C.sol('autel', 45.05, 0, { y: 1.16, k: 0, f: 1.3 }); l.n = [-1, 0]; let r = 2; await Q.attend(1);
       await Q.dits(['oudart', 'Votre premier morceau de cathédrale, maître. Il manque juste le reste.', { montre: [44, 3.4, 0] }], ['colin', 'J’ai gardé la première chandelle pour vous. Je n’ai presque pas joué avec.']); Q.tait(); C.porte(true);
       await Q.agit([42.7, 1.1, .1], 'Ouvrir la porte', 'Ouvrez la porte de la chapelle.', { r: 2.2 }); Q.but(null); Q.J.son('grince'); await Q.anime(1.5, v => { Q.s.flags.pointe = 1.45 * v; }); Q.garde();

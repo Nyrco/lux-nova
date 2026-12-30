@@ -25,20 +25,23 @@ export class Mason {
   constructor(seed = 1) {
     this.r = rng(seed); this.pos = new Buf(Float32Array, 6e4); this.nor = new Buf(Int8Array, 8e4); this.edg = new Buf(Uint16Array, 8e4); this.ord = new Buf(Float32Array, 2e4); this.inf = new Buf(Uint8Array, 8e4);
     this.idx = [new Buf(Uint32Array, 6e4), new Buf(Uint32Array, 6e4), new Buf(Uint32Array, 6e4), new Buf(Uint32Array, 2e4), new Buf(Uint32Array, 3e3)];
-    this.nv = 0; this.t = 0; this.tmax = 0; this.o = 0; this.rn = 0; this.mat = 0; this.ao = 255; this.tint = 0; this.fin = 0; /* 1 : petite pièce, vue de tout près */ this.log = []; this.f = frame(0, 0, 0); this.stones = 0; this.vol = 0; this.panes = []; this.forms = [];
+    this.nv = 0; this.t = 0; this.tmax = 0; this.o = 0; this.rn = 0; this.mat = 0; this.ao = 255; this.tint = 0; this.fin = 0; /* 1 : petite pièce, vue de tout près */ this.log = []; this.f = frame(0, 0, 0); this.stones = 0; this.vol = 0; this.panes = []; this.forms = []; this.sid = Mason.suivi ? [] : null; this.loc = this.sid && []; this.lie = 0; /* 1 : ce relief est taillé dans la pierre d'à côté, il vient avec elle */
   }
+  /** Vrai : on retient la pierre de chaque sommet (sid) et l'encombrement de chaque pierre dans son propre repère (loc), pour poser le mur pierre par pierre (pierres.js). */
+  static suivi = false;
   /** Note l'emplacement d'une verrière : A = tracé de la baie, d = plan du vitrage dans le repère courant. */
   /** Vitrail. ext : feuillure opaque prise dans la maçonnerie, plus large que la réservation du mur. */
   pane(A, d, kind = 'lancette', y0 = A.y0 + .3, ext = .33) { this.panes.push({ A, d, kind, y0, ext, f: { ...this.f } }); }
   /** Commence une pierre posée à l'instant t. (x,y,z) sert au suivi des poseurs. */
   stone(t, mat = this.mat, log = null) { this.o = t; this.mat = mat; this.rn = (this.r() * 255) | 0; if (t > this.tmax) this.tmax = t; this.stones++; if (log) { const f = this.f; this.log.push(t, f.ox + f.sx * log[0] + f.dx * log[2], log[1] + f.oy, f.oz + f.sz * log[0] + f.dz * log[2]); } }
   v(s, y, d, ns, ny, nd, e0, e1, e2, e3) {
-    const f = this.f, p = this.pos, n = this.nor, e = this.edg, i = this.inf; p.need(3); n.need(4); e.need(4); i.need(4); this.ord.need(1);
+    const f = this.f, p = this.pos, n = this.nor, e = this.edg, i = this.inf; if (this.sid) this.note(s, y, d); p.need(3); n.need(4); e.need(4); i.need(4); this.ord.need(1);
     p.a[p.n++] = f.ox + f.sx * s + f.dx * d; p.a[p.n++] = f.oy + y; p.a[p.n++] = f.oz + f.sz * s + f.dz * d;
     const L = 127 / (Math.hypot(ns, ny, nd) || 1); n.a[n.n++] = (f.sx * ns + f.dx * nd) * L; n.a[n.n++] = ny * L; n.a[n.n++] = (f.sz * ns + f.dz * nd) * L; n.a[n.n++] = this.fin ? 127 : 0;
     const k = 65535 / EM; e.a[e.n++] = Math.min(65535, Math.max(0, e0 * k)); e.a[e.n++] = Math.min(65535, Math.max(0, e1 * k)); e.a[e.n++] = Math.min(65535, Math.max(0, e2 * k)); e.a[e.n++] = Math.min(65535, Math.max(0, e3 * k));
     this.ord.a[this.ord.n++] = this.o; i.a[i.n++] = this.rn; i.a[i.n++] = this.mat; i.a[i.n++] = this.ao; i.a[i.n++] = this.tint; return this.nv++;
   }
+  note(s, y, d) { const k = this.stones - 1; this.sid.push(k); const q = this.loc[k] ||= { s0: s, s1: s, y0: y, y1: y, d0: d, d1: d, f: { ...this.f }, m: this.mat, t: this.o, lie: this.lie }; if (s < q.s0) q.s0 = s; if (s > q.s1) q.s1 = s; if (y < q.y0) q.y0 = y; if (y > q.y1) q.y1 = y; if (d < q.d0) q.d0 = d; if (d > q.d1) q.d1 = d; }
   /** Oriente automatiquement le triangle selon la normale du premier sommet. */
   tri(a, b, c, g = 0) {
     const p = this.pos.a, n = this.nor.a, A = a * 3, B = b * 3, C = c * 3; const ux = p[B] - p[A], uy = p[B + 1] - p[A + 1], uz = p[B + 2] - p[A + 2], vx = p[C] - p[A], vy = p[C + 1] - p[A + 1], vz = p[C + 2] - p[A + 2];
@@ -75,8 +78,8 @@ export class Mason {
    * Mur en trois épaisseurs, appareillé assise par assise, percé d'ouvertures.
    * op : { half(y) -> demi-largeur à la hauteur y (0 hors de la baie), s, y0, y1, vis } ; vis : groupe des tableaux de la baie quand aucune moulure ne les couvre
    */
-  wall({ s0, s1, y0, y1, d0, d1, ops = [], ch = .36, sl = .8, t0 = this.t, t1 = this.t + 1, front = 0, back = 0, left = -1, right = -1, top = -1, bottom = -1, mat = MAT.ASHLAR, leaf = .3, cs = 7, joint = 0, batter = 0, coreMat = MAT.RUBBLE, clip = null }) {
-    const C = this.courses(y0, y1, ch, cs), n = C.length - 1; const cale = new Set(); for (const o of ops) for (const y of [o.y0, o.y1]) if (y > y0 + .1 && y < y1 - .1 && n > 1) { let k = 0; for (let i = 1; i < n; i++) if (!cale.has(i) && (!k || Math.abs(C[i] - y) < Math.abs(C[k] - y))) k = i; if (k && Math.abs(C[k] - y) < ch * .62 && y > C[k - 1] + .1 && y < C[k + 1] - .1) { C[k] = y; cale.add(k); } } const T = d1 - d0, thin = T < leaf * 2.2; const lf = thin ? T : leaf; const dt = (t1 - t0) / n;
+  wall({ s0, s1, y0, y1, d0, d1, ops = [], ch = .36, sl = .8, t0 = this.t, t1 = this.t + 1, front = 0, back = 0, left = -1, right = -1, top = -1, bottom = -1, mat = MAT.ASHLAR, leaf = .3, cs = 7, joint = 0, batter = 0, coreMat = MAT.RUBBLE, clip = null, parpaing = false }) {
+    const C = this.courses(y0, y1, ch, cs), n = C.length - 1; const cale = new Set(); for (const o of ops) for (const y of [o.y0, o.y1]) if (y > y0 + .1 && y < y1 - .1 && n > 1) { let k = 0; for (let i = 1; i < n; i++) if (!cale.has(i) && (!k || Math.abs(C[i] - y) < Math.abs(C[k] - y))) k = i; if (k && Math.abs(C[k] - y) < ch * .62 && y > C[k - 1] + .1 && y < C[k + 1] - .1) { C[k] = y; cale.add(k); } } const T = d1 - d0, dt = (t1 - t0) / n;
     for (let k = 0; k < n; k++) {
       const ya = C[k], yb = C[k + 1]; let segs = [[s0, s0, s1, s1]]; if (clip) { const ha = clip.half(ya), hb = clip.half(yb); if (ha < .02) continue; segs = [[max(s0, clip.s - ha), max(s0, clip.s - hb), min(s1, clip.s + ha), min(s1, clip.s + hb)]]; }
       for (const o of ops) {
@@ -86,7 +89,7 @@ export class Mason {
       }
       const dir = k & 1 ? -1 : 1, W = s1 - s0, tk = t0 + dt * k; const isTop = k === n - 1, isBot = k === 0;
       for (const g of segs) {
-        const lo = (g[0] + g[1]) / 2, hi = (g[2] + g[3]) / 2; const js = [];
+        const lo = (g[0] + g[1]) / 2, hi = (g[2] + g[3]) / 2, thin = T < leaf * 2.2 || parpaing && (!!(k & 1) || hi - lo < .75), lf = thin ? T : leaf; /* parpaing : un lit sur deux, et les bouts trop courts : chaque pierre traverse le mur et lie les deux parements */ const js = [];
         for (let side = 0; side < (thin ? 1 : 2); side++) {
           const off = (k & 1 ? .5 : 0) + side * .27 + joint; js.length = 0; let j = Math.floor(lo / sl - off) - 1; for (; ; j++) { const x = (j + off + (hash2(j * 3 + side, k * 7 + cs) - .5) * .42) * sl; if (x > hi - .2) break; if (x > lo + .2 && (!js.length || x - js[js.length - 1] > .22)) js.push(x); }
           const da = side ? d0 : d1 - lf, db = side ? d0 + lf : d1; const gF = side ? 2 : front, gB = thin ? back : side ? back : 2; let xa = g[0], xb = g[1];
@@ -112,11 +115,11 @@ export class Mason {
   }
 
   /** Massif rectangulaire (contrefort, culée, souche de tour) parementé sur ses quatre faces. sides : groupes [s-, s+, d-, d+]. */
-  block({ s0, s1, y0, y1, d0, d1, ch = .38, sl = .8, t0 = this.t, t1 = this.t + 1, sides = [0, 0, 0, 0], top = 0, mat = MAT.ASHLAR, cs = 7, core = true }) {
+  block({ s0, s1, y0, y1, d0, d1, ch = .38, sl = .8, t0 = this.t, t1 = this.t + 1, sides = [0, 0, 0, 0], top = 0, mat = MAT.ASHLAR, cs = 7, core = true, seule = false }) {
     const C = this.courses(y0, y1, ch, cs), n = C.length - 1, dt = (t1 - t0) / n; const W = s1 - s0, D = d1 - d0; const leafOf = L => L - .64 < .16 ? L / 2 : .32, lf = leafOf(D), ls = leafOf(W);
     const run = (a, b, k, seed) => { const L = b - a, js = [a]; const m = Math.max(1, Math.round(L / sl)); for (let i = 1; i < m; i++) js.push(a + L * (i + (k & 1 ? .22 : -.22) * (m > 1 ? 1 : 0) + (hash2(i + seed, k) - .5) * .2) / m); js.push(b); return js; };
     for (let k = 0; k < n; k++) {
-      const ya = C[k], yb = C[k + 1], tk = t0 + dt * k, isT = k === n - 1; let q = 0; const st = (s, d) => { this.stone(tk + dt * Math.min(.97, (q++ % 24) / 24), mat, [s, yb, d]); }; const long = k & 1;
+      const ya = C[k], yb = C[k + 1], tk = t0 + dt * k, isT = k === n - 1; let q = 0; const st = (s, d) => { this.stone(tk + dt * Math.min(.97, (q++ % 24) / 24), mat, [s, yb, d]); }; const long = k & 1; if (seule) { st((s0 + s1) / 2, d0); this.box(s0, s1, ya, yb, d0, d1, [sides[0], sides[1], -1, isT && top >= 0 ? top : 2, sides[2], sides[3]]); continue; } // une seule pierre par lit
       // assises alternées : une fois les grandes faces passent, une fois les petites (besaces)
       const a0 = long ? s0 : s0 + ls, a1 = long ? s1 : s1 - ls, b0 = long ? d0 + lf : d0, b1 = long ? d1 - lf : d1;
       const js = a1 - a0 > .02 ? run(a0, a1, k, 1) : [], jd = b1 - b0 > .02 ? run(b0, b1, k, 5) : [];
@@ -184,7 +187,7 @@ export class Mason {
     let loin = sub(a.n); if (f.n) { const J = n > 65535 ? new Uint32Array(a.n + f.n) : new Uint16Array(a.n + f.n); J.set(a.a.subarray(0, a.n), 0); J.set(f.a.subarray(0, f.n), a.n); loin = sub(Infinity); loin.setIndex(new THREE.BufferAttribute(J, 1)); }
     // journal de pose trié : où travaillent les poseurs pour un avancement donné
     const L = this.log, m = L.length / 4, ord = Array.from({ length: m }, (_, i) => i).sort((x, y) => L[x * 4] - L[y * 4]), work = new Float32Array(m * 4); ord.forEach((i, k) => { work[k * 4] = L[i * 4] / tm; work[k * 4 + 1] = L[i * 4 + 1]; work[k * 4 + 2] = L[i * 4 + 2]; work[k * 4 + 3] = L[i * 4 + 3]; });
-    return { geo: g, done: sub(a.n + b.n), coarse: loin, mid, work, panes: this.panes, forms: this.forms, stones: this.stones, vol: this.vol, tris: [a.n / 3, b.n / 3, c.n / 3, e.n / 3], verts: n };
+    return { geo: g, done: sub(a.n + b.n), coarse: loin, mid, work, panes: this.panes, forms: this.forms, stones: this.stones, vol: this.vol, sid: this.sid && Uint32Array.from(this.sid), loc: this.loc, tris: [a.n / 3, b.n / 3, c.n / 3, e.n / 3], verts: n };
   }
 }
 /** Copie resserrée d'une géométrie : ses seuls sommets utiles, dans l'ordre des faces. L'original peut alors être rendu. */

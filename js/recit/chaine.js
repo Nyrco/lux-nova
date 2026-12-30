@@ -93,7 +93,7 @@ export function treuil(R, T, W) {
 /** Deux échafaudages comptent : celui où la potence est liée (ech), et celui où elle va (vise). */
 const tient = (R, T, q) => { const c = q.q || null; T.lien ||= R.suit({ ote() { for (const e of [T.ech, T.vise]) if (e) e.tient = 0; } }); if (T.vise && T.vise !== c && T.vise !== T.ech) T.vise.tient = 0; T.vise = c; if (c) c.tient = q.k; };
 /** La corde au repos ; h : le plateau vide redescend encore. */
-const repos = (R, T, h = 0) => { const L = T.L, p = T.plv; p?.pose(L.x, L.g + .06 + h, L.z, L.a).montre(true); T.cd.tend([L.x, L.y - .41, L.z], [L.x, p ? L.g + .06 + h + HAUT_PLATEAU : L.g + 1.2, L.z], 0); };
+export const repos = (R, T, h = 0) => { const L = T.L, p = T.plv; p?.pose(L.x, L.g + .06 + h, L.z, L.a).montre(true); T.cd.tend([L.x, L.y - .41, L.z], [L.x, p ? L.g + .06 + h + HAUT_PLATEAU : L.g + 1.2, L.z], 0); };
 /** Une charge pendue à la corde. h : sa hauteur ; q : combien d'objets. */
 function charge(R, T, type, q = 1) {
   const L = { ...T.L }, pl = PLATEAU[type], b = T.objet(pl ? 'pl' + pl + q : type), lo = pl ? null : R.chose('louve'), d = b.m.geometry; if (!d.boundingBox) d.computeBoundingBox(); const y0 = pl ? .06 : -d.boundingBox.min.y, y1 = pl ? HAUT_PLATEAU : d.boundingBox.max.y; let t = 0; T.plv?.montre(false);
@@ -102,12 +102,19 @@ function charge(R, T, type, q = 1) {
 /** On met sur le plateau ce qui attendait à côté. */
 async function mets(R, T, L) { if (!L.length) return; const P = T.L, c = cos(P.a), s = sin(P.a), Q = L.map((o, i) => [o, o.x, o.y, o.z, o.a, (i - (L.length - 1) / 2) * .33]); await R.anime(.22, k => { for (const [o, x, y, z, a, u] of Q) o.pose(lerp(x, P.x + c * u, k), lerp(y, P.g + .22, k) + .26 * sin(k * PI), lerp(z, P.z - s * u, k), lerp(a, P.a + PI / 2, k)); }); R.J.son('pose'); for (const o of L) R.jette(o); }
 
+/** Le brin que tient quelqu'un qui hale : de la poulie à ses mains, puis lâche jusqu'à terre. Il reste tendu entre deux charges. */
+function brin(R, T, A) {
+  const B = T.brins ||= new Map(); if (B.has(A)) return; const cd = R.corde(.016, 16); B.set(A, cd); const st = R.chaque(() => {
+    if (cd.mort) { st(); B.delete(A); return; } const L = T.L, va = !!L && A.geste === 'hale' && hypot(A.x - L.x, A.z - L.z) < 6; cd.montre(va); if (!va) return;
+    const s = sin(A.p.a), c = cos(A.p.a), h = A.p.s || 1, q = (d, y) => [A.x + s * d, A.y + y * h, A.z + c * d]; cd.file([[L.x + cos(L.a) * .10, L.y - .41, L.z - sin(L.a) * .10], q(.50, 1.21), q(.26, 1.05), q(.34, .03)], [0, 0, .06]);
+  });
+}
 /** Lève à la corde, à la force des bras : une brassée par coup, n brassées par charge. */
-export const tirer = ({ type = 'bloc', n = 4 } = {}) => async function* (R, T, j) {
+export const tirer = ({ type = 'bloc', n: nb = 4 } = {}) => async function* (R, T, j) {
   const m = R.Ma, L = { ...T.L }, d = 3.0, v = h => [L.x, L.g + .5 + h * .92, L.z]; T.seule?.(); T.leve = 1; m.poste([L.x + sin(L.a) * d, L.g + OEIL, L.z + cos(L.a) * d], v(0), .35); R.J.son('clac'); await R.attend(.22); const cd = R.corde(.016, 12), B = brassee(R, cd, () => [L.x + .1, L.y - .41, L.z], .16); let c = null, t = 0; const st = R.chaque(dt => { t = dt; });
   try {
     for (; ;) {
-      const g = T.engage(j); if (!g) return; await mets(R, T, g.L); c = charge(R, T, type, g.q);
+      const g = T.engage(j); if (!g) return; await mets(R, T, g.L); c = charge(R, T, type, g.q); const n = typeof nb === 'function' ? nb(T) : nb;
       for (let i = 0; i < n; i++) { const o = c; await B.coup(k => { o.met(o.H * (i + k) / n, t); if (m.fixe) m.fixe.v = v(o.h); }); if (i < n - 1) yield 0; } R.J.son('choc'); c.ote(1); c = null; if (m.fixe) m.fixe.v = v(0); yield g.q;
     }
   } finally { st(); B.fin(); R.jette(cd); c?.ote(); T.leve = 0; m.defige(); }
@@ -148,7 +155,7 @@ export const taille = (o = {}) => ({ nom: 'Tailler', ic: 'frappe', but: 'Taillez
 const tenez = () => tactile() ? 'Gardez le doigt appuyé' : 'Gardez la touche E appuyée';
 export const leve = (o = {}) => { const type = o.type || 'bloc', par = PLATEAU[type] ? 3 : 1, q = { ...o, type }; return o.roue
   ? { treuil: 1, perche: 1, par, pret: T => T.L && T.W, nom: 'Entrer dans la roue', nomG: 'Marcher', butG: () => tenez() + ' : la charge monte tant que vous marchez.', ic: 'marche', but: 'Levez les pierres, avec la grande roue.', paie: 4, r: 2.4, ou: T => T.W ? [T.W.x, T.W.g + 1.2, T.W.z + .5] : [0, -99, 0], fait: marcherRoue(q), aide: { ou: (T, i) => T.W ? [T.W.x + 1.2 + i, T.W.z + 1.7, PI] : ici(T), perche: (T, i) => T.W && { x: T.W.x, y: T.W.y - SOL_ROUE, z: T.W.z + .12 + i * .3, a: PI / 2 }, geste: 'roue', s: 11, debut: (R, T, A, n, s) => { T.W.marcheur(A, A.p.ph || 0); monteSeule(R, T, s - .4, type, n); } }, ...q }
-  : { treuil: 1, perche: 1, par, pret: T => T.L, nom: 'Tirer la corde', nomG: 'Tirer', ic: 'corde', but: 'Levez les pierres, à la corde.', paie: 3, r: 2.6, ou: T => T.L ? [T.L.x, T.L.g + 1.1, T.L.z] : [0, -99, 0], fait: tirer(q), aide: { ou: (T, i) => T.L ? [T.L.x + sin(T.L.a) * 2.3 + cos(T.L.a) * (1.1 + i), T.L.z + cos(T.L.a) * 2.3 - sin(T.L.a) * (1.1 + i), T.L.a + PI] : ici(T), geste: 'hale', s: 10, debut: (R, T, A, n, s) => monteSeule(R, T, s - .4, type, n) }, ...q }; };
+  : { treuil: 1, perche: 1, par, pret: T => T.L, nom: 'Tirer la corde', nomG: 'Tirer', ic: 'corde', but: 'Levez les pierres, à la corde.', paie: 3, r: 2.6, ou: T => T.L ? [T.L.x, T.L.g + 1.1, T.L.z] : [0, -99, 0], fait: tirer(q), aide: { ou: (T, i) => T.L ? [T.L.x + sin(T.L.a) * 2.3 + cos(T.L.a) * (1.1 + i), T.L.z + cos(T.L.a) * 2.3 - sin(T.L.a) * (1.1 + i), T.L.a + PI] : ici(T), geste: 'hale', s: 10, debut: (R, T, A, n, s) => { brin(R, T, A); monteSeule(R, T, s - .4, type, n); } }, ...q }; };
 /** Près de l'endroit où l'on travaille, quand la potence n'est pas encore dressée. */
 const ici = T => T.ref ? [T.ref[0] + 1.4, T.ref[1] + 4.6, PI] : [20, 24, PI];
 export const pose = (o = {}) => ({ perche: 1, pret: T => T.L && T.D.mur(T), nom: 'Monter poser', nomG: 'Poser', ic: 'pose', but: 'Montez poser les pierres.', paie: 3, r: 2.3, ou: T => { const L = T.L; return L ? [L.x + cos(L.a) * 2.2 - sin(L.a) * .7, L.g + .9, L.z - sin(L.a) * 2.2 - cos(L.a) * .7] : [0, -99, 0]; }, fait: enHaut(o.geste, o), aide: { ou: (T, i) => { const L = T.L; return L ? [L.x + cos(L.a) * (2.4 + i * .8), L.z - sin(L.a) * (2.4 + i * .8), L.a + PI] : ici(T); }, perche: (T, i) => { const q = T.D.mur(T); if (!q || q.k < 1 || !q.q) return null; const nx = sin(q.a), nz = cos(q.a), u = i ? -1.1 : 1.1; return { x: q.f.x + nx * 1.02 + nz * u, y: q.q.y0 + q.k * LIFT + .06, z: q.f.z + nz * 1.02 - nx * u, a: q.a + PI }; }, geste: 'pose', outil: 'TROWEL', s: 13 }, ...o });

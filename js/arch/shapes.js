@@ -55,9 +55,10 @@ export function archRing(b, A, strips, { t0, t1, n = 9, segs = 2, dOff = 0, g = 
 }
 /** Cordon mouluré horizontal (larmier, bandeau). d = nu du mur, saillie p. */
 export function stringCourse(b, s0, s1, y, d, { h = .22, p = .14, t0, t1, dir = 1, ends = false, g = 1 } = {}) {
-  const n = max(1, Math.round((s1 - s0) / .95)); const D = z => d + dir * z; for (let i = 0; i < n; i++) { const a = lerp(s0, s1, i / n), c = lerp(s0, s1, (i + 1) / n); b.stone(lerp(t0, t1, i / n), MAT.MOULD, [(a + c) / 2, y + h, d]);
+  b.lie = 1; const n = max(1, Math.round((s1 - s0) / .95)); const D = z => d + dir * z; for (let i = 0; i < n; i++) { const a = lerp(s0, s1, i / n), c = lerp(s0, s1, (i + 1) / n); b.stone(lerp(t0, t1, i / n), MAT.MOULD, [(a + c) / 2, y + h, d]);
     b.quad(a, y + h * .45, D(p), c, y + h * .45, D(p), c, y + h * .72, D(p), a, y + h * .72, D(p), 0, 0, dir, 0); b.quad(a, y + h * .72, D(p), c, y + h * .72, D(p), c, y + h, D(0), a, y + h, D(0), 0, p, dir * h * .28, 0); b.quad(a, y, D(.02), c, y, D(.02), c, y + h * .45, D(p), a, y + h * .45, D(p), 0, -p, dir * h * .45, 0);
     if (ends) for (const [q, sg] of [[s0, -1], [s1, 1]]) if ((sg < 0 && i === 0) || (sg > 0 && i === n - 1)) { const v = [[y, .0], [y, .02], [y + h * .45, p], [y + h * .72, p], [y + h, 0]].map(([yy, z]) => b.v(q, yy, D(z), sg, 0, 0, 1, 1, 1, 1)); for (let k = 1; k < v.length - 1; k++) b.tri(v[0], v[k], v[k + 1], g); } }
+  b.lie = 0;
 }
 // profils de révolution : [r, y, nr, ny]
 export const strip = pts => pts.map((p, i) => { const a = pts[max(0, i - 1)], c = pts[min(pts.length - 1, i + 1)]; const dr = c[0] - a[0], dy = c[1] - a[1], l = hypot(dr, dy) || 1; return [p[0], p[1], dy / l, -dr / l]; });
@@ -82,12 +83,12 @@ export function capital(b, cs, cd, r, y, h, { t, n = 16, leaves = 8, flare = 1.4
 }
 /** Rangée de crochets : une tige plaquée sur la corbeille qui s'enroule en bourgeon sous le tailloir. */
 function crochets(b, cs, cd, r, y, H, bell, { k, off, w, top, out, seg, ac, a0, a1, g }) {
-  const gros = r > .3; for (let i = 0; i < k; i++) { const an = (i / k + off) * 2 * PI; if (a1 - a0 < 6.2 && (an < a0 - .01 || an > a1 + .01)) continue; const cx = cos(an), sx = sin(an); const q = out * r * .46, rt = bell(top), U = .66; b.stone(b.o, MAT.MOULD);
+  const gros = r > .3; for (let i = 0; i < k; i++) { const an = (i / k + off) * 2 * PI; if (a1 - a0 < 6.2 && (an < a0 - .01 || an > a1 + .01)) continue; const cx = cos(an), sx = sin(an); const q = out * r * .46, rt = bell(top), U = .66; b.stone(b.o, MAT.MOULD); b.lie = 1;
     const rb = w * r * (gros ? .27 : .34), V = top - .02 - (q * 1.05 + rb) / H, xb = bell(V) + r * .035; // le bourgeon reste sous le tailloir
     const C = u => { if (u < U) { const v = u / U * V; return [bell(v) + r * .035, y + H * v, 1, -.25]; } const a = (u - U) / (1 - U) * .80 * PI; return [xb + q * (1 - cos(a)), y + H * V + q * 1.05 * sin(a), -cos(a), sin(a) * .8]; };
     const wd = u => u < U ? lerp(w * r * 1.02, w * r * .46, pow(u / U, .75)) : lerp(w * r * .46, rb * 1.5, (u - U) / (1 - U)), th = u => u < U ? r * .05 + .05 * r * u : r * lerp(.08, .10, (u - U) / (1 - U));
     let prev = null, dos = null; for (let j = 0; j <= seg; j++) { const u = j / seg, c = C(u), l = hypot(c[2], c[3]) || 1, nr = c[2] / l, ny = c[3] / l, W = wd(u) / 2, t = th(u); const row = []; for (let e = 0; e <= ac; e++) { const f = e / ac * 2 - 1, up = (1 - f * f) * t - (abs(f) < .12 ? t * .35 : 0); const R = c[0] + nr * up, Y = c[1] + ny * up, S = f * W; const n0 = cos(f * 1.25), s0 = sin(f * 1.25); row.push(b.v(cs + cx * R - sx * S, Y, cd + sx * R + cx * S, cx * nr * n0 - sx * s0, ny * n0, sx * nr * n0 + cx * s0, u, .5, 1, 1)); } if (prev) for (let e = 0; e < ac; e++) b.quadI(prev[e], prev[e + 1], row[e + 1], row[e], g); prev = row; const env = [-W, W].map(S => b.v(cs + cx * c[0] - sx * S, c[1], cd + sx * c[0] + cx * S, -cx * nr, -ny, -sx * nr, u, .5, 1, 1)); if (dos) b.quadI(dos[0], dos[1], env[1], env[0], g); dos = env; }
-    const T = C(1), yb = T[1] - rb * .15, xr = T[0] - rb * .1, m = gros ? 4 : 3, P = []; for (let e = 0; e <= m; e++) { const a = (e / m - .5) * PI; P.push([max(.0008, rb * cos(a)), yb + rb * 1.12 * sin(a), cos(a), sin(a)]); } b.lathe(cs + cx * xr, cd + sx * xr, [P], { n: gros ? 8 : 5, g, lobe: gros ? (an2, v, p) => .16 * p[0] * cos(an2 * 4) : null });
+    const T = C(1), yb = T[1] - rb * .15, xr = T[0] - rb * .1, m = gros ? 4 : 3, P = []; for (let e = 0; e <= m; e++) { const a = (e / m - .5) * PI; P.push([max(.0008, rb * cos(a)), yb + rb * 1.12 * sin(a), cos(a), sin(a)]); } b.lathe(cs + cx * xr, cd + sx * xr, [P], { n: gros ? 8 : 5, g, lobe: gros ? (an2, v, p) => .16 * p[0] * cos(an2 * 4) : null }); b.lie = 0;
   }
 }
 const pow = Math.pow, exp = Math.exp; const smoothS = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -107,14 +108,14 @@ export function ribCurve(L, H) {
  * C : [{x,z, y?}] supports (sens direct) ; key : {x,z,y} ; ys : naissance ;
  * edges[i] : arc entre C[i] et C[i+1] : { h: hauteur de clef, stilt, kind: 'doubleau'|'formeret'|null, span? }.
  */
-export function vault(b, { C, key, ys, edges, ribs = null, t0 = 0, tRib = 3, tWeb = 10, thick = .2, course = .30, camber = .16, ribP, dblP, ribR = .17, webMat = MAT.ASHLAR, keyR = .42, ribSkip = null, dome = .0, cintre = true }) {
+export function vault(b, { C, key, ys, edges, ribs = null, t0 = 0, tRib = 3, tWeb = 10, thick = .2, course = .30, camber = .16, long = .62, nerf = .55, ribP, dblP, ribR = .17, webMat = MAT.ASHLAR, keyR = .42, ribSkip = null, dome = .0, cintre = true }) {
   const n = C.length, F = b.f, rp = ribP || profRib(), dp = dblP || profDoubleau(); const save = b.f; b.f = { ox: F.ox, oy: F.oy, oz: F.oz, sx: F.sx, sz: F.sz, dx: F.dx, dz: F.dz };
   // courbes : ogives (support -> clef) et demi-arcs de rive
   const rib = C.map(c => { const dx = key.x - c.x, dz = key.z - c.z, L = hypot(dx, dz), y0 = c.y ?? ys, cv = ribCurve(L, key.y - y0); return { c, ux: dx / L, uz: dz / L, L, y0, cv, len: cv.len, P: f => { const p = cv(f); return [c.x + dx / L * p[0], y0 + p[1], c.z + dz / L * p[0]]; } }; });
   const half = []; for (let i = 0; i < n; i++) { const a = C[i], c = C[(i + 1) % n], e = edges[i]; const o = e.out || [0, 0], mx = (a.x + c.x) / 2 + o[0], mz = (a.z + c.z) / 2 + o[1]; const mk = q0 => { const q = { x: q0.x + o[0], z: q0.z + o[1], y: q0.y }; const dx = mx - q.x, dz = mz - q.z, L = hypot(dx, dz), st = e.stilt || 0, y0 = q.y ?? ys, cv = ribCurve(L, e.h - y0 - st), tot = st + cv.len; return { q, ux: dx / L, uz: dz / L, L, y0, st, cv, len: tot, P: f => { const l = f * tot; if (l < st) return [q.x, y0 + l, q.z]; const p = cv((l - st) / cv.len); return [q.x + dx / L * p[0], y0 + st + p[1], q.z + dz / L * p[0]]; }, T: f => { const l = f * tot; if (l < st) return [0, 1]; const p = cv((l - st) / cv.len); return [p[2], p[3]]; } }; }; half.push([mk(a), mk(c), e]); }
   const frameOf = (ux, uz) => ({ ox: F.ox, oy: F.oy, oz: F.oz, sx: F.sx, sz: F.sz, dx: F.dx, dz: F.dz });
   // balayage d'une nervure dans le plan vertical (u,y) ; last : demi-arc de rive, coupé d'aplomb à la clef pour que les deux moitiés se touchent sur toute leur hauteur
-  const runRib = (cx, cz, ux, uz, curveP, curveT, len, strips, tA, tB, last, dn) => { const m = max(3, Math.round(len / .55)); const G0 = b.f; b.f = { ox: F.ox + F.sx * cx + F.dx * cz, oy: F.oy, oz: F.oz + F.sz * cx + F.dz * cz, sx: F.sx * ux + F.dx * uz, sz: F.sz * ux + F.dz * uz, dx: 0, dz: 0 }; b.f.dx = -b.f.sz; b.f.dz = b.f.sx; for (let i = 0; i < m; i++) { b.stone(lerp(tA, tB, i / m), MAT.MOULD, [curveP((i + 1) / m)[0], curveP((i + 1) / m)[1], 0]); b.sweep((f, d) => { const p = curveP(f), t = curveT(f); if (last && f > .9999) return [p[0], p[1] + d / max(t[0], .4), -t[1], t[0]]; return [p[0] - t[1] * d, p[1] + t[0] * d, -t[1], t[0]]; }, i / m, (i + 1) / m, 2, strips, len / m, { g: 1, cap1: i < m - 1 || !last, deb: .04 }); } b.f = G0; };
+  const runRib = (cx, cz, ux, uz, curveP, curveT, len, strips, tA, tB, last, dn) => { const m = max(nerf > .6 ? 2 : 3, Math.round(len / nerf)); const G0 = b.f; b.f = { ox: F.ox + F.sx * cx + F.dx * cz, oy: F.oy, oz: F.oz + F.sz * cx + F.dz * cz, sx: F.sx * ux + F.dx * uz, sz: F.sz * ux + F.dz * uz, dx: 0, dz: 0 }; b.f.dx = -b.f.sz; b.f.dz = b.f.sx; for (let i = 0; i < m; i++) { b.stone(lerp(tA, tB, i / m), MAT.MOULD, [curveP((i + 1) / m)[0], curveP((i + 1) / m)[1], 0]); b.sweep((f, d) => { const p = curveP(f), t = curveT(f); if (last && f > .9999) return [p[0], p[1] + d / max(t[0], .4), -t[1], t[0]]; return [p[0] - t[1] * d, p[1] + t[0] * d, -t[1], t[0]]; }, i / m, (i + 1) / m, 2, strips, len / m, { g: 1, cap1: i < m - 1 || !last, deb: .04 }); } b.f = G0; };
   if (cintre) b.forms.push({ kind: 'voute', rib, half, key, ys, edges, skip: ribSkip, f: { ...F }, t: t0 });
   const RT0 = t0, RT1 = t0 + tRib;
   // les profils de nervure ont leur nu (δ=0) côté vaisseau : l'extrados reçoit la voûtaine
@@ -134,7 +135,7 @@ export function vault(b, { C, key, ys, edges, ribs = null, t0 = 0, tRib = 3, tWe
     const nm = nrm0(.62, .5), qm = S(.62, .5), sg = nm[0] * (key.x - qm[0]) + nm[1] * (yi - qm[1]) + nm[2] * (key.z - qm[2]) < 0 ? -1 : 1, nrm = (u, v) => { const n = nrm0(max(u, .6 / m), v); // à la naissance la voûtaine finit en pointe
       return [n[0] * sg, n[1] * sg, n[2] * sg]; };
     for (let k = 0; k < m; k++) {
-      const u0 = k / m, u1 = (k + 1) / m, um = (u0 + u1) / 2; const a0 = S(um, 0), a1 = S(um, 1), Lw = hypot(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]); if (Lw < .05) continue; const q = max(1, Math.round(Lw / .62)), hh = Lm / m;
+      const u0 = k / m, u1 = (k + 1) / m, um = (u0 + u1) / 2; const a0 = S(um, 0), a1 = S(um, 1), Lw = hypot(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]); if (Lw < .05) continue; const q = max(1, Math.round(Lw / long)), hh = Lm / m;
       for (let j = 0; j < q; j++) { let v0 = (j + (j ? ((k & 1) ? .25 : -.2) : 0)) / q, v1 = j === q - 1 ? 1 : (j + 1 + ((k & 1) ? .25 : -.2)) / q; b.stone(lerp(W0, W1, (k + (j + cell / cells) / q * .9) / m), webMat, j ? null : [a0[0], a0[1], a0[2]]);
         const w = Lw / q, vs = [v0, ...BK.filter(x => x > v0 + .02 && x < v1 - .02), v1];
         for (let z0 = 0; z0 < vs.length - 1; z0++) { const va = vs[z0], vb = vs[z0 + 1], ea = (va - v0) / (v1 - v0) * w, eb = (vb - v0) / (v1 - v0) * w; const P = Mason.large([S(u0, va), S(u0, vb), S(u1, vb), S(u1, va)]), N = [nrm(u0, va), nrm(u0, vb), nrm(u1, vb), nrm(u1, va)]; const E = [[ea, 0, w - ea, hh], [eb, 0, w - eb, hh], [eb, hh, w - eb, 0], [ea, hh, w - ea, 0]];

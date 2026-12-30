@@ -33,12 +33,12 @@ const { hypot, min, max, abs, floor } = Math;
 //   aide                { ou(T, i) → [x, z, vers], geste, outil, s : secondes pour un lot, porte }
 
 /** Les gens qu'on engage tiennent le rythme du joueur : les durées écrites avec chaque étape datent d'un temps où l'on travaillait lentement. */
-const RYTHME = .42 * 100 / clamp(+VITESSE_OUVRIERS || 100, 20, 500);
+export const RYTHME = .42 * 100 / clamp(+VITESSE_OUVRIERS || 100, 20, 500);
 /** Ce que rapporte une unité de paie, en deniers. */
 const DENIER = 4;
 export const gage = (D, e) => Math.round((e.paie ?? 2) * (D.gages || 1) * (D.denier || DENIER));
 /** Ce que l'ouvrage entier rapporte à qui fait tout de ses mains. */
-export const seul = D => D.n / (D.lot || 1) * D.etapes.reduce((s, e) => s + gage(D, e), 0);
+export const seul = D => Math.floor(D.n / (D.lot || 1) * D.etapes.reduce((s, e) => s + gage(D, e), 0)) + (D.plus || 0);
 /** Ce que coûte quelqu'un, pour un ouvrage : js/reglages-outils.js. */
 export const prixDe = (id, qui, table = REGLAGES_OUVRIERS, tous = PRIX_OUVRIERS) => Math.round(clamp((+table[id]?.[qui] || 1) * tous / 100, 1, 9999));
 /** Le dessin de l'affiche, d'après ce que l'étape demande. */
@@ -130,7 +130,7 @@ export class Travail {
         // entre deux coups : on enchaîne, on attend un peu, ou l'on s'en va
         if (n && !this.enj && !this.peut(j)) {
           // il n'y a plus rien à prendre : on attend ceux qui l'apportent, s'il y en a
-          if (!e.perche || this.fini || !this.eq.some(q => q.a.j === j - 1)) return; R.but('Attendez la suite, ou redescendez.'); R.geste = { act: { nom: 'Redescendre', ic: 'marche' }, agis: () => { part = 1; }, touche: () => { } };
+          if (!e.perche || this.fini || this.barre?.(j) || !this.eq.some(q => q.a.j === j - 1)) return; R.but('Attendez la suite, ou redescendez.'); R.geste = { act: { nom: 'Redescendre', ic: 'marche' }, agis: () => { part = 1; }, touche: () => { } };
           await R.quand(() => part || R.marche() || this.fini || this.peut(j)); if (part || R.marche() || this.fini) return; R.but(but); R.geste = { act, agis: prend, touche: prend }; suite = 0; t0 = R.J.t; continue;
         }
         if (!(suite || R.appuie && !R.marche())) { if (R.marche() || R.J.t - t0 > (e.perche ? 9 : .7)) return; await R.attend(.02); continue; }

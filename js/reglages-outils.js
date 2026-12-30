@@ -56,11 +56,11 @@ export const REGLAGES_OUVRIERS = {
     herve:      155, // jette les pierres
     ermengarde: 195, // porte les seaux
   },
-  // Les murs de la chapelle. Fait seul : 288 deniers.
+  // Les murs de la chapelle, pierre par pierre. Fait seul : 581 deniers.
   pointe: {
-    thierry:    130, // taille
-    guibert:    165, // tire la corde
-    garin:      200, // pose
+    thierry:    170, // taille
+    guibert:    215, // tire la corde
+    garin:      260, // pose
   },
 
   // ── Chapitre 2, Les fondations ──

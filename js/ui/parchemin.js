@@ -45,7 +45,7 @@ export class Parchemin {
   /** Le bouton qui saute l'introduction, ou la seule étape en cours ; fn : ce qu'il fait, ou rien pour l'ôter. Une étape se passe en deux temps : le doigt traîne souvent par là. */
   passer(fn, nom = null) { this.fnPas = fn; this.nomPas = nom; this.psr.hidden = !fn; this.sur(false); }
   sur(b) { const e = this.psr; clearTimeout(this.tps); e.classList.toggle('sur', b || !!this.nomPas); e.lastChild.hidden = !b; say(e.firstChild, b ? 'Oui, passer l’étape' : this.nomPas || 'Passer l’étape'); this.t0P = performance.now(); if (b) this.tps = setTimeout(() => this.sur(false), 6000); }
-  passe_() { const e = this.psr; if (!this.fnPas || $('voile').classList.contains('oui')) return; e.blur(); if (this.nomPas || e.classList.contains('sur')) { if (this.nomPas || performance.now() - this.t0P > 350) this.fnPas(); return; } this.J.son('clic'); this.sur(true); }
+  passe_() { const e = this.psr; if (!this.fnPas || $('voile').classList.contains('oui') && !this.J.R?.clin /* un battement de paupières n'arrête personne */) return; e.blur(); if (this.nomPas || e.classList.contains('sur')) { if (this.nomPas || performance.now() - this.t0P > 350) this.fnPas(); return; } this.J.son('clic'); this.sur(true); }
 
   // ── But et repères ─────────────────────────────────────────────────────────
   tablette(txt) { if (this.txt === txt) return; this.txt = txt; const t = this.tab; if (!txt) { t.hidden = true; return; } say(t.firstChild, txt); t.hidden = false; t.classList.remove('pliee', 'neuf'); void t.offsetWidth; t.classList.add('neuf'); }
