@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { CHAPITRES, NOTES } from '../js/recit/chapitres.js'; import { GENS } from '../js/recit/acteurs.js'; import { FORMES } from '../js/recit/objets.js'; import { Props } from '../js/world/site.js'; import { CLIPS } from '../js/world/gestes.js'; import { PART } from '../js/world/people.js'; import { SIGNES } from '../js/ui/dessins.js';
 import { TRAVAUX } from '../js/recit/travaux.js'; import { gage, prixDe, seul, Travail } from '../js/recit/travail.js'; import { OUTILS, outillage } from '../js/recit/fouille.js'; import { REGLAGES_OUTILS, REGLAGES_OUVRIERS } from '../js/reglages-outils.js'; import { POINTE, enMottes, migre, neuf } from '../js/recit/etat.js'; import { MOTTES } from '../js/world/mottes.js'; import { NMOTTES, auBord } from '../js/world/terre.js';
-import { LOTS, PAN, PAR, dispose } from '../js/recit/lits.js'; import { LAISSE, passe } from '../js/recit/passe.js'; const { floor } = Math;
+import { LOTS, PAN, PAR, dispose } from '../js/recit/lits.js'; import { LAISSE, etape, passe, reprend } from '../js/recit/passe.js'; const { floor } = Math;
 const lit = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), propre = (f, n) => ({ n, s: lit(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '') }), src = CHAPITRES.map((_, i) => propre(`js/recit/ch/ch${i + 1}.js`, 'ch' + (i + 1))), sons = new Set([...lit('js/audio/son.js').matchAll(/case '(\w+)'/g)].map(m => m[1])), dessins = lit('js/ui/dessins.js'), foule = new Set(['manant', 'femme', 'enfant', 'bourgeois', 'moine', 'clerc', 'tailleur', 'macon', 'manoeuvre', 'charpentier', 'terrassier', 'forgeron', 'verrier', 'eveque', 'garde']);
 /* les travaux payés parlent au même moteur, sous le nom de R */
 for (const n of ['fouille', 'echoppe', 'travaux', 'travaux2', 'chaine', 'metiers', 'metiers2', 'mouvement', 'travail']) { const p = propre(`js/recit/${n}.js`, n); p.s = p.s.replace(/\bR\./g, 'Q.'); src.push(p); }
@@ -72,7 +72,30 @@ test('on peut passer tous les chapitres, un par un', () => {
   assert.equal(LAISSE.length, CHAPITRES.length); const s = neuf(); CHAPITRES.forEach((C, i) => { s.travail = { id: 'x' }; s.sc = 1; passe(s, C); assert.equal(s.ch, i + 1); assert.equal(s.sc, 0); assert.equal(s.travail, null); });
   assert.deepEqual(Object.keys(TRAVAUX).filter(w => !s.faits['t_' + w]), []); assert.equal(s.refaire, undefined, 'les choix par défaut sont ceux de l’église de départ'); assert.equal(s.bourse, 0); assert.deepEqual(s.su.filter(k => !NOTES[k]), []); assert.equal(new Set(s.su).size, s.su.length); assert.equal(s.flags.portail, 'jugement'); assert.ok(POINTE.every(id => s.works[id].p === 1));
 });
-test('ce qu’un chapitre passé laisse vient bien de lui', () => { LAISSE.forEach((l, i) => { const { s } = src[i], L = []; for (const k in l.choix) if (!s.includes('choix.' + k)) L.push('choix ' + k); for (const k of l.su.split(' ')) if (!s.includes(`apprend('${k}')`)) L.push('note ' + k); for (const k of l.faits.split(' ')) { const n = k.replace(/^\d+/, ''); if (!new RegExp(`['.]${k}\\b|\\b${n}\\b`).test(s) && !s.includes(`'${k.slice(0, -1)}'`)) L.push('fait ' + k); } assert.deepEqual(L, [], 'chapitre ' + (i + 1)); }); });
+test('ce que laisse une scène passée vient bien d’elle', () => {
+  CHAPITRES.forEach((C, i) => {
+    assert.equal(LAISSE[i].length, C.scenes.length, 'chapitre ' + (i + 1)); const { s } = src[i];
+    C.scenes.forEach((c, j) => { const t = String(c.joue || c), l = LAISSE[i][j], ou = `chapitre ${i + 1}, scène ${j + 1} : `; assert.equal(!!c.si, !!l.fixe, ou + 'réparation');
+      for (const k in { ...l.choix, ...l.fixe }) assert.ok(t.includes('choix.' + k) || (s.split('choix.' + k + ' = ').length > 1 && !C.scenes.some(o => String(o.joue || o).includes(`choix.${k} = `))), ou + k); for (const k of (l.su || '').split(' ').filter(Boolean)) assert.ok(t.includes(`apprend('${k}')`) || !C.scenes.some(o => String(o.joue || o).includes(`apprend('${k}')`)) && s.includes(`apprend('${k}')`), ou + 'note ' + k);
+      for (const k of (l.faits || '').split(' ').filter(Boolean)) { const n = k.replace(/^\d+/, ''); assert.ok(new RegExp(`['.]${k}\\b|\\b${n}\\b`).test(s) || s.includes(`'${k.slice(0, -1)}'`), ou + 'fait ' + k); } });
+    const pris = [...s.matchAll(/choix\.(\w+) = /g)].map(m => m[1]), dits = LAISSE.flat().flatMap(l => Object.keys({ ...l.choix, ...l.fixe })); assert.deepEqual([...new Set(pris)].filter(k => !dits.includes(k) && !['pieux', 'tombe'].includes(k)), [], 'chapitre ' + (i + 1) + ' : un choix que personne ne prend à la place du joueur');
+  });
+});
+test('étape par étape, on arrive au même point qu’en passant les chapitres', () => {
+  const a = neuf(), b = neuf(); let n = 0; const doit = C => [(C.scenes[a.sc] || C).travail || []].flat().find(w => !a.faits['t_' + w] && !(TRAVAUX[w].si && !TRAVAUX[w].si({ s: a })));
+  for (const C of CHAPITRES) { for (let w; (w = doit(C)) || a.sc < C.scenes.length;) { const sc = a.sc; a.travail = w ? { id: w } : null; etape(a, C, w); n++; assert.equal(a.travail, null); assert.ok(w ? a.sc === sc && a.faits['t_' + w] : a.sc > sc); if (a.sc < C.scenes.length) assert.ok(!C.scenes[a.sc].si, 'une scène de réparation, sans rien à réparer'); } a.ch++; a.sc = 0; passe(b, C); assert.deepEqual(a, b, 'après le chapitre ' + a.ch); }
+  assert.ok(n > 60, n + ' étapes');
+});
+test('passer la fouille ne passe que la fouille', () => { const s = neuf(), C = CHAPITRES[0]; C.intro(s); s.bourse = 7; s.travail = { id: 'fosse', f: [40, 12] }; const su = [...s.su]; etape(s, C, 'fosse'); assert.equal(s.ch, 0); assert.equal(s.sc, 4); assert.equal(s.faits.t_fosse, 1); assert.ok(!s.faits.t_socle && !s.faits.t_pointe && s.choix.fond == null); assert.equal(s.travail, null); assert.equal(s.bourse, 7); assert.deepEqual(s.su, su); });
+test('une scène de réparation, passée, répare', () => {
+  const s = neuf(); s.ch = 7; s.sc = 3; s.choix.rose = 2; etape(s, CHAPITRES[7]); assert.equal(s.sc, 4); etape(s, CHAPITRES[7]); assert.equal(s.choix.rose, 1); assert.equal(s.choix.casse, 1);
+  const t = neuf(); t.ch = 8; t.sc = 4; t.choix.bronze = 0; etape(t, CHAPITRES[8]); assert.equal(t.sc, 5); etape(t, CHAPITRES[8]); assert.equal(t.faits['9refonte'], 1); const u = neuf(); u.ch = 8; u.sc = 4; u.choix.bronze = 1; etape(u, CHAPITRES[8]); assert.equal(u.sc, 6); assert.ok(!u.faits['9refonte']);
+  const v = neuf(); v.ch = 4; v.sc = 3; v.choix.arc = 2; etape(v, CHAPITRES[4]); assert.deepEqual(v.refaire, { arc: 1 }); v.par.arc = 1; delete v.refaire; etape(v, CHAPITRES[4]); assert.equal(v.refaire, undefined); etape(v, CHAPITRES[4]); assert.deepEqual(v.refaire, { arc: 0 }); assert.equal(v.faits['5arc'], 1);
+});
+test('passer n’efface rien de ce qu’on vient de dire ou de gagner', () => {
+  const g = neuf(), v = neuf(); v.choix.poche = 1; v.su.push('mortier'); v.par.H = 24; v.bourse = 30; v.outils.beche = 2; v.bel = .1; const a = reprend(JSON.stringify(g), v, true); assert.equal(a.choix.poche, 1); assert.equal(a.par.H, 24); assert.equal(a.bourse, 30); assert.equal(a.outils.beche, 2); assert.equal(a.bel, 1); assert.ok(a.choix !== v.choix); const b = reprend(JSON.stringify(g), v); assert.equal(b.bourse, 0);
+  const d = neuf(); d.ch = 9; d.sc = 1; d.choix.dit = [1, 2]; etape(d, CHAPITRES[9]); assert.deepEqual(d.choix.dit, [1, 2, 0, 0, 0]);
+});
 test('passer garde les choix déjà faits', () => {
   const s = neuf(); s.ch = 2; s.choix.haut = 24; s.choix.pierre = 0; s.su.push('lit'); passe(s, CHAPITRES[2]); assert.equal(s.choix.haut, 24); assert.equal(s.choix.pierre, 0); assert.deepEqual(s.refaire, { H: 24 }); assert.equal(s.su.filter(k => k === 'lit').length, 1);
   const t = neuf(); t.ch = 4; t.choix.arc = 2; t.par.arc = 1; passe(t, CHAPITRES[4]); assert.equal(t.faits['5arc'], 1); assert.deepEqual(t.refaire, { arc: 0 }); const u = neuf(); u.ch = 6; u.choix.long = 0; passe(u, CHAPITRES[6]); assert.deepEqual(u.refaire, { naveD: 2 });
