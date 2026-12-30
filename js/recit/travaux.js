@@ -4,9 +4,8 @@ import { Echoppe } from './echoppe.js';
 import { marcher } from './gestes.js';
 import { FOSSE, NMOTTES, auBord } from '../world/terre.js';
 import { PAR, PIED, autour } from './lits.js';
-import { equarrir, cheviller, plomber, tailler, voussoyer } from './metiers.js';
-import { murs, poser } from './murs.js';
-import { plancher } from './pierres.js';
+import { equarrir, cheviller, plomber, voussoyer } from './metiers.js';
+import { murs, tailler } from './murs.js';
 import { CULEE, assise, banc, enHaut, finis, elever, fonder, gacheur, acote, porteur, surCintre, taille, leve, tirer, pose, interieur, auPied } from './chaine.js';
 import { SUITE } from './travaux2.js';
 import { GND } from '../world/terrain.js';
@@ -71,14 +70,16 @@ export const TRAVAUX = {
     async fin(R) { await R.dits(['oudart', 'Elle tient. Plus de bois dessous, rien que des pierres qui s’appuient les unes sur les autres.'], ['colin', 'Sept cent quatre-vingt-quatre. Il n’en reste pas une.']); },
     mots: { 10: ['colin', 'Quarante ! Ou trente-neuf. Il y en a une qui a bougé.'], 22: ['oudart', 'Regardez le mur de profil, maître. Pas la pierre : le mur.'], 45: ['colin', 'D’ici, on voit la rivière !'], 98: ['colin', 'La moitié ! Pile la moitié ! J’ai recompté.'], 142: ['oudart', 'On voit les fenêtres. Enfin, l’air entre les pierres.'], 166: ['colin', 'Celle-là, c’est moi qui l’ai choisie.'] },
     etapes: [
-      { ...taille(), but: 'Taillez des pierres, au tréteau.', paie: 1, fait: (R, T, j) => tailler(R, T, j, { L: ['taille2'], D: .40 }), aide: { ...taille().aide, s: 10 } },
-      { ...leve(), but: 'Levez les pierres, à la corde.', paie: 1, objet: 'bloc', fait: tirer({ type: 'bloc', n: T => T.etage < 3 ? 2 : 3 }), aide: { ...leve().aide, s: 10 }, range(T, i) { if (!T.levee) return T.E[0].range(T, i); const q = T.Q[4], c = i % 6, u = -1.0 + (c % 3) * .50, r = .72 + floor(c / 3) * .38, s = sin(q.a), k = cos(q.a); return [q.x + k * u + s * r, plancher(T.etage) + .19 + floor(i / 6) * .27, q.z - s * u + k * r, q.a + (i * 1.7 % 1 - .5) * .2]; } },
-      { nom: 'Poser', nomG: 'Poser', ic: 'pose', perche: 1, but: 'Posez les pierres, une par une.', paie: 1, fait: poser, ou(T) { if (!T.etage) return [43.9, GND + .8, 4.8]; const q = T.Q[4], s = sin(q.a), k = cos(q.a); return [q.x - k * .9 + s * 2.3, GND + 1.1, q.z + s * .9 + k * 2.3]; }, aide: { ou: () => [42.0, 5.2, PI], geste: 'pose', outil: 'TROWEL', s: 10 } },
+      { ...taille(), but: 'Taillez une pierre, au tréteau.', paie: 2, fait: tailler, aide: { ...taille().aide, s: 10 } },
+      { ...leve(), but: 'Montez les pierres, à la corde.', paie: 2, objet: 'bloc', fait: tirer({ type: 'bloc', n: T => T.etage < 3 ? 2 : 3 }), aide: { ...leve().aide, s: 10 } },
+      { nom: 'Poser', ic: 'pose', but: 'Prenez une pierre, et portez-la à sa place.', paie: 10, dessin: 'pose', ou: () => [43.9, GND + .8, 4.8], fait: () => { }, aide: { ou: () => [42.0, 5.2, PI], geste: 'pose', outil: 'TROWEL', s: 10 } },
     ],
     aides: [
       { id: 'thierry', j: 0, dit: 'Thierry. Je taille droit, sauf le lundi.', oui: 'Quel jour est-on ?' },
       { id: 'guibert', j: 1, dit: 'Guibert. Je tire. Dites-moi quand arrêter, sinon je continue.', oui: 'Ho… hisse !' },
       { id: 'garin', j: 2, dit: 'Garin, maçon. J’ai deux cousins, mais je les ai laissés chez eux. Vous me remercierez.', oui: 'Une pierre à vous, une pierre à moi.' },
+      { id: 'gaucher', j: 2, dit: 'Gaucher. Garin m’a dit de rester à la maison. J’ai compris de venir.', oui: 'Il ne m’a pas vu. Pas un mot.' },
+      { id: 'landry', j: 2, dit: 'Landry, l’autre cousin. À la maison, il n’y avait plus personne à qui parler.', oui: 'Tiens, Garin ! Quelle surprise.' },
     ],
   }),
   // ── Les fondations ─────────────────────────────────────────────────────────

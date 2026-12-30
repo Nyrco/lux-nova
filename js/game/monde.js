@@ -115,7 +115,7 @@ export class Monde {
   // ── Image ──────────────────────────────────────────────────────────────────
   /** Géométrie simplifiée au loin. */
   lod(tout = false) {
-    const c = this.P.camera.position, k0 = (this.photo ? 3 : 1) * 40 / max(12, this.P.camera.fov), D = LODD[this.q] * k0, D2 = LOIN[this.q] * k0, I = this.B.items, n = I.length, s = this.li || 0, m = tout ? n : min(n, 180);
+    const c = this.P.camera.position, k0 = (this.photo ? 3 : 1) * 40 / max(12, this.P.camera.fov), D = LODD[this.q] * k0, D2 = LOIN[this.q] * k0, I = this.B.items, n = I.length, s = this.li || 0, L = this.ou_ ||= { x: 1e6, y: 0, z: 0 }, m = tout || hypot(c.x - L.x, c.y - L.y, c.z - L.z) > 5 ? n : min(n, 180); L.x = c.x; L.y = c.y; L.z = c.z; /* le regard saute ailleurs : tout de suite les bons modèles, sinon ceux du lointain restent un instant sous le nez, pleins de trous */
     const vu = it => { const o = it.m; if (!o.visible || it.p.mat === 'glass') return; const u = o.userData, w = o.ws, d = (hypot(w.center.x - c.x, w.center.y - c.y, w.center.z - c.z) - w.radius) / (it.p.prox || 1), f = u.far || 0, far = d > D2 * (f > 1 ? .94 : 1.04) ? 2 : d > D * (f ? .94 : 1.04) ? 1 : 0; u.far = far; const q = it.part, g = it.prog < 1.5 ? q.geo : far === 2 ? q.coarse : far ? q.mid || q.coarse : q.done; if (g && o.geometry !== g) { o.geometry = g; u.full = g; } }; for (let k = 0; k < m; k++) vu(I[(s + k) % n]); this.town.pieces.forEach(vu); this.li = (s + m) % n;
   }
   focus(v) { const P = this.P, g = this.cam.c; if (v) { P.focus[0] = v; return; } const h = clamp(g.d * .55, 9, 92); P.focus[0] = { x: g.x, y: g.y, z: g.z, half: h }; P.focus[1] = { x: (this.plan.D.xF + 34) / 2, y: 18, z: 0, half: 100 }; }

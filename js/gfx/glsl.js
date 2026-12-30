@@ -104,7 +104,7 @@ vec3 borne(vec3 P,vec3 Q){
   if(c.x>0.){ // chevet : déambulatoire ou rond-point, puis chapelles rayonnantes
     float r=length(c);vec2 q=Q.xz-C;
     if(r<(bas?11.95:P.y<uPlan[0].z?6.5:6.1)){float L=bas?10.6:4.8;q.y=clamp(q.y,-L,L);if(q.x>0.)q*=min(1.,L/length(q));Q.xz=C+q;}
-    else if(bas){float k=floor(atan(c.y,c.x)/.628319+.5)*.628319;vec2 h=12.24*vec2(cos(k),sin(k));float d=length(c-h);if(d<3.1&&P.y<mix(uPlan[1].y,uPlan[1].x,d/3.73)-.25){q-=h;Q.xz=C+h+q*min(1.,1.7/length(q));}}
+    else if(bas){float k=floor(atan(c.y,c.x)/.628319+.5)*.628319;vec2 h=12.24*vec2(cos(k),sin(k));float d=length(c-h),t=mix(uPlan[1].y,uPlan[1].x,d/3.73)-.25;if(d<3.1&&P.y<t){Q.y=min(Q.y,t-uPrMin.w);q-=h;Q.xz=C+h+q*min(1.,1.7/length(q));}}
     return Q;
   }
   if(ax<6.4&&az>(bas?12.5:6.4)){if(az<18.7){Q.x=clamp(Q.x,-5.4,5.4);Q.z=clamp(Q.z,-18.1,18.1);}} // bras du transept

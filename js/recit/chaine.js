@@ -23,7 +23,7 @@ export function assise(R, id, ref, { filtre, col, haut = 99, creux = 2.7 } = {})
   const M = R.M, C = [], voit = (it, f) => { if (filtre && !filtre(it)) return; const L = M.W.byItem.get(it); if (!f || !L?.length) return; for (const q of L) { if (col && !col(q)) continue; const nx = sin(q.a), nz = cos(q.a), tx = nz, tz = -nx, l = q.L * .44, u = clamp((f.x - q.x) * tx + (f.z - q.z) * tz, -l, l); C.push({ s: hypot(q.x + tx * u - ref[0], q.z + tz * u - ref[1]) + (q.sus ? 6 : 0) + (floor((f.y - q.y0) / LIFT) > haut ? 60 : 0), it, q, f, u, l, nx, nz, tx, tz, creux }); } };
   for (const it of M.B.active(id)) voit(it, M.B.front(it));
   // plus de mur en train de monter (on voûte, on couvre) : on arase un mur qui vient de finir
-  if (!C.length) for (const it of M.B.by[id] || []) if (it.prog >= 1 && it.part.geo.boundingBox) { const f = M.B.front(it); if (f) f.y = it.p.y + it.part.geo.boundingBox.max.y - .1; voit(it, f); }
+  if (!C.length) for (const it of M.B.by[id] || []) if (it.prog >= 1 && it.p.mat !== 'glass') { const f = M.B.front(it); if (f) f.y = it.p.y + it.part.geo.boundingBox.max.y - .1; voit(it, f); }
   C.sort((a, b) => a.s - b.s); let b = null; for (const c of C.slice(0, 3)) { const e = lit(M, c); if (e && (!b || e.s + c.s < b.s)) b = { ...c, ...e, s: e.s + c.s }; if (b && b.s - b.c0 < 1.2) break; }
   if (!b) return null; const { q, nx, nz } = b, x = q.x + b.tx * b.uu + nx * b.d, z = q.z + b.tz * b.uu + nz * b.d, k = max(0, floor((b.y - q.y0 + .15) / LIFT));
   return { it: b.it, f: { x, y: b.y, z }, front: b.f, q, k, rang: b.rang, a: q.a, oeil: [x + nx * .96, max(q.y0 + k * LIFT + 1.05, b.y + .74), z + nz * .96], s: b.s - b.c0 };
@@ -35,7 +35,7 @@ function lit(M, c) {
   // G : ce qui se dresse (les faces droites, sans dessus : le joint d'une pierre qui attend sa voisine)
   const dresse = (u0, v0, y0, u1, v1, y1) => { const n = Math.ceil(hypot(u1 - u0, v1 - v0)) || 1; for (let i = 0; i <= n; i++) { const t = i / n, u = Math.round(u0 + (u1 - u0) * t), v = Math.round(v0 + (v1 - v0) * t); if (u < 0 || v < 0 || u >= nu || v >= ND) continue; const y = y0 + (y1 - y0) * t, h = v * nu + u; if (y > G[h]) G[h] = y; } };
   for (const id in M.B.by) { if (!(M.vp[id] > 0)) continue; for (const it of M.B.by[id]) {
-    if (!(it.prog > 0)) continue; const p = it.p, g = it.part.geo, bb = g.boundingBox; if (!bb || p.y + bb.max.y < f.y - 1.4 || p.y + bb.min.y > f.y + 3) continue; const co = cos(p.ang), si = sin(p.ang), R = hypot(max(-bb.min.x, bb.max.x), max(-bb.min.z, bb.max.z)); if (hypot(p.x - q.x, p.z - q.z) > R + l + c.creux) continue;
+    if (!(it.prog > 0)) continue; const p = it.p, g = it.part.geo, bb = g.boundingBox; if (p.mat === 'glass' || !bb || p.y + bb.max.y < f.y - 1.4 || p.y + bb.min.y > f.y + 3) continue; const co = cos(p.ang), si = sin(p.ang), R = hypot(max(-bb.min.x, bb.max.x), max(-bb.min.z, bb.max.z)); if (hypot(p.x - q.x, p.z - q.z) > R + l + c.creux) continue;
     // repère de l'échafaudage : a le long du mur, b vers le dehors
     const ax = tx * co - tz * si, az = tx * si + tz * co, bx = nx * co - nz * si, bz = nx * si + nz * co, a0 = (p.x - q.x) * tx + (p.z - q.z) * tz + l, b0 = (p.x - q.x) * nx + (p.z - q.z) * nz - D0, A = g.attributes, P = A.position.array, O = A.aOrder?.array, I = g.index.array, fin = it.prog >= 1 ? 1e9 : it.prog * 65535, n = min(I.length, g.drawRange.count), y0 = f.y - 1.4 - p.y;
     for (let i = 0; i < n; i += 3) {
@@ -95,12 +95,14 @@ const tient = (R, T, q) => { const c = q.q || null; T.lien ||= R.suit({ ote() { 
 /** La corde au repos ; h : le plateau vide redescend encore. */
 export const repos = (R, T, h = 0) => { const L = T.L, p = T.plv; p?.pose(L.x, L.g + .06 + h, L.z, L.a).montre(true); T.cd.tend([L.x, L.y - .41, L.z], [L.x, p ? L.g + .06 + h + HAUT_PLATEAU : L.g + 1.2, L.z], 0); };
 /** Une charge pendue à la corde. h : sa hauteur ; q : combien d'objets. */
-function charge(R, T, type, q = 1) {
-  const L = { ...T.L }, pl = PLATEAU[type], b = T.objet(pl ? 'pl' + pl + q : type), lo = pl ? null : R.chose('louve'), d = b.m.geometry; if (!d.boundingBox) d.computeBoundingBox(); const y0 = pl ? .06 : -d.boundingBox.min.y, y1 = pl ? HAUT_PLATEAU : d.boundingBox.max.y; let t = 0; T.plv?.montre(false);
-  const o = { L, H: max(1.2, L.y - L.g - (pl ? 1.7 : 2.2)), h: 0, k: 0, met(h, dt = 0) { t += dt; o.h = h; const y = L.g + y0 + h, a = L.a + .5 * sin(t * .5) * min(1, h * .5); b.pose(L.x, y, L.z, a); lo?.pose(L.x, y + y1, L.z, a); T.cd.tend([L.x, L.y - .41, L.z], [L.x, y + y1 + (pl ? 0 : LONGE), L.z], 0); }, ote(vif) { R.jette(b); if (lo) R.jette(lo); T.ch = null; if (!T.cd || T.cd.mort) return; if (!vif || !T.plv) return repos(R, T); const h0 = o.h; R.anime(.34, k => { if (!T.ch && !T.cd.mort) repos(R, T, h0 * (1 - k)); }).catch(() => { }); } }; T.ch = o; o.met(0); return o;
+function charge(R, T, type, q = 1, moi = 0) {
+  const L = { ...T.L }, pl = PLATEAU[type], S = T.charges?.(moi) || null, rg = S?.length ? surPlateau(S) : [], b = T.objet(S ? 'plvide' : pl ? 'pl' + pl + q : type), lo = pl ? null : R.chose('louve'), d = b.m.geometry; if (!d.boundingBox) d.computeBoundingBox(); const y0 = pl ? .06 : -d.boundingBox.min.y, y1 = pl ? HAUT_PLATEAU : d.boundingBox.max.y; let t = 0; T.plv?.montre(false);
+  const o = { L, H: max(1.2, L.y - L.g - (pl ? 1.7 : 2.2)), h: 0, k: 0, met(h, dt = 0) { t += dt; o.h = h; const y = L.g + y0 + h, a = L.a + .5 * sin(t * .5) * min(1, h * .5); b.pose(L.x, y, L.z, a); if (S) S.forEach((o, i) => { if (!o.mort) o.pose(L.x + cos(a) * rg[i], y + .05 + o.bas, L.z - sin(a) * rg[i], a + PI / 2); }); lo?.pose(L.x, y + y1, L.z, a); T.cd.tend([L.x, L.y - .41, L.z], [L.x, y + y1 + (pl ? 0 : LONGE), L.z], 0); }, ote(vif) { R.jette(b); if (S) for (const o of S) if (!o.mort) o.montre(false); if (lo) R.jette(lo); T.ch = null; if (!T.cd || T.cd.mort) return; if (!vif || !T.plv) return repos(R, T); const h0 = o.h; R.anime(.34, k => { if (!T.ch && !T.cd.mort) repos(R, T, h0 * (1 - k)); }).catch(() => { }); } }; T.ch = o; o.met(0); return o;
 }
+/** De vraies pierres côte à côte sur le plateau : où va chacune. */
+const surPlateau = S => { const W = S.map(o => o.demi[2] * 2 + .03); let u = -W.reduce((a, b) => a + b, 0) / 2; return W.map(w => (u += w) - w / 2); };
 /** On met sur le plateau ce qui attendait à côté. */
-async function mets(R, T, L) { if (!L.length) return; const P = T.L, c = cos(P.a), s = sin(P.a), Q = L.map((o, i) => [o, o.x, o.y, o.z, o.a, (i - (L.length - 1) / 2) * .33]); await R.anime(.22, k => { for (const [o, x, y, z, a, u] of Q) o.pose(lerp(x, P.x + c * u, k), lerp(y, P.g + .22, k) + .26 * sin(k * PI), lerp(z, P.z - s * u, k), lerp(a, P.a + PI / 2, k)); }); R.J.son('pose'); for (const o of L) R.jette(o); }
+async function mets(R, T, L) { if (!L.length) return; const P = T.L, c = cos(P.a), s = sin(P.a), V = !!T.charges, rg = V && surPlateau(L), Q = L.map((o, i) => [o, o.x, o.y, o.z, o.a, V ? rg[i] : (i - (L.length - 1) / 2) * .33]); await R.anime(.22, k => { for (const [o, x, y, z, a, u] of Q) o.pose(lerp(x, P.x + c * u, k), lerp(y, V ? P.g + .11 + o.bas : P.g + .22, k) + .26 * sin(k * PI), lerp(z, P.z - s * u, k), lerp(a, P.a + PI / 2, k)); }); R.J.son('pose'); if (!V) for (const o of L) R.jette(o); }
 
 /** Le brin que tient quelqu'un qui hale : de la poulie à ses mains, puis lâche jusqu'à terre. Il reste tendu entre deux charges. */
 function brin(R, T, A) {
@@ -114,7 +116,7 @@ export const tirer = ({ type = 'bloc', n: nb = 4 } = {}) => async function* (R, 
   const m = R.Ma, L = { ...T.L }, d = 3.0, v = h => [L.x, L.g + .5 + h * .92, L.z]; T.seule?.(); T.leve = 1; m.poste([L.x + sin(L.a) * d, L.g + OEIL, L.z + cos(L.a) * d], v(0), .35); R.J.son('clac'); await R.attend(.22); const cd = R.corde(.016, 12), B = brassee(R, cd, () => [L.x + .1, L.y - .41, L.z], .16); let c = null, t = 0; const st = R.chaque(dt => { t = dt; });
   try {
     for (; ;) {
-      const g = T.engage(j); if (!g) return; await mets(R, T, g.L); c = charge(R, T, type, g.q); const n = typeof nb === 'function' ? nb(T) : nb;
+      const g = T.engage(j); if (!g) return; await mets(R, T, g.L); c = charge(R, T, type, g.q, 1); const n = typeof nb === 'function' ? nb(T) : nb;
       for (let i = 0; i < n; i++) { const o = c; await B.coup(k => { o.met(o.H * (i + k) / n, t); if (m.fixe) m.fixe.v = v(o.h); }); if (i < n - 1) yield 0; } R.J.son('choc'); c.ote(1); c = null; if (m.fixe) m.fixe.v = v(0); yield g.q;
     }
   } finally { st(); B.fin(); R.jette(cd); c?.ote(); T.leve = 0; m.defige(); }

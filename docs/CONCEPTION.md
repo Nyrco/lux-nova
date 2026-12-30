@@ -71,13 +71,16 @@ Premier bâtiment, entier et petit : la chapelle d'axe, tout au bout du chœur. 
 Anciennes parties : `migre` (etat.js) donne la chapelle toute bâtie à qui a passé le chapitre un.
 
 ### Ses murs, pierre par pierre (`js/recit/pierres.js`, `js/recit/murs.js`)
-Règle : une pierre posée est une pierre du mur, à sa place exacte ; rien ne se bâtit tout seul, ni la pierre, ni le bois. 737 pierres, 581 deniers pour qui fait tout seul. Une pierre se pose en 0,62 s (truelle, pierre, maillet), bouton tenu.
+Règle : une pierre posée est une pierre du mur, à sa place exacte ; rien ne se bâtit tout seul, ni la pierre, ni le bois ; et rien ne marche à la place du joueur. 709 pierres, 2 484 deniers pour qui fait tout seul (environ deux heures ; trois quarts d'heure à une heure en engageant du monde).
+Le trajet d'une pierre (`js/recit/trajet.js`) : elle est brute et de travers sur le tréteau ; trois coups de ciseau la mettent droite ; elle va par terre, à côté ; le joueur la prend à deux mains, marche jusqu'à sa place, marquée en clair dans le mur, et la pose (la pierre à ses pieds, la truelle, la pierre, le maillet : une seconde et quart). Il reste où il est. Là-haut, la pierre monte d'abord à la corde ; on grimpe à l'échelle, et l'on fait le tour du mur sur les planches (`Planches`), puis sur la tête des murs et la voûte. C'est toujours la vraie pierre qu'on voit, du tréteau au mur : même forme, même teinte. Les plus grosses sont portées un peu réduites et reprennent leur taille en entrant dans le mur.
 Le modèle garde, pour chaque sommet, la pierre à laquelle il appartient (`Mason.suivi`, `sid`, `loc`). `ranger` en tire l'ordre de pose : chaque lit fait le tour, chaque pierre porte sur le sol, sur une pierre déjà posée ou sur un cintre. Moulures, blocage et départs de voûte pris dans le mur viennent avec leur bloc. `Carriere` tient le compte et choisit d'où l'on regarde (`oeil` : ni mur ni cintre devant).
 Montages, chacun quand le mur l'attend, geste par geste, toujours de la main du joueur, même avec trois personnes engagées :
 - rang 103, le mur passe la portée des bras : damer le sol, dresser le premier échafaudage, construire la poulie (roue entre les joues, axe chassé au maillet, mât dressé à la corde, bras, cheville, corde dans la gorge, nœuds au plateau) ;
-- rangs 216, 312, 435, 529 : un étage d'échafaudage de plus, la potence suit ;
-- rangs 336 et 372 à 390 : le cintre du grand arc, puis celui de chaque baie ; rang 606 : le cintre de la voûte ;
+- rangs 216, 312, 430, 533 : un étage d'échafaudage de plus, la potence suit ;
+- rangs 336 et 372 à 390 : le cintre du grand arc, puis celui de chaque baie ; rang 605 : le cintre de la voûte ;
 - à la fin : chasser les coins et ôter tous les cintres.
+- voûte : le bord d'un voûtain s'attache au flanc de la nervure tant qu'elle monte droit, puis passe sur son dos ; tout en bas, où il n'est qu'une lame, il fait corps avec elle (le tas-de-charge). Le dos brut d'un voûtain s'arrête au milieu de la nervure : il ne traverse jamais la face du voisin ;
+- matière : chaque face d'une pierre, même un joint ou un bout de moulure, a ses vraies coordonnées de texture (`grain`, dans `pleines.js`) ;
 Avant la poulie, la pierre taillée va droit du tas au mur : il n'y a rien à lever. État gardé : `t.v = 2`, `t.m` (montage), `t.mi` (geste du montage). Une partie d'avant ce système reprend à la première pierre. Essais : `tests/murs.test.mjs`.
 
 ## La fouille (toute la fosse, motte par motte)

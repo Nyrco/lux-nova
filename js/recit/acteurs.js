@@ -62,6 +62,8 @@ export const GENS = {
   ysabeau: { nom: 'Ysabeau', de: 'porteuse d’eau', voix: 202, ...dame('f_mure', 1, ['VEIL'], 0x8a5a3e, 0xc9bda2, .5, 0x4b4038, { s: .97 }) },
   thierry: { nom: 'Thierry', de: 'tailleur de pierre', voix: 130, ...homme('h_sec', 0, ['CAP', 'HAIR', 'APRON'], 0x6e5648, 0x35507e, .46, 0x4b4038, { s: 1.0 }) },
   mathilde: { nom: 'Mathilde', de: 'porteuse', voix: 188, ...dame('f_jeune', 2, ['VEIL', 'APRON'], 0x4a5f52, 0xb0a084, .4, 0x4b4038, { s: 1.02 }) },
+  gaucher: { nom: 'Gaucher', de: 'maçon, cousin de Garin', voix: 92, ...homme('h_large', 0, ['HAIR', 'BEARD', 'APRON'], 0x5f6a4c, 0x4a4438, .34, 0x4b4038, { barbe: .9, s: 1.05 }) },
+  landry: { nom: 'Landry', de: 'maçon, l’autre cousin de Garin', voix: 128, ...homme('h_sec', 0, ['STRAWHAT', 'HAIR', 'APRON'], 0x8a6a3e, 0x5a6470, .24, 0x4b4038, { s: 1.01 }) },
   garin: { nom: 'Garin', de: 'maçon', voix: 100, ...homme('h_fort', 1, ['CAP', 'HAIR', 'BEARD', 'APRON'], 0x7a4f3a, 0x4a5868, .30, 0x4b4038, { barbe: .8, s: 1.03 }) },
   guibert: { nom: 'Guibert', de: 'haleur', voix: 78, ...homme('h_large', 0, ['HAIR', 'BEARD', 'HOOD'], 0x4d5a44, 0x6b5a48, .24, 0x3e4552, { barbe: 1, s: 1.10 }) },
   aubry: { nom: 'Aubry', de: 'marcheur de roue', voix: 148, ...homme('h_fin', 1, ['STRAWHAT', 'HAIR'], 0x8a6d3e, 0xb0a084, .3, 0x4b4038, { s: .97 }) },
@@ -104,7 +106,7 @@ export class Acteur {
   fait(geste, outil = 0) { this.geste = geste; this.outil = outil; if (!this.route) this.prend(); return this; }
   tourne(v) { this.a1 = Array.isArray(v) ? atan2(v[0] - this.p.x, v[1] - this.p.z) : v; return this; }
   /** Va quelque part à pied ; promesse tenue à l'arrivée. */
-  va(x, z, { a = null, vite = 0, geste, outil, porte = 0 } = {}) { if (geste) this.geste = geste; if (outil != null) this.outil = outil; this.suis = 0; const L = this.R.Ma.chemin(this.p.x, this.p.z, x, z) || [[x, z]]; const aa = Array.isArray(a) ? atan2(a[0] - x, a[1] - z) : a; hold(this.p, porte ? PART[porte] : 0); return new Promise(ok => { this.route = { L, i: 0, a: aa, vite, ok, porte }; }); }
+  va(x, z, { a = null, vite = 0, geste, outil, porte = 0 } = {}) { if (geste) this.geste = geste; if (outil != null) this.outil = outil; this.suis = 0; const m = this.R.Ma, L = m.auSol(() => m.chemin(this.p.x, this.p.z, x, z)) || [[x, z]]; const aa = Array.isArray(a) ? atan2(a[0] - x, a[1] - z) : a; hold(this.p, porte ? PART[porte] : 0); return new Promise(ok => { this.route = { L, i: 0, a: aa, vite, ok, porte }; }); }
   /** Suit le joueur de près. */
   accompagne(oui = true) { this.cote = oui && Object.values(this.R.P).some(A => A !== this && A.suis && !A.cote) ? 1 : 0; this.suis = oui ? 1 : 0; this.tr = 0; if (oui) { this.geste = 'repos'; this.outil = 0; this.prend(); } return this; }
   /** On lui parle : il s'arrête là où il est. */

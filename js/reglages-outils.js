@@ -33,7 +33,8 @@ export const REGLAGES_OUTILS = {
 //
 // Le prix qu'il faut payer, une seule fois, pour engager quelqu'un jusqu'à la fin de l'ouvrage (de 1 à 9999 deniers).
 // « Fait seul » : ce que l'ouvrage entier rapporte à qui fait tout de ses mains. C'est le bon repère pour doser :
-// au départ, le premier ouvrier coûte un peu moins de la moitié de cette somme, le troisième un peu plus des deux tiers.
+// au départ, le premier ouvrier coûte un peu moins de la moitié de cette somme, le troisième un peu plus des deux tiers
+// (sauf pour les murs de la chapelle, bien plus longs que le reste).
 // La même personne peut avoir un prix différent d'un ouvrage à l'autre.
 
 /** Pour changer tous les prix d'un coup, en pour cent. 100 : comme écrit ci-dessous. 150 : moitié plus cher. 50 : moitié prix. */
@@ -56,11 +57,13 @@ export const REGLAGES_OUVRIERS = {
     herve:      155, // jette les pierres
     ermengarde: 195, // porte les seaux
   },
-  // Les murs de la chapelle, pierre par pierre. Fait seul : 581 deniers.
+  // Les murs de la chapelle, 709 pierres, une par une : le plus long ouvrage du chapitre. On y engage plus de monde. Fait seul : 2484 deniers.
   pointe: {
     thierry:    170, // taille
     guibert:    215, // tire la corde
     garin:      260, // pose
+    gaucher:    300, // pose
+    landry:     340, // pose
   },
 
   // ── Chapitre 2, Les fondations ──
