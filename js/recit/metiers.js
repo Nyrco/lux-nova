@@ -99,11 +99,11 @@ export async function verser(R, o, L) {
 // ── Au bord de la fosse ──────────────────────────────────────────────────────
 /** Jette les pierres dans la fosse, l'une après l'autre : on se penche vers la brouette, on lance ; chacune va à sa place. */
 export async function* jeter(R, T, j) {
-  const m = R.Ma, L = T.L, V = T.D.jet(T), q = await campe(R, V.vise[0], V.vise[1], V.vise[2], V.d, { a: V.a, sol: V.g }), c = cos(q.a), s = sin(q.a), cote = V.cote, W = (x, y, z) => [q.x + c * x + s * z, q.g + y, q.z - s * x + c * z]; let o = null, k = 0, l = 0, n = -1;
+  const m = R.Ma, L = T.L; let V, q, c, s, cote; const va = async () => { V = T.D.jet(T); q = await campe(R, V.vise[0], V.vise[1], V.vise[2], V.d, { a: V.a, sol: V.g }); c = cos(q.a); s = sin(q.a); cote = V.cote; }; await va(); const W = (x, y, z) => [q.x + c * x + s * z, q.g + y, q.z - s * x + c * z]; let o = null, k = 0, l = 0, n = -1;
   R.mainsScene = mains(() => { const P = W(lerp(cote * .78, 0, k), lerp(.70, 1.02, k) - .06 * l, lerp(.30, -.62 - .28 * l, k)); if (o && !l) o.pose(P[0], P[1], P[2], q.a + (1 - k) * .6, -.25 * k); const w = .28 + l * .10, h = e => ({ g: [P[0] + c * w * e, P[1] - .05 + l * .12, P[2] - s * w * e], ax: [-s, 0, -c], dn: [-c * e, .1, s * e], ouv: 1 }); return { d: h(1), g: h(-1) }; });
   try {
     for (; ;) {
-      if (!T.engage(j)) return; n = L.prend(); o = R.chose(L.ou(n).type); k = 0; l = 0; V.prend(); const b = o;
+      if (!T.peut(j)) return; if (V.loin()) await va(); if (!T.engage(j)) return; n = L.prend(); o = R.chose(L.ou(n).type); k = 0; l = 0; V.prend(); const b = o;
       await R.anime(.60, v => { k = fil(v, [[0, 0], [.10, 0], [.56, 1], [1, 1]]); if (v > .60 && o) { o = null; L.lance(n, [b.x, b.y, b.z], { o: b, a: b.a, rx: -.25 }); n = -1; } l = v < .56 ? 0 : max(.01, sin(clamp((v - .56) / .44) * PI)); }, false); yield 1;
     }
   } finally { R.mainsScene = null; if (o) R.jette(o); if (n >= 0) L.rend(n); m.defige(); }

@@ -50,10 +50,11 @@ export const REGLAGES_OUVRIERS = {
     ermengarde: 150, // porte la terre
     odon:       190, // bêche
   },
-  // Les fondations de la chapelle. Fait seul : 168 deniers.
+  // Les fondations de la chapelle. Fait seul : 294 deniers.
   socle: {
-    baudouin:   75, // gâche le mortier
-    herve:      95, // porte
+    baudouin:   120, // gâche le mortier
+    herve:      155, // jette les pierres
+    ermengarde: 195, // porte les seaux
   },
   // Les murs de la chapelle. Fait seul : 288 deniers.
   pointe: {

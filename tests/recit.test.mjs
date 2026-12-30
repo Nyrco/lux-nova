@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { CHAPITRES, NOTES } from '../js/recit/chapitres.js'; import { GENS } from '../js/recit/acteurs.js'; import { FORMES } from '../js/recit/objets.js'; import { Props } from '../js/world/site.js'; import { CLIPS } from '../js/world/gestes.js'; import { PART } from '../js/world/people.js'; import { SIGNES } from '../js/ui/dessins.js';
 import { TRAVAUX } from '../js/recit/travaux.js'; import { gage, prixDe, seul, Travail } from '../js/recit/travail.js'; import { OUTILS, outillage } from '../js/recit/fouille.js'; import { REGLAGES_OUTILS, REGLAGES_OUVRIERS } from '../js/reglages-outils.js'; import { POINTE, enMottes, migre, neuf } from '../js/recit/etat.js'; import { MOTTES } from '../js/world/mottes.js'; import { NMOTTES, auBord } from '../js/world/terre.js';
-import { LOTS, PAN, PAR, dispose } from '../js/recit/lits.js'; import { LAISSE, etape, passe, reprend } from '../js/recit/passe.js'; const { floor } = Math;
+import { LOTS, PAN, PAR, PIED, bord, dispose, semelle } from '../js/recit/lits.js'; import { LAISSE, etape, passe, reprend } from '../js/recit/passe.js'; const { floor } = Math;
 const lit = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), propre = (f, n) => ({ n, s: lit(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '') }), src = CHAPITRES.map((_, i) => propre(`js/recit/ch/ch${i + 1}.js`, 'ch' + (i + 1))), sons = new Set([...lit('js/audio/son.js').matchAll(/case '(\w+)'/g)].map(m => m[1])), dessins = lit('js/ui/dessins.js'), foule = new Set(['manant', 'femme', 'enfant', 'bourgeois', 'moine', 'clerc', 'tailleur', 'macon', 'manoeuvre', 'charpentier', 'terrassier', 'forgeron', 'verrier', 'eveque', 'garde']);
 /* les travaux payés parlent au même moteur, sous le nom de R */
 for (const n of ['fouille', 'echoppe', 'travaux', 'travaux2', 'chaine', 'metiers', 'metiers2', 'mouvement', 'travail']) { const p = propre(`js/recit/${n}.js`, n); p.s = p.s.replace(/\bR\./g, 'Q.'); src.push(p); }
@@ -65,7 +65,18 @@ test('chaque pierre a sa place dans la fosse, chaque seau son lit', () => {
   });
   for (let b = 0; b < lits; b++) { const s = lots.filter(o => o.lit === b).reduce((a, o) => a + (o.u1 - o.u0) * (o.v1 - o.v0), 0); assert.ok(Math.abs(s - L * P) < 1e-6, 'un lit de mortier couvre tout le pan'); }
 });
-test('les fosses se remplissent par lits entiers', () => { for (const id of ['socle', 'fondations', 'facade']) { const D = TRAVAUX[id]; assert.equal(D.n % (LOTS * PAR), 0, id); assert.equal(D.lot % PAR, 0, id); assert.ok(D.pan, id); } });
+test('la première fosse est vide, et le pied des murs en fait tout le tour', () => {
+  const D = TRAVAUX.socle, T = bord(D.pan.tour), lits = D.n / (PIED.tours * PIED.rangs * PAR), { lots, pierres } = semelle({ L: T.L, lits }); assert.ok(!D.pan.murs, 'rien n’est bâti avant qu’on arrive'); assert.equal(lits, 2); assert.equal(pierres.length, D.n); assert.equal(lots.length * PAR, D.n);
+  const coin = p => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => T.en(p.u + a * p.l / 2, p.v + b * p.p / 2));
+  pierres.forEach((p, i) => {
+    const o = lots[p.lot]; assert.equal(p.lot, floor(i / PAR)); assert.ok(p.u - p.l / 2 >= o.u0 - 1e-6 && p.u + p.l / 2 <= o.u1 + 1e-6, `la pierre ${i} déborde de son mortier`); assert.ok(p.l > .45 && p.l < .95 && p.p > .36, `la pierre ${i} : ${p.l} sur ${p.p}`);
+    for (const [x, z] of [...coin(p), T.en(p.u, p.v)]) { const d = auBord(x, z); assert.ok(d < .04 && d > -1.12, `la pierre ${i} sort du pied du mur : ${d}`); }
+    for (const q of pierres.slice(0, i)) if (q.lit === p.lit) assert.ok(Math.abs(q.u - p.u) >= (q.l + p.l) / 2 - 1e-6 || Math.abs(q.v - p.v) >= (q.p + p.p) / 2 - 1e-6, `deux pierres au même endroit : ${i}`);
+  });
+  for (let b = 0; b < lits; b++) assert.ok(Math.abs(lots.filter(o => o.lit === b).reduce((a, o) => a + (o.u1 - o.u0) * (o.v1 - o.v0), 0) - T.L * PIED.P) < 1e-6, 'un lit fait tout le tour');
+  for (let i = PIED.rangs; i < lots.length; i++) { const m = o => (o.u0 + o.u1) / 2; assert.ok(Math.abs(m(lots[i]) - m(lots[i - PIED.rangs])) < 2.9, 'on avance de proche en proche'); }
+});
+test('les fosses se remplissent par lits entiers', () => { for (const id of ['fondations', 'facade']) { const D = TRAVAUX[id]; assert.equal(D.n % (LOTS * PAR), 0, id); assert.equal(D.lot % PAR, 0, id); assert.ok(D.pan, id); } });
 
 // ── Passer un chapitre ───────────────────────────────────────────────────────
 test('on peut passer tous les chapitres, un par un', () => {
