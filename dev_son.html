@@ -1,17 +1,19 @@
-<!DOCTYPE html><meta charset="utf-8"><title>Banc du son</title>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<!DOCTYPE html><meta charset="utf-8" /><title>Banc du son</title>
+<script type="importmap">
+  {"imports":{"three":"./vendor/three.module.min.js"}}
+</script>
 <script type="module">
-import { Son } from './js/audio/son.js';
-const SR = 44100;
-const wav = b => { const n = b.length, a = b.getChannelData(0), c = b.getChannelData(1), o = new Int16Array(n * 2); for (let i = 0; i < n; i++) { o[i * 2] = Math.max(-1, Math.min(1, a[i])) * 32767; o[i * 2 + 1] = Math.max(-1, Math.min(1, c[i])) * 32767; } let s = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
-/** Rend un son nommé et renvoie le PCM 16 bits stéréo. */
-window.rend = async (nom, d) => { const x = new OfflineAudioContext(2, SR * d, SR), s = new Son({ musique: .7, bruits: .8 }, x); s.test = true; s.tour = [-150, 14, 66]; s.ear = { x: 0, y: 10, z: 60, rx: 1, rz: 0 }; s.joue(nom); return wav(await x.startRendering()); };
-/** Rend le murmure d'une réplique : @voix:durée:{"f":120,"t":"…"} */
-window.voix = async (d, o = {}) => { const x = new OfflineAudioContext(2, SR * d, SR), s = new Son({ musique: .7, bruits: .8 }, x); s.test = true; s.ear = { x: 0, y: 1, z: 2, rx: 1, rz: 0 }; s.parole({ def: { voix: o.f || 120 }, x: 0, tete: 1.6, z: 0 }, o.t || 'Donnez-leur à boire, maître. Vous voyez ?'); return wav(await x.startRendering()); };
-/** Rend l'ambiance du chantier pendant d secondes. o : ajuste la scène. */
-window.scene = async (d, o = {}) => {
-  const x = new OfflineAudioContext(2, SR * d, SR), s = new Son({ musique: .7, bruits: .8 }, x); s.test = true; const p = o.pos || [0, 10, 60];
-  const e = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...p, 1], M = { P: { camera: { position: { x: p[0], y: p[1], z: p[2] }, matrixWorld: { elements: e } } }, plan: { D: { xN: -56, yW: 31, H: 30, xF: -56 } }, vp: o.vp || {}, C: { inside: () => !!o.dedans, zone: () => 'ch', target: () => ({ x: 10, y: 8, z: 18 }) }, h: o.h ?? 10, night: o.nuit ?? 0, lock: null, w: { vent: o.vent ?? .9, pluie: o.pluie || 0 }, snow: 0, cover: .4, ctx: { has: { loge: 1, forge: 1, charpente: 1 }, staff: { tailleurs: 14, forgerons: 3, charpentiers: 8, macons: 14 }, works: [{ id: 'ch-murs' }], digs: [], still: false }, W: { cranes: [{ vis: 1, ph: 2, pos: { x: 14, y: 8, z: 18 } }] } }, J = { M, etat: o.etat || 'jeu', v: 1, bloque: 0, partie: true, S: { total: 90, f: o.f ?? .4, s: { flags: { sacre: o.sacre || 0 } } } };
-  s.att = o.musique ? .3 : 999; const st = .1; for (let t = st; t < d - .05; t += st) { const q = Math.round(t * SR / 128) * 128 / SR; x.suspend(q).then(() => { s.maj(st, J); x.resume(); }); } s.maj(.02, J); return wav(await x.startRendering()); };
-window.__ready = true;
+  import { Son } from './js/audio/son.js';
+  const SR = 44100;
+  const wav = b => { const n = b.length, a = b.getChannelData(0), c = b.getChannelData(1), o = new Int16Array(n * 2); for (let i = 0; i < n; i++) { o[i * 2] = Math.max(-1, Math.min(1, a[i])) * 32767; o[i * 2 + 1] = Math.max(-1, Math.min(1, c[i])) * 32767; } let s = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+  /** Rend un son nommé et renvoie le PCM 16 bits stéréo. */
+  window.rend = async (nom, d) => { const x = new OfflineAudioContext(2, SR * d, SR), s = new Son({ musique: .7, bruits: .8 }, x); s.test = true; s.tour = [-150, 14, 66]; s.ear = { x: 0, y: 10, z: 60, rx: 1, rz: 0 }; s.joue(nom); return wav(await x.startRendering()); };
+  /** Rend le murmure d'une réplique : @voix:durée:{"f":120,"t":"…"} */
+  window.voix = async (d, o = {}) => { const x = new OfflineAudioContext(2, SR * d, SR), s = new Son({ musique: .7, bruits: .8 }, x); s.test = true; s.ear = { x: 0, y: 1, z: 2, rx: 1, rz: 0 }; s.parole({ def: { voix: o.f || 120 }, x: 0, tete: 1.6, z: 0 }, o.t || 'Donnez-leur à boire, maître. Vous voyez ?'); return wav(await x.startRendering()); };
+  /** Rend l'ambiance du chantier pendant d secondes. o : ajuste la scène. */
+  window.scene = async (d, o = {}) => {
+    const x = new OfflineAudioContext(2, SR * d, SR), s = new Son({ musique: .7, bruits: .8 }, x); s.test = true; const p = o.pos || [0, 10, 60];
+    const e = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...p, 1], M = { P: { camera: { position: { x: p[0], y: p[1], z: p[2] }, matrixWorld: { elements: e } } }, plan: { D: { xN: -56, yW: 31, H: 30, xF: -56 } }, vp: o.vp || {}, C: { inside: () => !!o.dedans, zone: () => 'ch', target: () => ({ x: 10, y: 8, z: 18 }) }, h: o.h ?? 10, night: o.nuit ?? 0, lock: null, w: { vent: o.vent ?? .9, pluie: o.pluie || 0 }, snow: 0, cover: .4, ctx: { has: { loge: 1, forge: 1, charpente: 1 }, staff: { tailleurs: 14, forgerons: 3, charpentiers: 8, macons: 14 }, works: [{ id: 'ch-murs' }], digs: [], still: false }, W: { cranes: [{ vis: 1, ph: 2, pos: { x: 14, y: 8, z: 18 } }] } }, J = { M, etat: o.etat || 'jeu', v: 1, bloque: 0, partie: true, S: { total: 90, f: o.f ?? .4, s: { flags: { sacre: o.sacre || 0 } } } };
+    s.att = o.musique ? .3 : 999; const st = .1; for (let t = st; t < d - .05; t += st) { const q = Math.round(t * SR / 128) * 128 / SR; x.suspend(q).then(() => { s.maj(st, J); x.resume(); }); } s.maj(.02, J); return wav(await x.startRendering()); };
+  window.__ready = true;
 </script>

@@ -4,166 +4,1700 @@ import { OEIL } from '../marche.js';
 import { GND } from '../../world/terrain.js';
 import { clamp, lerp } from '../../core/util.js';
 const { PI, sin, cos, sqrt, acos, random, min, max } = Math;
-// Chapitre cinq. Il pleut dans l'église : le mortier frais ne tient pas sans toit. Le toit posé, on apprend qu'une voûte
-// pousse, et qu'on retient un mur à l'épaule. La clef entre à trente mètres du sol, puis on ôte les bois en regardant un fil.
-const SOCLE = [15.6, .2], ECH = 9.4, CLEF = 12.5, PIED = [21.7, 13.262], FIL = [12.5, 4.92], BOUT = [11.9, 5.95];
-const OGIVES = .7265, POSEE = .7385, HT = .415; // la grande voûte : ogives montées sans leur clef, puis avec ; dessus de la clef
+// Chapitre cinq. Il pleut dans l'église : le mortier frais ne tient pas sans toit. Le toit posé, on
+// apprend qu'une voûte
+// pousse, et qu'on retient un mur à l'épaule. La clef entre à trente mètres du sol, puis on ôte les
+// bois en regardant un fil.
+const SOCLE = [15.6, 0.2];
+const ECH = 9.4;
+const CLEF = 12.5;
+const PIED = [21.7, 13.262];
+const FIL = [12.5, 4.92];
+const BOUT = [11.9, 5.95];
+const OGIVES = 0.7265;
+const POSEE = 0.7385;
+const HT = 0.415; // la grande voûte : ogives montées sans leur clef, puis avec ; dessus de la clef
 const BARREAUX = { 24: 'Cent un', 30: 'Cent vingt-cinq', 36: 'Cent cinquante' };
 /** La voûte en coupe, telle qu'on la voit du bout ouvert du chœur. */
-const coupe = D => { const S = 5.3, h = D.H - .5 - D.yS, R = (S * S + h * h) / (2 * S), a1 = acos((R - S) / R), l = []; for (let i = 0; i <= 14; i++) { const a = a1 * i / 14; l.push([5.6, D.yS + sin(a) * R, S - R + cos(a) * R]); } return [l, l.map(([x, y, z]) => [x, y, -z])]; };
-/** Les arcs qui retiennent les murs : 0 sous le toit des tribunes, 1 à l'épaule, 2 sous la gouttière. */
-const arcs = (D, j) => { const y0 = [D.yF - 1.9, D.yS - 2.15, D.yS + 2.05][j], dy = j ? 4.7 : 2.9, L = []; for (const s of [-1, 1]) { const l = []; for (let i = 0; i <= 10; i++) { const a = 1.13 * i / 10; l.push([5.6, y0 + dy * sin(a) / sin(1.13), s * (12.4 - 5.6 * (1 - cos(a)) / (1 - cos(1.13)))]); } L.push(l, [[5.6, y0, s * 12.4], [5.6, y0 + (j ? 2.1 : 1), s * 12.4], [5.6, y0 + dy + (j ? 2.7 : 1.1), s * 6.8], [5.6, y0 + dy, s * 6.8]]); } return L; };
+const coupe = (D) => {
+  const S = 5.3;
+  const h = D.H - 0.5 - D.yS;
+  const rayon = (S * S + h * h) / (2 * S);
+  const a1 = acos((rayon - S) / rayon);
+  const liste = [];
+  for (let i = 0; i <= 14; i++) {
+    const angle = (a1 * i) / 14;
+    liste.push([5.6, D.yS + sin(angle) * rayon, S - rayon + cos(angle) * rayon]);
+  }
+
+  return [liste, liste.map(([x, y, z]) => [x, y, -z])];
+};
+
+/**
+ * Les arcs qui retiennent les murs : 0 sous le toit des tribunes, 1 à l'épaule, 2 sous la
+ * gouttière.
+ */
+const arcs = (dims, j) => {
+  const y0 = [dims.yF - 1.9, dims.yS - 2.15, dims.yS + 2.05][j];
+  const dy = j ? 4.7 : 2.9;
+  const liste = [];
+  for (const s of [-1, 1]) {
+    const liste2 = [];
+    for (let i = 0; i <= 10; i++) {
+      const angle = (1.13 * i) / 10;
+      liste2.push([
+        5.6, y0 + (dy * sin(angle)) / sin(1.13),
+        s * (12.4 - (5.6 * (1 - cos(angle))) / (1 - cos(1.13))),
+      ]);
+    }
+
+    liste.push(liste2, [
+      [5.6, y0, s * 12.4],
+      [5.6, y0 + (j ? 2.1 : 1), s * 12.4],
+      [5.6, y0 + dy + (j ? 2.7 : 1.1), s * 6.8],
+      [5.6, y0 + dy, s * 6.8],
+    ]);
+  }
+
+  return liste;
+};
+
 /** Les arcs tiennent-ils les murs où il faut ? */
-const tenus = s => (s.choix.arc ?? 1) === 1 || !!s.faits['5arc'];
+const tenus = (s) => (s.choix.arc ?? 1) === 1 || !!s.faits['5arc'];
 // ce qu'on grave sur le dessus de la clef : traits dans un carré d'un mètre
-const rond = (x, y, r, n = 10, a0 = 0, a1 = 2 * PI) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [x + r * cos(a), y + r * sin(a)]; });
+const rond = (x, y, rayon, n = 10, a0 = 0, a1 = 2 * PI) =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const angle = a0 + ((a1 - a0) * i) / n;
+    return [x + rayon * cos(angle), y + rayon * sin(angle)];
+  });
 const GRAVES = [
-  [[[-.05, 0], [.05, 0]], [[0, -.07], [0, .07]], [[-.30, .16], [-.20, .16]], [[-.30, .12], [-.20, .12]], [[-.25, .09], [-.25, .22], [-.28, .18]], [[-.25, .22], [-.22, .18]], [[.20, .10], [.30, .10]], [[.20, .16], [.30, .16]], rond(.25, .22, .025, 7), rond(-.24, -.18, .055), [[-.24, -.24], [-.24, -.12]], [[.18, -.12], [.32, -.12], [.25, -.24], [.18, -.12]], [[-.04, .26], [.04, .30]], [[-.04, .30], [.04, .26]], [[-.05, -.30], [0, -.24], [.05, -.30]]],
-  [rond(0, -.06, .17, 14, -2.2, 5.35), rond(-.075, .11, .065), rond(.075, .11, .065), rond(-.075, .11, .016, 6), rond(.075, .11, .016, 6), [[-.02, .06], [0, .02], [.02, .06]], [[-.15, .19], [-.10, .24], [-.06, .18], [.06, .18], [.10, .24], [.15, .19]], [[-.06, -.24], [-.06, -.30]], [[.06, -.24], [.06, -.30]], [[-.22, -.31], [.22, -.31]], [[-.06, -.08], [0, -.12], [.06, -.08]], [[-.08, -.02], [0, -.06], [.08, -.02]]],
+  [
+    [[-0.05, 0], [0.05, 0]], [[0, -0.07], [0, 0.07]], [[-0.3, 0.16], [-0.2, 0.16]],
+    [[-0.3, 0.12], [-0.2, 0.12]], [[-0.25, 0.09], [-0.25, 0.22], [-0.28, 0.18]],
+    [[-0.25, 0.22], [-0.22, 0.18]], [[0.2, 0.1], [0.3, 0.1]], [[0.2, 0.16], [0.3, 0.16]],
+    rond(0.25, 0.22, 0.025, 7), rond(-0.24, -0.18, 0.055), [[-0.24, -0.24], [-0.24, -0.12]],
+    [[0.18, -0.12], [0.32, -0.12], [0.25, -0.24], [0.18, -0.12]], [[-0.04, 0.26], [0.04, 0.3]],
+    [[-0.04, 0.3], [0.04, 0.26]], [[-0.05, -0.3], [0, -0.24], [0.05, -0.3]],
+  ],
+  [
+    rond(0, -0.06, 0.17, 14, -2.2, 5.35), rond(-0.075, 0.11, 0.065), rond(0.075, 0.11, 0.065),
+    rond(-0.075, 0.11, 0.016, 6), rond(0.075, 0.11, 0.016, 6),
+    [[-0.02, 0.06], [0, 0.02], [0.02, 0.06]],
+    [[-0.15, 0.19], [-0.1, 0.24], [-0.06, 0.18], [0.06, 0.18], [0.1, 0.24], [0.15, 0.19]],
+    [[-0.06, -0.24], [-0.06, -0.3]], [[0.06, -0.24], [0.06, -0.3]], [[-0.22, -0.31], [0.22, -0.31]],
+    [[-0.06, -0.08], [0, -0.12], [0.06, -0.08]], [[-0.08, -0.02], [0, -0.06], [0.08, -0.02]],
+  ],
 ];
 
 const ch = {
   titre: { rang: 'Chapitre cinq', nom: 'Le toit et la voûte', image: 'voute' },
-  texte: 'Octobre 1178. Les murs ont fini de monter. Entre eux, il n’y a que le ciel. Ce matin, le ciel est descendu dans l’église.',
+  texte:
+    'Octobre 1178. Les murs ont fini de monter. Entre eux, il n’y a que le ciel. Ce matin, le ciel est descendu dans l’église.',
   ouvrages: ['ch-fond', 'ch-murs', 'ch-vbas', 'ch-trib', 'ch-haut'],
-  pose(Q, i) {
-    const M = Q.M, S = Q.S, s = Q.s, F = s.faits, D = M.plan.D, k = Q.k = {}; s.prof = 1; s.rude = .3; s.bel = i === 2 ? .45 : 1; S.atelier('puits', 'loge', 'forge', 'charpente'); S.ouvrage('ch-fond', 1, { d: 1 }); for (const id of ['ch-murs', 'ch-trib', 'ch-haut']) S.ouvrage(id, 1); S.ouvrage('ch-vbas', 1, { strike: 1 });
-    s.cour = [.5, .55, .5, .5, .55, .55][i]; S.gens({ tailleurs: [4, 5, 5, 5, 6, 6][i], sculpteurs: 0, charpentiers: [2, 6, 2, 3, 5, 5][i], forgerons: 1, verriers: 0, manoeuvres: [3, 6, 5, 6, 6, 5][i] }); S.date([1178, 1179, 1180, 1180, 1181, 1181][i], [.80, .36, .17, .31, .40, .79][i]); S.reserve({ pierre: .4, bois: [.35, .5, .3, .2, .3, .2][i], chaux: .25, fer: .3, plomb: i > 1 ? .2 : 0, taille: .3 });
-    if (i === 1) S.ouvrage('ch-char', .2, { eq: 6 }); if (i > 1) S.ouvrage('ch-char', 1); if (i > 3 && (s.choix.arc !== 0 || F['5arc'])) S.ouvrage('ch-arcs', 1); if (i === 4) S.ouvrage('ch-vout', OGIVES, { eq: 0, strike: 0 }); if (i === 5) S.ouvrage('ch-vout', 1, { eq: 0, strike: 0 });
-    Q.meteo([{ cover: 1, pluie: 1, vent: .5 }, { cover: .26, pluie: 0, vent: .8 }, { cover: .62, pluie: 0, vent: .6 }, { cover: 1, pluie: .85, vent: .5 }, { cover: .24, pluie: 0, vent: .5 }, { cover: .30, pluie: 0, vent: .4 }][i]); Q.heure([10.5, 9.3, 10.8, 13.6, 9.8, 11.2][i], true); Q.dh = .0032; Q.pret(); Q.suit(new Rampe(M, { x0: 3.35, x1: 6.55, z0: -1.5, z1: 1.5 })); const c = Q.qui('colin', 'colin2'), pers = (id, x, z, v, g) => Q.qui(id).pose(x, z, v, g); k.H = D.H; k.y = D.yW; k.p = D.H - .62; k.pou = D.yW + .5 + (D.ridge - D.yW - .52) * .36;
-    if (i === 0) {
-      Q.Ma.pose(8.6, -.4, [15.6, 6]); c.pose(14.7, 8.0, [9, 0]); pers('mahaut', 17.5, 8.9, [13, 2]); pers('renaud', 14.1, 9.8, [13, 2]); pers('oudart', 16.0, 10.3, [14, 6]); this.socle(Q);
+  pose(recit, i) {
+    const monde = recit.monde;
+    const sauvegarde = recit.sauvegarde;
+    const partie = recit.partie;
+    const faits = partie.faits;
+    const dims = monde.plan.D;
+    const scene = (recit.scene = {});
+    partie.prof = 1;
+    partie.rude = 0.3;
+    partie.bel = i === 2 ? 0.45 : 1;
+    sauvegarde.atelier('puits', 'loge', 'forge', 'charpente');
+    sauvegarde.ouvrage('ch-fond', 1, { d: 1 });
+    for (const id of ['ch-murs', 'ch-trib', 'ch-haut']) {
+      sauvegarde.ouvrage(id, 1);
     }
-    if (i === 1) { this.haut(Q); Q.Ma.pose(8.0, .5, [9.4, 6]); pers('oudart', 10.3, 2.3, [8, .5]); pers('mahaut', 7.4, 6.35, [12, 6.3]).hy = k.y; c.pose(10.4, 6.35, [7, 6.3]).hy = k.y; c.vu = 1; Q.foule([['charpentier', 12.2, -6.3, [20, -6.3]], ['charpentier', 11.0, -6.3, [20, -6.3]]], null, 'h'); for (const id of ['h0', 'h1']) Q.P[id].hy = k.y; }
-    if (i === 2) { const g = GND, [x, z] = PIED; Q.Ma.pose(17.4, 19.6, [21, 14]); pers('renaud', x - 1.6, z + 1.1, [x, z]); k.ec = [[0, .74, .62, .34, 0], [-.95, .42, .40, .26, .3], [.86, .36, .46, .24, .7], [.5, 1.36, .34, .20, .5]].map(([u, y, w, h, e]) => Q.suit(new Ecaille(M, [x + u, g + y, z + (y > 1.3 ? -.15 : .004)], [1, 0], [0, 1], w, h, { seed: e }))); k.tr = Q.suit(new Ecaille(M, [x, g + .62, z + .008], [1, 0], [0, 1], .245, .145, { noir: 1 })).montre(false); k.mi = Q.suit(new Tas(M, { rx: .62, rz: .20, h: .09, a: [.50, .40, .24], b: [.72, .60, .38], part: .7, seed: 4 })).pose(x - .1, g + .005, z + .22, 0); for (const [u, v, a, e] of [[-.55, .42, .3, 0], [-.2, .52, 1.4, .1], [.28, .44, 2.3, -.1], [.62, .30, .9, .06], [-.85, .26, 2.9, 0]]) Q.chose('eclat').pose(x + u, g + .02, z + v, a, e, e); k.b = Q.chose('bloc').sol(x + 1.9, z + 2.1, .3, .13); k.t = Q.chose('blocTendre').sol(x + 2.7, z + 2.3, -.2, .13); }
-    if (i === 3) { Q.Ma.pose(9.4, .3, [14, 0]); pers('oudart', 13.3, .55, [10, .4]); pers('perrin', 16.8, 1.0, [13, 0]); c.pose(15.2, -1.2, [13, 0]); pers('thibaud', 18.0, -2.4, [14, 0]); }
-    if (i === 4) { this.haut(Q); const y = k.p; Q.Ma.pose(8.2, -.6, [12, -2.4]); pers('oudart', 8.6, 2.6, [9.4, 0]); pers('renaud', 13.9, -2.9, [12, -2]); if (s.choix.colin !== 1) c.pose(10.3, 3.2, [8.6, 1]); for (const x of [9.35, 15.65]) Q.chose('passerelle').pose(x, y, 0, 0); k.e3 = Q.suit(new Echelle(M, [8.3, y - 2.6, 1.75], [8.3, y, .72])); k.pl = [CLEF, k.pou, 0]; k.cd = Q.corde(.016, 10); k.cd2 = Q.corde(.016, 10); k.lo = Q.chose('louve'); k.b = Q.chose('clef'); if (F['5clef']) this.pend(Q); else { for (const z of [-2.75, -1.95]) Q.chose('rondin').pose(CLEF, 0, z, PI / 2); this.repose(Q); } k.gr = F['5clef'] ? this.grave(Q, s.choix.clef, D.H + 1.25) : []; this.la(Q); }
-    if (i === 5) { Q.Ma.pose(8.8, 1.4, [12.5, 4.6]); c.pose(13.4, 4.0, [12.4, 4.9]); pers('oudart', 13.3, -.5, [9, 1]); pers('thibaud', 6.9, 2.4, [12, 2]); pers('mahaut', 14.6, 0, [12, 0]).hy = k.p; pers('renaud', 7.9, -2.6, [12, 0]); pers('perrin', 9.0, -3.7, [12, 0]); Q.foule([['macon', 7.0, -1.2, [12, 0]], ['manoeuvre', 6.9, 4.3, [12, 0]], ['tailleur', 7.8, 5.2, [12, 0]], ['femme', 7.2, -4.4, [12, 0]]], null, 'f'); this.fil(Q); }
+
+    sauvegarde.ouvrage('ch-vbas', 1, { strike: 1 });
+    partie.cour = [0.5, 0.55, 0.5, 0.5, 0.55, 0.55][i];
+    sauvegarde.gens({
+      tailleurs: [4, 5, 5, 5, 6, 6][i],
+      sculpteurs: 0,
+      charpentiers: [2, 6, 2, 3, 5, 5][i],
+      forgerons: 1,
+      verriers: 0,
+      manoeuvres: [3, 6, 5, 6, 6, 5][i],
+    });
+    sauvegarde.date([1178, 1179, 1180, 1180, 1181, 1181][i], [0.8, 0.36, 0.17, 0.31, 0.4, 0.79][i]);
+    sauvegarde.reserve({
+      pierre: 0.4,
+      bois: [0.35, 0.5, 0.3, 0.2, 0.3, 0.2][i],
+      chaux: 0.25,
+      fer: 0.3,
+      plomb: i > 1 ? 0.2 : 0,
+      taille: 0.3,
+    });
+    if (i === 1) {
+      sauvegarde.ouvrage('ch-char', 0.2, { eq: 6 });
+    }
+
+    if (i > 1) {
+      sauvegarde.ouvrage('ch-char', 1);
+    }
+
+    if (i > 3 && (partie.choix.arc !== 0 || faits['5arc'])) {
+      sauvegarde.ouvrage('ch-arcs', 1);
+    }
+
+    if (i === 4) {
+      sauvegarde.ouvrage('ch-vout', OGIVES, { eq: 0, strike: 0 });
+    }
+
+    if (i === 5) {
+      sauvegarde.ouvrage('ch-vout', 1, { eq: 0, strike: 0 });
+    }
+
+    recit.meteo(
+      [
+        { cover: 1, pluie: 1, vent: 0.5 },
+        { cover: 0.26, pluie: 0, vent: 0.8 },
+        { cover: 0.62, pluie: 0, vent: 0.6 },
+        { cover: 1, pluie: 0.85, vent: 0.5 },
+        { cover: 0.24, pluie: 0, vent: 0.5 },
+        { cover: 0.3, pluie: 0, vent: 0.4 },
+      ][i],
+    );
+    recit.heure([10.5, 9.3, 10.8, 13.6, 9.8, 11.2][i], true);
+    recit.vitesseHeure = 0.0032;
+    recit.pret();
+    recit.suit(new Rampe(monde, { x0: 3.35, x1: 6.55, z0: -1.5, z1: 1.5 }));
+    const c = recit.qui('colin', 'colin2');
+    const pers = (id, x, z, v, g) => recit.qui(id).pose(x, z, v, g);
+    scene.H = dims.H;
+    scene.y = dims.yW;
+    scene.p = dims.H - 0.62;
+    scene.pou = dims.yW + 0.5 + (dims.ridge - dims.yW - 0.52) * 0.36;
+    if (i === 0) {
+      recit.joueur.pose(8.6, -0.4, [15.6, 6]);
+      c.pose(14.7, 8.0, [9, 0]);
+      pers('mahaut', 17.5, 8.9, [13, 2]);
+      pers('renaud', 14.1, 9.8, [13, 2]);
+      pers('oudart', 16.0, 10.3, [14, 6]);
+      this.socle(recit);
+    }
+
+    if (i === 1) {
+      this.haut(recit);
+      recit.joueur.pose(8.0, 0.5, [9.4, 6]);
+      pers('oudart', 10.3, 2.3, [8, 0.5]);
+      pers('mahaut', 7.4, 6.35, [12, 6.3]).hy = scene.y;
+      c.pose(10.4, 6.35, [7, 6.3]).hy = scene.y;
+      c.vu = 1;
+      recit.foule(
+        [['charpentier', 12.2, -6.3, [20, -6.3]], ['charpentier', 11.0, -6.3, [20, -6.3]]],
+        null,
+        'h',
+      );
+      for (const id of ['h0', 'h1']) {
+        recit.personnages[id].hy = scene.y;
+      }
+    }
+
+    if (i === 2) {
+      const sol = GND;
+      const [x, z] = PIED;
+      recit.joueur.pose(17.4, 19.6, [21, 14]);
+      pers('renaud', x - 1.6, z + 1.1, [x, z]);
+      scene.ec = [
+        [0, 0.74, 0.62, 0.34, 0], [-0.95, 0.42, 0.4, 0.26, 0.3], [0.86, 0.36, 0.46, 0.24, 0.7],
+        [0.5, 1.36, 0.34, 0.2, 0.5],
+      ].map(([u, y, largeur, hauteur, e]) =>
+        recit.suit(
+          new Ecaille(
+            monde,
+            [x + u, sol + y, z + (y > 1.3 ? -0.15 : 0.004)],
+            [1, 0],
+            [0, 1],
+            largeur,
+            hauteur,
+            {
+              seed: e,
+            },
+          ),
+        ),
+      );
+      scene.tr = recit
+        .suit(
+          new Ecaille(monde, [x, sol + 0.62, z + 0.008], [1, 0], [0, 1], 0.245, 0.145, { noir: 1 }),
+        )
+        .montre(false);
+      scene.mi = recit
+        .suit(
+          new Tas(monde, {
+            rx: 0.62,
+            rz: 0.2,
+            h: 0.09,
+            a: [0.5, 0.4, 0.24],
+            b: [0.72, 0.6, 0.38],
+            part: 0.7,
+            seed: 4,
+          }),
+        )
+        .pose(x - 0.1, sol + 0.005, z + 0.22, 0);
+      for (const [u, v, a, e] of [
+        [-0.55, 0.42, 0.3, 0], [-0.2, 0.52, 1.4, 0.1], [0.28, 0.44, 2.3, -0.1],
+        [0.62, 0.3, 0.9, 0.06], [-0.85, 0.26, 2.9, 0],
+      ]) {
+        recit.chose('eclat').pose(x + u, sol + 0.02, z + v, a, e, e);
+      }
+
+      scene.b = recit.chose('bloc').sol(x + 1.9, z + 2.1, 0.3, 0.13);
+      scene.t = recit.chose('blocTendre').sol(x + 2.7, z + 2.3, -0.2, 0.13);
+    }
+
+    if (i === 3) {
+      recit.joueur.pose(9.4, 0.3, [14, 0]);
+      pers('oudart', 13.3, 0.55, [10, 0.4]);
+      pers('perrin', 16.8, 1.0, [13, 0]);
+      c.pose(15.2, -1.2, [13, 0]);
+      pers('thibaud', 18.0, -2.4, [14, 0]);
+    }
+
+    if (i === 4) {
+      this.haut(recit);
+      const y = scene.p;
+      recit.joueur.pose(8.2, -0.6, [12, -2.4]);
+      pers('oudart', 8.6, 2.6, [9.4, 0]);
+      pers('renaud', 13.9, -2.9, [12, -2]);
+      if (partie.choix.colin !== 1) {
+        c.pose(10.3, 3.2, [8.6, 1]);
+      }
+
+      for (const x of [9.35, 15.65]) {
+        recit.chose('passerelle').pose(x, y, 0, 0);
+      }
+
+      scene.e3 = recit.suit(new Echelle(monde, [8.3, y - 2.6, 1.75], [8.3, y, 0.72]));
+      scene.pl = [CLEF, scene.pou, 0];
+      scene.cd = recit.corde(0.016, 10);
+      scene.cd2 = recit.corde(0.016, 10);
+      scene.lo = recit.chose('louve');
+      scene.b = recit.chose('clef');
+      if (faits['5clef']) {
+        this.pend(recit);
+      } else {
+        for (const z of [-2.75, -1.95]) {
+          recit.chose('rondin').pose(CLEF, 0, z, PI / 2);
+        }
+
+        this.repose(recit);
+      }
+
+      scene.gr = faits['5clef'] ? this.grave(recit, partie.choix.clef, dims.H + 1.25) : [];
+      this.la(recit);
+    }
+
+    if (i === 5) {
+      recit.joueur.pose(8.8, 1.4, [12.5, 4.6]);
+      c.pose(13.4, 4.0, [12.4, 4.9]);
+      pers('oudart', 13.3, -0.5, [9, 1]);
+      pers('thibaud', 6.9, 2.4, [12, 2]);
+      pers('mahaut', 14.6, 0, [12, 0]).hy = scene.p;
+      pers('renaud', 7.9, -2.6, [12, 0]);
+      pers('perrin', 9.0, -3.7, [12, 0]);
+      recit.foule(
+        [
+          ['macon', 7.0, -1.2, [12, 0]], ['manoeuvre', 6.9, 4.3, [12, 0]],
+          ['tailleur', 7.8, 5.2, [12, 0]], ['femme', 7.2, -4.4, [12, 0]],
+        ],
+        null,
+        'f',
+      );
+      this.fil(recit);
+    }
   },
-  apres(Q) { const s = Q.s; if (!tenus(s)) s.faits['5arc'] = 1; ch.pose(Q, 5); Q.S.ouvrage('ch-vout', 1, { strike: 1 }); Q.k.cache?.(); Q.Ma.pose(8.4, .4, [22, 4]); Q.P.mahaut.pose(9.6, -2.2, [14, 0]); Q.P.mahaut.hy = 0; Q.P.oudart.pose(13.2, 1.4, [9, 0]); },
-  promenade(Q) { Q.cause('oudart', ['Restez dessous tant que vous voulez. Elle est payée.', 'Je ne suis pas monté. Mais c’est mon mortier, là-haut.']); Q.cause('mahaut', ['D’ici, personne ne verra mon toit. C’est très bien. Il est fait pour ça.']); Q.cause('thibaud', ['Depuis qu’il ne pleut plus ici, je prie beaucoup mieux.', 'Quarante fenêtres, et du vent dans toutes. Il faudra y penser.']); Q.cause('colin', Q.s.choix.colin === 1 ? ['La clef, je l’ai tenue. De mes mains. Je les ai regardées tout le temps.'] : ['Un jour, je remonterai. J’ai le temps.']); },
+  apres(recit) {
+    const partie = recit.partie;
+    if (!tenus(partie)) {
+      partie.faits['5arc'] = 1;
+    }
+
+    ch.pose(recit, 5);
+    recit.sauvegarde.ouvrage('ch-vout', 1, { strike: 1 });
+    recit.scene.cache?.();
+    recit.joueur.pose(8.4, 0.4, [22, 4]);
+    recit.personnages.mahaut.pose(9.6, -2.2, [14, 0]);
+    recit.personnages.mahaut.hy = 0;
+    recit.personnages.oudart.pose(13.2, 1.4, [9, 0]);
+  },
+  promenade(recit) {
+    recit.cause('oudart', [
+      'Restez dessous tant que vous voulez. Elle est payée.',
+      'Je ne suis pas monté. Mais c’est mon mortier, là-haut.',
+    ]);
+    recit.cause('mahaut', [
+      'D’ici, personne ne verra mon toit. C’est très bien. Il est fait pour ça.',
+    ]);
+    recit.cause('thibaud', [
+      'Depuis qu’il ne pleut plus ici, je prie beaucoup mieux.',
+      'Quarante fenêtres, et du vent dans toutes. Il faudra y penser.',
+    ]);
+    recit.cause(
+      'colin',
+      recit.partie.choix.colin === 1
+        ? ['La clef, je l’ai tenue. De mes mains. Je les ai regardées tout le temps.']
+        : ['Un jour, je remonterai. J’ai le temps.'],
+    );
+  },
 
   // ── Mises en place ─────────────────────────────────────────────────────────
   /** Le socle de l'autel, monté du matin, et son mortier qui coule. */
-  socle(Q) { const [x, z] = SOCLE, k = Q.k; Q.suit(new Tas(Q.M, { rx: 1.5, rz: 1.0, h: .016, a: [.62, .60, .54], b: [.80, .78, .72], part: .2, seed: 9 })).pose(x + .1, .004, z + .15, 0); for (let i = 0; i < 4; i++) for (const e of [-1, 1]) Q.chose('bloc').pose(x + (i - 1.5) * .485, .13, z + e * .175, 0); for (let i = 0; i < 3; i++) for (const e of [-1, 1]) { const o = Q.chose('bloc').pose(x + (i - 1) * .485, .405, z + e * .175, 0); if (i === 0 && e > 0) k.s = o; } },
+  socle(recit) {
+    const [x, z] = SOCLE;
+    const scene = recit.scene;
+    recit
+      .suit(
+        new Tas(recit.monde, {
+          rx: 1.5,
+          rz: 1.0,
+          h: 0.016,
+          a: [0.62, 0.6, 0.54],
+          b: [0.8, 0.78, 0.72],
+          part: 0.2,
+          seed: 9,
+        }),
+      )
+      .pose(x + 0.1, 0.004, z + 0.15, 0);
+    for (let i = 0; i < 4; i++) {
+      for (const e of [-1, 1]) {
+        recit.chose('bloc').pose(x + (i - 1.5) * 0.485, 0.13, z + e * 0.175, 0);
+      }
+    }
+
+    for (let i = 0; i < 3; i++) {
+      for (const e of [-1, 1]) {
+        const o = recit.chose('bloc').pose(x + (i - 1) * 0.485, 0.405, z + e * 0.175, 0);
+        if (i === 0 && e > 0) {
+          scene.s = o;
+        }
+      }
+    }
+  },
   /** L'échelle d'en bas, celle d'en haut, et leur palier. */
-  haut(Q) { const k = Q.k, M = Q.M; k.e1 = Q.suit(new Echelle(M, [ECH, 0, 3.9], [ECH, 3.6, 4.85])); if (Q.s.sc === 1) { k.e2 = Q.suit(new Echelle(M, [ECH, k.y - 2.6, 4.5], [ECH, k.y, 5.3])); for (const z of [4.15, 4.5]) Q.chose('planche').pose(ECH, k.y - 2.65, z, 0); } },
+  haut(recit) {
+    const scene = recit.scene;
+    const monde = recit.monde;
+    scene.e1 = recit.suit(new Echelle(monde, [ECH, 0, 3.9], [ECH, 3.6, 4.85]));
+    if (recit.partie.sc === 1) {
+      scene.e2 = recit.suit(new Echelle(monde, [ECH, scene.y - 2.6, 4.5], [ECH, scene.y, 5.3]));
+      for (const z of [4.15, 4.5]) {
+        recit.chose('planche').pose(ECH, scene.y - 2.65, z, 0);
+      }
+    }
+  },
   /** La clef sur ses rondins, puis pendue au-dessus de son trou. */
-  repose(Q) { const k = Q.k; k.b.pose(CLEF, .50, -2.35, 0); for (const q of [k.lo, k.cd, k.cd2]) q.montre(false); },
-  pend(Q) { const k = Q.k, y = k.H + 1.25; k.b.pose(CLEF, y, 0, 0); k.lo.montre(true).pose(CLEF, y + HT + .01, 0, 0); k.cd.montre(true).tend(k.pl, [CLEF, y + HT + .67, 0], 0); k.cd2.montre(true).tend(k.pl, [19.4, k.H + .7, -1.4], 0); },
+  repose(recit) {
+    const scene = recit.scene;
+    scene.b.pose(CLEF, 0.5, -2.35, 0);
+    for (const q of [scene.lo, scene.cd, scene.cd2]) {
+      q.montre(false);
+    }
+  },
+  pend(recit) {
+    const scene = recit.scene;
+    const y = scene.H + 1.25;
+    scene.b.pose(CLEF, y, 0, 0);
+    scene.lo.montre(true).pose(CLEF, y + HT + 0.01, 0, 0);
+    scene.cd.montre(true).tend(scene.pl, [CLEF, y + HT + 0.67, 0], 0);
+    scene.cd2.montre(true).tend(scene.pl, [19.4, scene.H + 0.7, -1.4], 0);
+  },
   /** Grave le dessus de la clef. y : hauteur de la pierre si elle est pendue. */
-  grave(Q, j, y = 0) { const L = GRAVES[j]; if (!L) return []; const o = y ? [CLEF, Q.k.H + HT + .001, 0] : [CLEF, .50 + HT + .001, -2.35], a = y ? [0, 0, 1] : [-1, 0, 0], h = y ? [1, 0, 0] : [0, 0, 1]; return L.map(l => { const m = Q.suit(new Marque(Q.M, [l], o, a, [0, 1, 0], .009, h)); if (y) m.decale(0, y - Q.k.H, 0); return m; }); },
+  grave(recit, j, y = 0) {
+    const liste = GRAVES[j];
+    if (!liste) {
+      return [];
+    }
+
+    const o = y ? [CLEF, recit.scene.H + HT + 0.001, 0] : [CLEF, 0.5 + HT + 0.001, -2.35];
+    const a = y ? [0, 0, 1] : [-1, 0, 0];
+    const h = y ? [1, 0, 0] : [0, 0, 1];
+    return liste.map((l) => {
+      const m = recit.suit(new Marque(recit.monde, [l], o, a, [0, 1, 0], 0.009, h));
+      if (y) {
+        m.decale(0, y - recit.scene.H, 0);
+      }
+
+      return m;
+    });
+  },
   /** Qui attend là-haut, de l'autre côté du trou. */
-  la(Q) { const k = Q.k, f = Q.s.choix.colin; if (f == null) return; const A = k.A = f === 1 ? Q.P.colin : Q.qui('hugues'); A.hy = k.p; A.pose(13.85, 0, -PI / 2); A.salue = 0; },
+  la(recit) {
+    const scene = recit.scene;
+    const colin = recit.partie.choix.colin;
+    if (colin == null) {
+      return;
+    }
+
+    const A = (scene.A = colin === 1 ? recit.personnages.colin : recit.qui('hugues'));
+    A.hy = scene.p;
+    A.pose(13.85, 0, -PI / 2);
+    A.salue = 0;
+  },
   /** Le fil à plomb pendu le long de la pile, et la croix qu'il touche. k.ec : où il va. */
-  fil(Q) { const k = Q.k, D = Q.M.plan.D, [x, z] = FIL; Q.suit(new Marque(Q.M, [[[-.075, 0], [.075, 0]], [[0, -.075], [0, .075]]], [x, .002, z], [1, 0, 0], [0, 1, 0], .007, [0, 0, 1])); k.bob = Q.chose('plombG'); k.cd = Q.corde(.004, 4); Object.assign(k, { e: 0, ec: 0, am: 0, tf: 0 }); const met = dt => { k.tf += dt; k.e += (k.ec - k.e) * min(1, dt * 1.3); k.am *= 1 - min(1, dt * .55); const q = k.e + k.am * sin(k.tf * 2.6); k.bob.pose(x, .243, z + q, 0); k.cd.tend([x, D.yS - .5, z], [x, .243, z + q], 0); }; met(0); Q.chaque(met); k.cache = () => { k.bob.montre(false); k.cd.montre(false); }; },
-  /** Les mains du maître sur Colin : 0 à la ceinture, 1 aux épaules, 2 à la tête. v : de 0 (loin) à 1 (posées). */
-  tient(Q, j, v) { const p = Q.P.colin.p, y = [.99, 1.31, 1.57][j], e = [.185, .155, .075][j], b = [.10, .155, .16][j], X = p.x - b - .34 * (1 - v), Y = y - .30 * (1 - v), dn = j ? [.45, 1, 0] : [1, .15, 0], ax = j ? 1 : 0; return { d: { g: [X, Y, p.z + e], ax: ax ? [0, 0, -1] : [0, 1, 0], dn, ouv: 1 }, g: { g: [X, Y, p.z - e], ax: ax ? [0, 0, 1] : [0, 1, 0], dn, ouv: 1 } }; },
+  fil(recit) {
+    const scene = recit.scene;
+    const D = recit.monde.plan.D;
+    const [x, z] = FIL;
+    recit.suit(
+      new Marque(
+        recit.monde,
+        [[[-0.075, 0], [0.075, 0]], [[0, -0.075], [0, 0.075]]],
+        [x, 0.002, z],
+        [1, 0, 0],
+        [0, 1, 0],
+        0.007,
+        [0, 0, 1],
+      ),
+    );
+    scene.bob = recit.chose('plombG');
+    scene.cd = recit.corde(0.004, 4);
+    Object.assign(scene, { e: 0, ec: 0, am: 0, tf: 0 });
+    const met = (dt) => {
+      scene.tf += dt;
+      scene.e += (scene.ec - scene.e) * min(1, dt * 1.3);
+      scene.am *= 1 - min(1, dt * 0.55);
+      const q = scene.e + scene.am * sin(scene.tf * 2.6);
+      scene.bob.pose(x, 0.243, z + q, 0);
+      scene.cd.tend([x, D.yS - 0.5, z], [x, 0.243, z + q], 0);
+    };
+
+    met(0);
+    recit.chaque(met);
+    scene.cache = () => {
+      scene.bob.montre(false);
+      scene.cd.montre(false);
+    };
+  },
+  /**
+   * Les mains du maître sur Colin : 0 à la ceinture, 1 aux épaules, 2 à la tête. v : de 0 (loin) à
+   * 1 (posées).
+   */
+  tient(recit, j, v) {
+    const point = recit.personnages.colin.p;
+    const y = [0.99, 1.31, 1.57][j];
+    const e = [0.185, 0.155, 0.075][j];
+    const b = [0.1, 0.155, 0.16][j];
+    const X = point.x - b - 0.34 * (1 - v);
+    const Y = y - 0.3 * (1 - v);
+    const dn = j ? [0.45, 1, 0] : [1, 0.15, 0];
+    const ax = j ? 1 : 0;
+    return {
+      d: { g: [X, Y, point.z + e], ax: ax ? [0, 0, -1] : [0, 1, 0], dn, ouv: 1 },
+      g: { g: [X, Y, point.z - e], ax: ax ? [0, 0, 1] : [0, 1, 0], dn, ouv: 1 },
+    };
+  },
   /** Colin glisse du bord du mur, et le maître le rattrape. */
-  async rattrape(Q) {
-    const k = Q.k, c = Q.P.colin, m = Q.Ma, y = k.y, x = c.x, z0 = c.z; c.pres = true; c.vu = 0; c.salue = 0; Q.but(null); Q.J.son('gravier'); m.fige([x - .15, y + 1.40, 6.40], [x + .02, y + .18, 7.62], .40); c.fait('pend'); c.p.a = c.a1 = PI; c.humeur = -.9; c.vise = [x - .1, y + 1.4, 6.4]; await Q.anime(.36, v => { c.p.z = lerp(z0, 7.55, min(1, v * 1.5)); c.hy = lerp(y + .2, y - 1.02, v * v); }, false); Q.J.son('choc'); Q.M.shake = .3; Q.crie('colin', 'Maître !', 1.8); await Q.attend(.35); await Q.toc('Le retenir', 'main'); let v = 0, u = 0;
-    const mains = () => { const X = c.p.x + .13, Y = c.p.y + 1.74, Z = c.p.z - .42, r = 1 - v; return { g: { g: [X + .04 * r, Y - .06 + .22 * r, Z - .42 * r], ax: [0, .9, -.4], dn: [0, -.4, 1] }, d: { g: [X - .05, Y - .19 + .34 * r, Z - .02 - .46 * r], ax: [0, .8, -.5], dn: [.35, -.4, 1] } }; }; Q.mainsScene = mains; await Q.anime(.22, w => { v = w; }); Q.J.son('prend'); Q.M.shake = .12; await Q.attend(.25);
-    await Q.tiens('Le remonter', 'main', (dt, p) => { const a = u; u = clamp(u + dt * (p ? .46 : -.10)); c.hy = lerp(y - 1.02, y - .30, u); c.p.z = lerp(7.55, 7.36, u); if (Math.floor(u * 3) > Math.floor(a * 3)) Q.J.son('grince'); return u >= 1; });
-    m.fige([x - 1.15, y + 1.5, 6.25], [x + .1, y + .75, 6.6], .7); const h0 = c.hy; await Q.attend(.2); c.fait('prie'); await Q.anime(.5, w => { c.hy = lerp(h0, y, w); c.p.z = lerp(7.36, 6.62, w); v = 1 - w; }); Q.mainsScene = null; c.vise = null; c.humeur = 0; c.p.a = c.a1 = PI + .5; await Q.attend(1.2);
+  async rattrape(recit) {
+    const scene = recit.scene;
+    const colin = recit.personnages.colin;
+    const joueur = recit.joueur;
+    const y = scene.y;
+    const x = colin.x;
+    const z0 = colin.z;
+    colin.pres = true;
+    colin.vu = 0;
+    colin.salue = 0;
+    recit.but(null);
+    recit.jeu.son('gravier');
+    joueur.fige([x - 0.15, y + 1.4, 6.4], [x + 0.02, y + 0.18, 7.62], 0.4);
+    colin.fait('pend');
+    colin.p.a = colin.a1 = PI;
+    colin.humeur = -0.9;
+    colin.vise = [x - 0.1, y + 1.4, 6.4];
+    await recit.anime(
+      0.36,
+      (v) => {
+        colin.p.z = lerp(z0, 7.55, min(1, v * 1.5));
+        colin.hy = lerp(y + 0.2, y - 1.02, v * v);
+      },
+      false,
+    );
+    recit.jeu.son('choc');
+    recit.monde.shake = 0.3;
+    recit.crie('colin', 'Maître !', 1.8);
+    await recit.attend(0.35);
+    await recit.toc('Le retenir', 'main');
+    let v = 0;
+    let u = 0;
+    const mains = () => {
+      const X = colin.p.x + 0.13;
+      const Y = colin.p.y + 1.74;
+      const Z = colin.p.z - 0.42;
+      const r = 1 - v;
+      return {
+        g: {
+          g: [X + 0.04 * r, Y - 0.06 + 0.22 * r, Z - 0.42 * r],
+          ax: [0, 0.9, -0.4],
+          dn: [0, -0.4, 1],
+        },
+        d: {
+          g: [X - 0.05, Y - 0.19 + 0.34 * r, Z - 0.02 - 0.46 * r],
+          ax: [0, 0.8, -0.5],
+          dn: [0.35, -0.4, 1],
+        },
+      };
+    };
+
+    recit.mainsScene = mains;
+    await recit.anime(0.22, (avancee) => {
+      v = avancee;
+    });
+    recit.jeu.son('prend');
+    recit.monde.shake = 0.12;
+    await recit.attend(0.25);
+    await recit.tiens('Le remonter', 'main', (dt, p) => {
+      const a = u;
+      u = clamp(u + dt * (p ? 0.46 : -0.1));
+      colin.hy = lerp(y - 1.02, y - 0.3, u);
+      colin.p.z = lerp(7.55, 7.36, u);
+      if (Math.floor(u * 3) > Math.floor(a * 3)) {
+        recit.jeu.son('grince');
+      }
+
+      return u >= 1;
+    });
+    joueur.fige([x - 1.15, y + 1.5, 6.25], [x + 0.1, y + 0.75, 6.6], 0.7);
+    const h0 = colin.hy;
+    await recit.attend(0.2);
+    colin.fait('prie');
+    await recit.anime(0.5, (avancee) => {
+      colin.hy = lerp(h0, y, avancee);
+      colin.p.z = lerp(7.36, 6.62, avancee);
+      v = 1 - avancee;
+    });
+    recit.mainsScene = null;
+    colin.vise = null;
+    colin.humeur = 0;
+    colin.p.a = colin.a1 = PI + 0.5;
+    await recit.attend(1.2);
   },
   /** Les coups des charpentiers, tout là-haut, puis la poussière qui descend. */
-  async coins(Q, a, b, n = 4) { const w = Q.s.works['ch-vout'], M = Q.M, H = Q.k.H; for (let i = 0; i < n; i++) { Q.J.son('maillet'); const s0 = w.strike; Q.anime(.3, v => { w.strike = lerp(s0, lerp(a, b, (i + 1) / n), v); }); for (let j = 0; j < 5; j++) M.fx.puff(CLEF + (random() - .5) * 7, H - 1.2 - random() * 3, (random() - .5) * 7, .16, [.78, .73, .63], [0, -1.4, 0], 2.4); await Q.attend(.55); } },
+  async coins(recit, a, b, nombre = 4) {
+    const w = recit.partie.works['ch-vout'];
+    const monde = recit.monde;
+    const H = recit.scene.H;
+    for (let i = 0; i < nombre; i++) {
+      recit.jeu.son('maillet');
+      const strike = w.strike;
+      recit.anime(0.3, (v) => {
+        w.strike = lerp(strike, lerp(a, b, (i + 1) / nombre), v);
+      });
+      for (let j = 0; j < 5; j++) {
+        monde.fx.puff(
+          CLEF + (random() - 0.5) * 7,
+          H - 1.2 - random() * 3,
+          (random() - 0.5) * 7,
+          0.16,
+          [0.78, 0.73, 0.63],
+          [0, -1.4, 0],
+          2.4,
+        );
+      }
+
+      await recit.attend(0.55);
+    }
+  },
   scenes: [
     // ── Il pleut dans l'église ───────────────────────────────────────────────
-    async Q => {
-      const s = Q.s, k = Q.k, M = Q.M, m = Q.Ma, [x, z] = SOCLE; await Q.attend(1.0); Q.crie('colin', 'Par ici, maître ! Sous la petite voûte, il fait sec !', 3.4); await Q.rejoint('colin', 'Courez vous mettre à l’abri avec les autres.');
-      await Q.dits(['colin', 'Il pleut dans l’église. Le chanoine dit que c’est un signe.'], ['mahaut', 'Oui. C’est signe qu’il manque un toit.'], ['renaud', 'J’ai posé le socle de l’autel ce matin. Venez voir ce qu’il en reste.', { montre: [x, .5, z] }]); Q.tait(); Q.P.renaud.va(x - 1.7, z + 1.2, { a: [x, z + .4], vite: 1 });
-      await Q.prend(k.s, 'Soulever la pierre', 'Allez sous la pluie, et soulevez la pierre du bord.'); Q.J.son('sable'); for (let i = 0; i < 4; i++) M.fx.puff(x - .48, .30, z + .2, .10, [.88, .86, .80], [0, -.5, 0], .8); await Q.dits(['renaud', 'Elle devrait être prise. Elle vient toute seule.'], ['renaud', 'La pluie a bu le mortier avant qu’il durcisse. Le blanc, par terre, c’est lui.']); Q.apprend('pluie'); Q.tait();
-      await Q.depose([x - .485, .405, z + .175], 'Reposer la pierre', 'Reposez-la. Demain, il faudra tout refaire.', { r: 1.9 }); Q.P.renaud.va(14.1, 9.5, { a: [15, 4], vite: 1 }); await Q.rejoint('oudart', 'Retournez vous abriter. Oudart a une question.');
-      await Q.dits(['oudart', 'Il nous faut une voûte, et il nous faut un toit. Dans quel ordre, c’est à vous de le dire.'], ['renaud', 'Une voûte, c’est de la pierre. La pluie ne passe pas au travers.'], ['mahaut', 'Dans un toit, il n’y a que du bois et du plomb. Pas de mortier.']); Q.tait();
-      const r = await Q.un([{ qui: Q.P.mahaut, nom: 'Le toit d’abord', cle: 0, ic: 'parle' }, { qui: Q.P.renaud, nom: 'La voûte d’abord', cle: 1, ic: 'parle' }], 'Toit ou voûte ? Dites-le à qui doit commencer.'); Q.but(null); s.choix.toit = r;
-      if (!r) { Q.val('temps', 1); await Q.dits(['mahaut', 'Alors donnez-moi l’hiver. Le bois se coupe quand il dort.'], ['renaud', 'Et moi, j’attendrai au sec. Ça me changera.']); Q.tait(); await Q.attend(.4); return; }
-      Q.val('temps', -2); await Q.dit('renaud', 'Bien. On va voir qui commande, ici.'); await Q.ellipse('Au printemps, Renaud commence par le fond du chœur. Il pleut tout le mois d’avril, et la moitié de mai.', async () => { await Q.J.prepare(['ch-vout']); Q.S.date(1179, .37); Q.S.ouvrage('ch-vout', .16, { eq: 0, strike: 0 }); Q.pret(); m.pose(17.2, 1.0, [27, 0]); Q.P.renaud.pose(20.2, 1.5, [27, 0]); Q.P.mahaut.pose(18.7, -2.2, [27, 0]); for (const id of ['colin', 'oudart']) Q.sort(id); for (const [a, b, c] of [[25.6, .9, .3], [26.8, -1.2, 1.4], [28.2, .4, 2.2], [24.9, -.6, .8]]) Q.chose('voussoir').sol(a, b, c, .13); });
-      m.fige([17.2, OEIL, 1.0], [27, 7.5, 0], 1.2); await Q.attend(1.1); Q.J.son('craque'); const chute = eboule(Q, [27.4, k.H - 5, .2], [1.2, 1.4], 4, .5); await Q.attend(3.6); chute(); m.defige(17.2, 1.0); await Q.dits(['renaud', 'Le jour, je la monte. La nuit, la pluie la descend.'], ['mahaut', 'Prêtez-moi vos murs une saison. Je vous les rendrai secs.']); Q.tait(); await Q.attend(.4);
+    async (recit) => {
+      const partie = recit.partie;
+      const scene = recit.scene;
+      const monde = recit.monde;
+      const joueur = recit.joueur;
+      const [x, z] = SOCLE;
+      await recit.attend(1.0);
+      recit.crie('colin', 'Par ici, maître ! Sous la petite voûte, il fait sec !', 3.4);
+      await recit.rejoint('colin', 'Courez vous mettre à l’abri avec les autres.');
+      await recit.dits(
+        ['colin', 'Il pleut dans l’église. Le chanoine dit que c’est un signe.'],
+        ['mahaut', 'Oui. C’est signe qu’il manque un toit.'],
+        [
+          'renaud',
+          'J’ai posé le socle de l’autel ce matin. Venez voir ce qu’il en reste.',
+          { montre: [x, 0.5, z] },
+        ],
+      );
+      recit.tait();
+      recit.personnages.renaud.va(x - 1.7, z + 1.2, { a: [x, z + 0.4], vite: 1 });
+      await recit.prend(
+        scene.s,
+        'Soulever la pierre',
+        'Allez sous la pluie, et soulevez la pierre du bord.',
+      );
+      recit.jeu.son('sable');
+      for (let i = 0; i < 4; i++) {
+        monde.fx.puff(x - 0.48, 0.3, z + 0.2, 0.1, [0.88, 0.86, 0.8], [0, -0.5, 0], 0.8);
+      }
+
+      await recit.dits(
+        ['renaud', 'Elle devrait être prise. Elle vient toute seule.'],
+        [
+          'renaud',
+          'La pluie a bu le mortier avant qu’il durcisse. Le blanc, par terre, c’est lui.',
+        ],
+      );
+      recit.apprend('pluie');
+      recit.tait();
+      await recit.depose(
+        [x - 0.485, 0.405, z + 0.175],
+        'Reposer la pierre',
+        'Reposez-la. Demain, il faudra tout refaire.',
+        { r: 1.9 },
+      );
+      recit.personnages.renaud.va(14.1, 9.5, { a: [15, 4], vite: 1 });
+      await recit.rejoint('oudart', 'Retournez vous abriter. Oudart a une question.');
+      await recit.dits(
+        [
+          'oudart',
+          'Il nous faut une voûte, et il nous faut un toit. Dans quel ordre, c’est à vous de le dire.',
+        ],
+        ['renaud', 'Une voûte, c’est de la pierre. La pluie ne passe pas au travers.'],
+        ['mahaut', 'Dans un toit, il n’y a que du bois et du plomb. Pas de mortier.'],
+      );
+      recit.tait();
+      const r = await recit.un(
+        [
+          { qui: recit.personnages.mahaut, nom: 'Le toit d’abord', cle: 0, ic: 'parle' },
+          { qui: recit.personnages.renaud, nom: 'La voûte d’abord', cle: 1, ic: 'parle' },
+        ],
+        'Toit ou voûte ? Dites-le à qui doit commencer.',
+      );
+      recit.but(null);
+      partie.choix.toit = r;
+      if (!r) {
+        recit.val('temps', 1);
+        await recit.dits(
+          ['mahaut', 'Alors donnez-moi l’hiver. Le bois se coupe quand il dort.'],
+          ['renaud', 'Et moi, j’attendrai au sec. Ça me changera.'],
+        );
+        recit.tait();
+        await recit.attend(0.4);
+        return;
+      }
+
+      recit.val('temps', -2);
+      await recit.dit('renaud', 'Bien. On va voir qui commande, ici.');
+      await recit.ellipse(
+        'Au printemps, Renaud commence par le fond du chœur. Il pleut tout le mois d’avril, et la moitié de mai.',
+        async () => {
+          await recit.jeu.prepare(['ch-vout']);
+          recit.sauvegarde.date(1179, 0.37);
+          recit.sauvegarde.ouvrage('ch-vout', 0.16, { eq: 0, strike: 0 });
+          recit.pret();
+          joueur.pose(17.2, 1.0, [27, 0]);
+          recit.personnages.renaud.pose(20.2, 1.5, [27, 0]);
+          recit.personnages.mahaut.pose(18.7, -2.2, [27, 0]);
+          for (const id of ['colin', 'oudart']) {
+            recit.sort(id);
+          }
+
+          for (const [a, b, c] of [
+            [25.6, 0.9, 0.3], [26.8, -1.2, 1.4], [28.2, 0.4, 2.2], [24.9, -0.6, 0.8],
+          ]) {
+            recit.chose('voussoir').sol(a, b, c, 0.13);
+          }
+        },
+      );
+      joueur.fige([17.2, OEIL, 1.0], [27, 7.5, 0], 1.2);
+      await recit.attend(1.1);
+      recit.jeu.son('craque');
+      const chute = eboule(recit, [27.4, scene.H - 5, 0.2], [1.2, 1.4], 4, 0.5);
+      await recit.attend(3.6);
+      chute();
+      joueur.defige(17.2, 1.0);
+      await recit.dits(
+        ['renaud', 'Le jour, je la monte. La nuit, la pluie la descend.'],
+        ['mahaut', 'Prêtez-moi vos murs une saison. Je vous les rendrai secs.'],
+      );
+      recit.tait();
+      await recit.attend(0.4);
     },
     // ── Tout en haut du mur ──────────────────────────────────────────────────
-    { ouvrages: ['ch-char'], travail: 'charpente', avant: 'Au printemps, les grands triangles de chêne montent un par un. À Cantorbéry, dit-on, le maître Guillaume est tombé de sa voûte. Mahaut a fait doubler toutes les cordes.', async fait(Q) { delete Q.s.works['ch-vout']; }, async joue(Q) {
-      const k = Q.k, M = Q.M, m = Q.Ma, y = k.y, c = Q.P.colin; await Q.attend(.5); await Q.dit('oudart', 'Mahaut vous attend là-haut. Moi, mes genoux ont voté contre.'); Q.tait(); await Q.agit([ECH, 1.3, 4.1], 'Monter', 'Montez rejoindre Mahaut par l’échelle.', { r: 1.7 });
-      await grimpe(Q, k.e1, true, { garde: 1 }); await Q.p(ok => Q.ui.voile(true, ok)); m.niv = { y, bois: true, sol: (X, Z) => X > 6.95 && X < 11.4 && Z > 5.72 && Z < 6.98 }; m.releve(y); await grimpe(Q, k.e2, true, { niv: m.niv, x: 8.9, z: 6.3, pas: .98, vue: 1 }); m.regarde(20, y + 1.2, 6.2, 1.6, 2);
-      await Q.dit('mahaut', 'Ici, on regarde ses mains. Jamais ses pieds.'); Q.apprend('mains'); await Q.dit('colin', BARREAUX[k.H] + ' barreaux ! Je l’avais dit, maître, que je monterais tout en haut.'); await Q.dit('mahaut', 'Restez contre moi. Mes triangles arrivent par l’autre bout.'); Q.tait();
-      m.fige([7.5, y + OEIL, 6.3], [22, y + 2.3, 3.2], 1.2); c.pose(8.6, 6.8, [20, 6]); Q.dh = .42; await Q.monte('ch-char', .505, 13, { eq: 8 }); Q.dh = .0032; Q.S.date(1179, .52); await Q.attend(.5); m.defige(8.3, 6.3);
-      const [X, Z] = BOUT, ch0 = Q.chose('cheville').pose(X, y + .42, Z, 0); await Q.dit('mahaut', 'Le dernier attend sa cheville. À vous, maître.', { montre: [X, y + .7, Z] }); Q.tait(); await Q.agit([X - .3, y + .7, Z + .1], 'Prendre le maillet', 'Enfoncez la cheville du dernier triangle.', { r: 1.9, ic: 'frappe' }); await coups(Q, [X, y + .78, Z], 3, 'Trois coups, bien droits.', { sol: y, a: -PI / 2 + .25, d: .92, h: 1.6, fn: j => { ch0.pose(X, y + .42 - .095 * (j + 1), Z, 0); } });
-      await Q.dits(['colin', 'Celle-là ne bougera plus de trois cents ans.'], ['mahaut', 'Quatre cents.']); Q.tait(); c.va(10.3, 6.92, { a: 0 }); await Q.dit('colin', 'Là, en bas, c’est ma mère ! Elle me fait signe. Attendez, je lui réponds.', { vise: [11, GND, 60] }); Q.tait(); c.fait('acclame'); c.vu = 0; await Q.attend(1.5); await ch.rattrape(Q);
-      await Q.dits(['colin', 'J’ai regardé mes pieds.'], ['mahaut', 'Et alors ?'], ['colin', 'Ils étaient très loin.']); Q.tait(); await Q.attend(.6);
-    } },
+    {
+      ouvrages: ['ch-char'],
+      travail: 'charpente',
+      avant:
+        'Au printemps, les grands triangles de chêne montent un par un. À Cantorbéry, dit-on, le maître Guillaume est tombé de sa voûte. Mahaut a fait doubler toutes les cordes.',
+      async fait(recit) {
+        delete recit.partie.works['ch-vout'];
+      },
+      async joue(recit) {
+        const scene = recit.scene;
+        const monde = recit.monde;
+        const joueur = recit.joueur;
+        const y = scene.y;
+        const colin = recit.personnages.colin;
+        await recit.attend(0.5);
+        await recit.dit('oudart', 'Mahaut vous attend là-haut. Moi, mes genoux ont voté contre.');
+        recit.tait();
+        await recit.agit([ECH, 1.3, 4.1], 'Monter', 'Montez rejoindre Mahaut par l’échelle.', {
+          r: 1.7,
+        });
+        await grimpe(recit, scene.e1, true, { garde: 1 });
+        await recit.promesse((fini) => recit.ui.voile(true, fini));
+        joueur.niveau = {
+          y,
+          bois: true,
+          sol: (X, Z) => X > 6.95 && X < 11.4 && Z > 5.72 && Z < 6.98,
+        };
+        joueur.releve(y);
+        await grimpe(recit, scene.e2, true, {
+          niv: joueur.niveau,
+          x: 8.9,
+          z: 6.3,
+          pas: 0.98,
+          vue: 1,
+        });
+        joueur.regarde(20, y + 1.2, 6.2, 1.6, 2);
+        await recit.dit('mahaut', 'Ici, on regarde ses mains. Jamais ses pieds.');
+        recit.apprend('mains');
+        await recit.dit(
+          'colin',
+          BARREAUX[scene.H] + ' barreaux ! Je l’avais dit, maître, que je monterais tout en haut.',
+        );
+        await recit.dit('mahaut', 'Restez contre moi. Mes triangles arrivent par l’autre bout.');
+        recit.tait();
+        joueur.fige([7.5, y + OEIL, 6.3], [22, y + 2.3, 3.2], 1.2);
+        colin.pose(8.6, 6.8, [20, 6]);
+        recit.vitesseHeure = 0.42;
+        await recit.monte('ch-char', 0.505, 13, { eq: 8 });
+        recit.vitesseHeure = 0.0032;
+        recit.sauvegarde.date(1179, 0.52);
+        await recit.attend(0.5);
+        joueur.defige(8.3, 6.3);
+        const [X, Z] = BOUT;
+        const ch0 = recit.chose('cheville').pose(X, y + 0.42, Z, 0);
+        await recit.dit('mahaut', 'Le dernier attend sa cheville. À vous, maître.', {
+          montre: [X, y + 0.7, Z],
+        });
+        recit.tait();
+        await recit.agit(
+          [X - 0.3, y + 0.7, Z + 0.1],
+          'Prendre le maillet',
+          'Enfoncez la cheville du dernier triangle.',
+          { r: 1.9, ic: 'frappe' },
+        );
+        await coups(recit, [X, y + 0.78, Z], 3, 'Trois coups, bien droits.', {
+          sol: y,
+          a: -PI / 2 + 0.25,
+          d: 0.92,
+          h: 1.6,
+          fn: (j) => {
+            ch0.pose(X, y + 0.42 - 0.095 * (j + 1), Z, 0);
+          },
+        });
+        await recit.dits(
+          ['colin', 'Celle-là ne bougera plus de trois cents ans.'],
+          ['mahaut', 'Quatre cents.'],
+        );
+        recit.tait();
+        colin.va(10.3, 6.92, { a: 0 });
+        await recit.dit(
+          'colin',
+          'Là, en bas, c’est ma mère ! Elle me fait signe. Attendez, je lui réponds.',
+          { vise: [11, GND, 60] },
+        );
+        recit.tait();
+        colin.fait('acclame');
+        colin.vu = 0;
+        await recit.attend(1.5);
+        await ch.rattrape(recit);
+        await recit.dits(
+          ['colin', 'J’ai regardé mes pieds.'],
+          ['mahaut', 'Et alors ?'],
+          ['colin', 'Ils étaient très loin.'],
+        );
+        recit.tait();
+        await recit.attend(0.6);
+      },
+    },
     // ── La pierre tendre s'ouvre ─────────────────────────────────────────────
-    { si: Q => Q.s.choix.pierre === 0, avant: 'Dix hivers ont passé sur le pied des murs. Un matin de dégel, Renaud longe le chœur en laissant traîner sa main sur la pierre, comme on flatte un vieux cheval.', async joue(Q) {
-      const s = Q.s, k = Q.k, M = Q.M, m = Q.Ma, [x, z] = PIED, g = GND; await Q.rejoint('renaud', 'Rejoignez Renaud, au pied du mur sud.'); await Q.dit('renaud', 'Passez la main là, maître. Sans appuyer.', { montre: [x, g + .8, z] }); Q.tait(); await Q.agit([x, g + .8, z + .3], 'Toucher la pierre', 'Touchez le bas du mur.', { r: 1.8 }); Q.but(null); m.fige([x + .05, g + 1.36, z + 1.05], [x, g + .66, z], .7); await Q.attend(.6);
-      const e = Q.chose('eclat').pose(x + .02, g + .76, z + .02, 0, PI / 2, 0).montre(false); touche(Q, x + .02, g + .78, z + .06, [0, -1], .7); await Q.attend(.95); e.montre(true); Q.J.son('gravier'); let v = 0, Y = g + .76; const st = Q.chaque(dt => { v += 9.8 * dt; Y = max(g + .05, Y - v * dt); e.pose(x + .04, Y, z + .05 + (g + .76 - Y) * .35, .6, PI / 2 * (Y - g) / .76, 0); }); for (let i = 0; i < 5; i++) M.fx.puff(x + (random() - .5) * .3, g + .6, z + .08, .12, [.74, .64, .46], [0, -.4, .2], .9); await Q.attend(1.4); st(); m.defige(x + .05, z + 1.5);
-      await Q.dits(['renaud', 'C’est de la tendre. Elle a les pieds dans l’eau, et le gel l’ouvre comme une noix.'], ['renaud', 'On change tout le bas du mur, bloc par bloc. Choisissez-moi le premier.', { montre: [x + 2.3, g + .3, z + 2.2] }]); Q.tait(); k.tr.montre(true); k.ec[0].montre(false);
-      for (; ;) { const r = await Q.un([{ ou: k.b, nom: 'Prendre la blanche', cle: 1 }, { ou: k.t, nom: 'Prendre la jaune', cle: 0 }], 'Quelle pierre mettez-vous au pied du mur ?', [x + 2.3, g + .9, z + 2.2]); if (r) break; Q.J.son('mat'); await Q.dit('renaud', 'Celle-là ? C’est la sœur de l’autre. Elle aussi, elle a soif.'); Q.tait(); }
-      Q.but(null); Q.J.son('clair'); Q.tient(k.b); await Q.agit([x, g + .62, z + .3], 'Poser la pierre', 'Glissez-la dans le trou du mur.', { r: 1.8, ic: 'pose' }); Q.but(null); Q.lache(); m.fige([x + .05, g + 1.40, z + 1.20], [x, g + .60, z], .6); await amene(Q, k.b, [x, g + .62, z + .12], 0, .8, { arc: .06 }); await coups(Q, [x, g + .64, z + .30], 2, 'Deux coups, pour la mettre au nu du mur.', { a: 0, h: 1.34, d: .95, fn: i => { k.b.pose(x, g + .62, z + .12 - .115 * (i + 1), 0); } }); k.tr.montre(false);
-      s.choix.pied = 1; Q.val('temps', -1); Q.val('solide', 1); await Q.dit('renaud', 'Celle-ci, vos petits-enfants s’assoiront dessus.'); Q.tait(); await Q.attend(.5);
-    } },
+    {
+      si: (recit) => recit.partie.choix.pierre === 0,
+      avant:
+        'Dix hivers ont passé sur le pied des murs. Un matin de dégel, Renaud longe le chœur en laissant traîner sa main sur la pierre, comme on flatte un vieux cheval.',
+      async joue(recit) {
+        const partie = recit.partie;
+        const scene = recit.scene;
+        const monde = recit.monde;
+        const joueur = recit.joueur;
+        const [x, z] = PIED;
+        const sol = GND;
+        await recit.rejoint('renaud', 'Rejoignez Renaud, au pied du mur sud.');
+        await recit.dit('renaud', 'Passez la main là, maître. Sans appuyer.', {
+          montre: [x, sol + 0.8, z],
+        });
+        recit.tait();
+        await recit.agit([x, sol + 0.8, z + 0.3], 'Toucher la pierre', 'Touchez le bas du mur.', {
+          r: 1.8,
+        });
+        recit.but(null);
+        joueur.fige([x + 0.05, sol + 1.36, z + 1.05], [x, sol + 0.66, z], 0.7);
+        await recit.attend(0.6);
+        const e = recit
+          .chose('eclat')
+          .pose(x + 0.02, sol + 0.76, z + 0.02, 0, PI / 2, 0)
+          .montre(false);
+        touche(recit, x + 0.02, sol + 0.78, z + 0.06, [0, -1], 0.7);
+        await recit.attend(0.95);
+        e.montre(true);
+        recit.jeu.son('gravier');
+        let v = 0;
+        let Y = sol + 0.76;
+        const st = recit.chaque((dt) => {
+          v += 9.8 * dt;
+          Y = max(sol + 0.05, Y - v * dt);
+          e.pose(
+            x + 0.04,
+            Y,
+            z + 0.05 + (sol + 0.76 - Y) * 0.35,
+            0.6,
+            ((PI / 2) * (Y - sol)) / 0.76,
+            0,
+          );
+        });
+        for (let i = 0; i < 5; i++) {
+          monde.fx.puff(
+            x + (random() - 0.5) * 0.3,
+            sol + 0.6,
+            z + 0.08,
+            0.12,
+            [0.74, 0.64, 0.46],
+            [0, -0.4, 0.2],
+            0.9,
+          );
+        }
+
+        await recit.attend(1.4);
+        st();
+        joueur.defige(x + 0.05, z + 1.5);
+        await recit.dits(
+          [
+            'renaud',
+            'C’est de la tendre. Elle a les pieds dans l’eau, et le gel l’ouvre comme une noix.',
+          ],
+          [
+            'renaud',
+            'On change tout le bas du mur, bloc par bloc. Choisissez-moi le premier.',
+            { montre: [x + 2.3, sol + 0.3, z + 2.2] },
+          ],
+        );
+        recit.tait();
+        scene.tr.montre(true);
+        scene.ec[0].montre(false);
+        for (;;) {
+          const r = await recit.un(
+            [
+              { ou: scene.b, nom: 'Prendre la blanche', cle: 1 },
+              { ou: scene.t, nom: 'Prendre la jaune', cle: 0 },
+            ],
+            'Quelle pierre mettez-vous au pied du mur ?',
+            [x + 2.3, sol + 0.9, z + 2.2],
+          );
+          if (r) {
+            break;
+          }
+
+          recit.jeu.son('mat');
+          await recit.dit(
+            'renaud',
+            'Celle-là ? C’est la sœur de l’autre. Elle aussi, elle a soif.',
+          );
+          recit.tait();
+        }
+
+        recit.but(null);
+        recit.jeu.son('clair');
+        recit.tient(scene.b);
+        await recit.agit(
+          [x, sol + 0.62, z + 0.3],
+          'Poser la pierre',
+          'Glissez-la dans le trou du mur.',
+          {
+            r: 1.8,
+            ic: 'pose',
+          },
+        );
+        recit.but(null);
+        recit.lache();
+        joueur.fige([x + 0.05, sol + 1.4, z + 1.2], [x, sol + 0.6, z], 0.6);
+        await amene(recit, scene.b, [x, sol + 0.62, z + 0.12], 0, 0.8, { arc: 0.06 });
+        await coups(
+          recit,
+          [x, sol + 0.64, z + 0.3],
+          2,
+          'Deux coups, pour la mettre au nu du mur.',
+          {
+            a: 0,
+            h: 1.34,
+            d: 0.95,
+            fn: (i) => {
+              scene.b.pose(x, sol + 0.62, z + 0.12 - 0.115 * (i + 1), 0);
+            },
+          },
+        );
+        scene.tr.montre(false);
+        partie.choix.pied = 1;
+        recit.val('temps', -1);
+        recit.val('solide', 1);
+        await recit.dit('renaud', 'Celle-ci, vos petits-enfants s’assoiront dessus.');
+        recit.tait();
+        await recit.attend(0.5);
+      },
+    },
     // ── L'épaule ─────────────────────────────────────────────────────────────
-    { ouvrages: ['ch-char', 'ch-arcs'], travail: 'plomb', avant: 'Le toit est couvert jusqu’au dernier clou. Depuis Pâques, il pleut tous les jours, et personne ne s’en plaint : il pleut dehors.', async joue(Q) {
-      const s = Q.s, k = Q.k, M = Q.M, m = Q.Ma, D = M.plan.D, C = Q.P.colin, P = Q.P.perrin; await Q.attend(.9); await Q.rejoint('oudart', 'Oudart vous attend au milieu du chœur.'); await Q.dits(['oudart', 'Écoutez-la. Elle cherche par où entrer.'], ['oudart', 'Avant de monter la grande voûte, je veux vous montrer ce qu’elle va nous faire.'], ['oudart', 'Perrin, Colin. Faites la voûte.']); Q.tait(); Q.P.oudart.va(15.25, -2.0, { a: 0 });
-      C.salue = P.salue = 0; C.vu = P.vu = 0; C.va(14.55, 0, { a: PI / 2, geste: 'butte' }); m.fige([14.9, 1.5, 3.1], [15.15, 1.05, 0], 1.1); await P.va(15.80, 0, { a: -PI / 2, geste: 'butte' }); await Q.attend(.5); await Q.dit('perrin', 'Je fais la moitié lourde.'); await Q.dit('oudart', 'Deux moitiés qui tombent l’une sur l’autre. Elles se tiennent, et elles poussent.'); Q.tait();
-      let gl = 1; Q.chaque(dt => { if (gl && C.p.x > 13.95 && C.geste === 'cede') { const d = dt * .10; C.p.x -= d; P.p.x -= d; } }); C.fait('cede'); C.humeur = -.3; Q.crie('colin', 'Je glisse !', 2.2); await Q.attend(1.3); m.defige(13.0, 2.3); await Q.un([{ qui: C, nom: 'Tenir Colin', cle: 1, ic: 'main', r: 2.1 }], 'Colin recule. Passez derrière lui et tenez-le.', C); Q.but(null);
-      C.pres = true; gl = 0; const cx = C.p.x, px = cx + 1.24; m.fige([cx - 1.05, 1.68, .50], [cx + .42, 1.20, -.07], .7); await Q.attend(.6); const DIT = ['Pas là ! Je casse en deux !', null, 'Pas la tête ! Elle me sert !'], TENU = ['casse', 'butte', 'nuque'], AV = [.20, 0, .12];
-      for (; ;) {
-        Q.bonRang = 1; const j = await Q.parmi([{ nom: 'La ceinture', cle: 0 }, { nom: 'Les épaules', cle: 1 }, { nom: 'La tête', cle: 2 }], 'Où posez-vous les mains ?'); Q.bonRang = null; Q.but(null); let v = 0; Q.mainsScene = () => ch.tient(Q, j, v); await Q.anime(.38, w => { v = w; }); Q.J.son('prend'); C.fait(TENU[j]); const x0 = P.p.x; await Q.anime(.35, w => { P.p.x = lerp(x0, px - AV[j], w); });
-        if (j === 1) { C.humeur = .5; await Q.attend(.9); await Q.dits(['perrin', 'Je pousse, pourtant.'], ['oudart', 'À l’épaule, là où le bras commence. Ni plus bas, ni plus haut.']); Q.apprend('poussee'); await Q.dit('colin', 'Je peux arrêter d’être une voûte ?'); Q.tait(); await Q.anime(.35, w => { v = 1 - w; }); Q.mainsScene = null; break; }
-        await Q.dit('colin', DIT[j]); Q.tait(); await Q.anime(.35, w => { v = 1 - w; }); Q.mainsScene = null; C.fait('cede'); await Q.anime(.3, w => { P.p.x = lerp(px - AV[j], px, w); });
-      }
-      for (const A of [C, P]) { A.pres = false; A.salue = 1; A.vu = 1; A.fait('repos'); } C.va(14.2, -1.6); P.va(16.4, 1.0); m.defige(cx - 1.0, .6); Q.meteo({ cover: .66, pluie: 0, vent: .5 }); await Q.dit('oudart', 'Venez dehors, maître. Les murs, c’est Colin. Et personne ne les tient.'); Q.tait();
-      const e = D.H / 30, W = [6.25 - 23.2 * e, 14.2 + max(0, D.H - 30) * .5], V = [9, 17.6 * e, 4.2]; const pl = (u, v) => [W[0] + .93 * u + .36 * v, W[1] - .36 * u + .93 * v], OU = pl(1.7, 1.6), TH = pl(2.9, 1.9); Q.P.oudart.accompagne(); Q.P.thibaud.va(...TH, { a: W, vite: 1 }); await Q.agit([W[0], GND + 1.3, W[1]], 'Regarder le chœur', 'Sortez, et regardez le chœur depuis la vieille église.', { r: 2.0, ic: 'oeil' }); Q.but(null); Q.P.oudart.va(...OU, { a: W, vite: 1 }); const eV = Q.suit(new Epure(M, coupe(D), .10)); m.fige([W[0], GND + OEIL, W[1]], V, 1.3); await Q.attend(1.0);
-      Q.anime(2.2, v => { eV.jusqua(lerp(D.yS / (D.H + .3), 1, v)); }); await Q.dit('oudart', 'Le chœur, coupé comme un pain. La voûte ira là, sous le toit.', { libre: 1 }); await Q.dit('oudart', 'Elle poussera les deux murs dehors. Où est-ce qu’on les retient ?', { libre: 1 }); Q.tait(); const E = [], vu = {}; let J = -1;
-      for (; ;) {
-        Q.bonRang = 1; const j = await Q.parmi([{ nom: 'En bas', cle: 0 }, { nom: 'Au milieu', cle: 1 }, { nom: 'Tout en haut', cle: 2 }], 'Où l’arc appuie-t-il le mur ?'); Q.bonRang = null; Q.but(null);
-        if (j !== J) { const o = E[J]; if (o) Q.anime(.5, v => { o.jusqua(1, 1 - v); }); J = j; const n = E[j] ||= Q.suit(new Epure(M, arcs(D, j), .10)), y0 = [D.yF - 1.9, D.yS - 2.15, D.yS + 2.05][j]; Q.J.son('silence'); await Q.anime(1.4, v => { n.jusqua(lerp(y0 / (n.hi + .3), 1, v)); }); if (!vu[j]) { vu[j] = 1; await Q.dit(j === 1 ? 'oudart' : 'thibaud', ['Cachés sous le petit toit ? Personne ne les verra. Le chapitre va adorer.', 'Des arcs en l’air, par-dessus le petit toit. Personne ici n’a jamais fait ça.', 'Si haut ? On dirait qu’on tient le mur par son chapeau.'][j], { libre: 1 }); Q.tait(); } }
-        const r = await Q.choix(null, ['En bas', 'Au milieu', 'Tout en haut'][j] + '. On bâtit les arcs là ?', ['Oui, on appuie là', 'Je regarde encore']); if (!r) break;
-      }
-      s.choix.arc = J; Q.anime(.8, v => { eV.jusqua(1, 1 - v); E[J].jusqua(1, 1 - v); }); await Q.attend(.9); const la = () => { for (const [id, q] of [['oudart', OU], ['thibaud', TH]]) { const A = Q.P[id]; A.route = null; A.pose(...q, W); } m.pose(W[0], W[1], [6, 6]); Q.meteo({ cover: .3, pluie: 0, vent: .5 }); Q.S.date(1180, .74); };
-      if (J === 1) { Q.val('solide', 2); Q.val('lumiere', 1); Q.meteo({ cover: .3, pluie: 0, vent: .5 }); Q.dh = .22; await Q.monte('ch-arcs', 1, 13, { eq: 10 }); Q.dh = .0032; Q.S.date(1180, .74); await Q.attend(.3); M.W.demonte('ch-arcs'); await Q.attend(3.4); m.defige(W[0], W[1]); await Q.dits(['thibaud', 'On dirait des béquilles.'], ['oudart', 'Ce sont des béquilles.'], ['thibaud', 'Alors elles sont très belles.']); }
-      else if (J === 2) { Q.val('solide', -1); Q.val('temps', -1); await Q.ellipse('Il faut hisser chaque pierre jusque sous la gouttière. Mahaut trouve que ces arcs font de l’ombre à son toit.', async () => { await Q.J.rebatit({ arc: 1 }); Q.menage(); Q.branche(); ch.pose(Q, 3); Q.S.ouvrage('ch-arcs', 1); Q.pret(); la(); }); m.fige([W[0], GND + OEIL, W[1]], V, 1); await Q.attend(1.6); m.defige(W[0], W[1]); await Q.dits(['thibaud', 'C’est très haut.'], ['oudart', 'Oui. On verra ce que le mur en pense.']); }
-      else { Q.val('solide', -1); await Q.ellipse('Les arcs se cachent sous le toit des tribunes. Dehors, on ne voit rien. Le chapitre est ravi.', async () => { Q.menage(); Q.branche(); ch.pose(Q, 3); la(); Q.pret(); }); await Q.dits(['thibaud', 'Des murs tout lisses. C’est très beau.'], ['oudart', 'Oui. C’est très lisse.']); }
-      Q.tait(); for (let n = 0; ; n++) { const r = await Q.choix('oudart', n ? 'Alors, on monte la voûte ?' : 'Le toit tient, et Renaud a déjà choisi sa plus belle pierre. On monte la voûte ?', ['On la monte', 'Pas encore']); if (!r) break; await Q.dit('oudart', 'Rien ne presse. Elle attend depuis dix-sept ans.'); Q.tait(); await Q.rejoint('oudart', 'Parlez à Oudart quand vous serez prêt.'); }
-      await Q.attend(.4);
-    } },
+    {
+      ouvrages: ['ch-char', 'ch-arcs'],
+      travail: 'plomb',
+      avant:
+        'Le toit est couvert jusqu’au dernier clou. Depuis Pâques, il pleut tous les jours, et personne ne s’en plaint : il pleut dehors.',
+      async joue(recit) {
+        const partie = recit.partie;
+        const scene = recit.scene;
+        const monde = recit.monde;
+        const joueur = recit.joueur;
+        const dims = monde.plan.D;
+        const colin = recit.personnages.colin;
+        const perrin = recit.personnages.perrin;
+        await recit.attend(0.9);
+        await recit.rejoint('oudart', 'Oudart vous attend au milieu du chœur.');
+        await recit.dits(
+          ['oudart', 'Écoutez-la. Elle cherche par où entrer.'],
+          [
+            'oudart',
+            'Avant de monter la grande voûte, je veux vous montrer ce qu’elle va nous faire.',
+          ],
+          ['oudart', 'Perrin, Colin. Faites la voûte.'],
+        );
+        recit.tait();
+        recit.personnages.oudart.va(15.25, -2.0, { a: 0 });
+        colin.salue = perrin.salue = 0;
+        colin.vu = perrin.vu = 0;
+        colin.va(14.55, 0, { a: PI / 2, geste: 'butte' });
+        joueur.fige([14.9, 1.5, 3.1], [15.15, 1.05, 0], 1.1);
+        await perrin.va(15.8, 0, { a: -PI / 2, geste: 'butte' });
+        await recit.attend(0.5);
+        await recit.dit('perrin', 'Je fais la moitié lourde.');
+        await recit.dit(
+          'oudart',
+          'Deux moitiés qui tombent l’une sur l’autre. Elles se tiennent, et elles poussent.',
+        );
+        recit.tait();
+        let gl = 1;
+        recit.chaque((dt) => {
+          if (gl && colin.p.x > 13.95 && colin.geste === 'cede') {
+            const d = dt * 0.1;
+            colin.p.x -= d;
+            perrin.p.x -= d;
+          }
+        });
+        colin.fait('cede');
+        colin.humeur = -0.3;
+        recit.crie('colin', 'Je glisse !', 2.2);
+        await recit.attend(1.3);
+        joueur.defige(13.0, 2.3);
+        await recit.un(
+          [{ qui: colin, nom: 'Tenir Colin', cle: 1, ic: 'main', r: 2.1 }],
+          'Colin recule. Passez derrière lui et tenez-le.',
+          colin,
+        );
+        recit.but(null);
+        colin.pres = true;
+        gl = 0;
+        const cx = colin.p.x;
+        const px = cx + 1.24;
+        joueur.fige([cx - 1.05, 1.68, 0.5], [cx + 0.42, 1.2, -0.07], 0.7);
+        await recit.attend(0.6);
+        const DIT = ['Pas là ! Je casse en deux !', null, 'Pas la tête ! Elle me sert !'];
+        const TENU = ['casse', 'butte', 'nuque'];
+        const AV = [0.2, 0, 0.12];
+        for (;;) {
+          recit.bonRang = 1;
+          const j = await recit.parmi(
+            [
+              { nom: 'La ceinture', cle: 0 },
+              { nom: 'Les épaules', cle: 1 },
+              { nom: 'La tête', cle: 2 },
+            ],
+            'Où posez-vous les mains ?',
+          );
+          recit.bonRang = null;
+          recit.but(null);
+          let v = 0;
+          recit.mainsScene = () => ch.tient(recit, j, v);
+          await recit.anime(0.38, (avancee) => {
+            v = avancee;
+          });
+          recit.jeu.son('prend');
+          colin.fait(TENU[j]);
+          const x0 = perrin.p.x;
+          await recit.anime(0.35, (avancee) => {
+            perrin.p.x = lerp(x0, px - AV[j], avancee);
+          });
+          if (j === 1) {
+            colin.humeur = 0.5;
+            await recit.attend(0.9);
+            await recit.dits(
+              ['perrin', 'Je pousse, pourtant.'],
+              ['oudart', 'À l’épaule, là où le bras commence. Ni plus bas, ni plus haut.'],
+            );
+            recit.apprend('poussee');
+            await recit.dit('colin', 'Je peux arrêter d’être une voûte ?');
+            recit.tait();
+            await recit.anime(0.35, (avancee) => {
+              v = 1 - avancee;
+            });
+            recit.mainsScene = null;
+            break;
+          }
+
+          await recit.dit('colin', DIT[j]);
+          recit.tait();
+          await recit.anime(0.35, (avancee) => {
+            v = 1 - avancee;
+          });
+          recit.mainsScene = null;
+          colin.fait('cede');
+          await recit.anime(0.3, (avancee) => {
+            perrin.p.x = lerp(px - AV[j], px, avancee);
+          });
+        }
+
+        for (const acteur of [colin, perrin]) {
+          acteur.pres = false;
+          acteur.salue = 1;
+          acteur.vu = 1;
+          acteur.fait('repos');
+        }
+
+        colin.va(14.2, -1.6);
+        perrin.va(16.4, 1.0);
+        joueur.defige(cx - 1.0, 0.6);
+        recit.meteo({ cover: 0.66, pluie: 0, vent: 0.5 });
+        await recit.dit(
+          'oudart',
+          'Venez dehors, maître. Les murs, c’est Colin. Et personne ne les tient.',
+        );
+        recit.tait();
+        const e = dims.H / 30;
+        const W = [6.25 - 23.2 * e, 14.2 + max(0, dims.H - 30) * 0.5];
+        const V = [9, 17.6 * e, 4.2];
+        const pl = (u, v) => [W[0] + 0.93 * u + 0.36 * v, W[1] - 0.36 * u + 0.93 * v];
+        const OU = pl(1.7, 1.6);
+        const TH = pl(2.9, 1.9);
+        recit.personnages.oudart.accompagne();
+        recit.personnages.thibaud.va(...TH, { a: W, vite: 1 });
+        await recit.agit(
+          [W[0], GND + 1.3, W[1]],
+          'Regarder le chœur',
+          'Sortez, et regardez le chœur depuis la vieille église.',
+          { r: 2.0, ic: 'oeil' },
+        );
+        recit.but(null);
+        recit.personnages.oudart.va(...OU, { a: W, vite: 1 });
+        const eV = recit.suit(new Epure(monde, coupe(dims), 0.1));
+        joueur.fige([W[0], GND + OEIL, W[1]], V, 1.3);
+        await recit.attend(1.0);
+        recit.anime(2.2, (v) => {
+          eV.jusqua(lerp(dims.yS / (dims.H + 0.3), 1, v));
+        });
+        await recit.dit('oudart', 'Le chœur, coupé comme un pain. La voûte ira là, sous le toit.', {
+          libre: 1,
+        });
+        await recit.dit(
+          'oudart',
+          'Elle poussera les deux murs dehors. Où est-ce qu’on les retient ?',
+          {
+            libre: 1,
+          },
+        );
+        recit.tait();
+        const liste = [];
+        const table = {};
+        let J = -1;
+        for (;;) {
+          recit.bonRang = 1;
+          const j = await recit.parmi(
+            [
+              { nom: 'En bas', cle: 0 },
+              { nom: 'Au milieu', cle: 1 },
+              { nom: 'Tout en haut', cle: 2 },
+            ],
+            'Où l’arc appuie-t-il le mur ?',
+          );
+          recit.bonRang = null;
+          recit.but(null);
+          if (j !== J) {
+            const o = liste[J];
+            if (o) {
+              recit.anime(0.5, (v) => {
+                o.jusqua(1, 1 - v);
+              });
+            }
+
+            J = j;
+            const n = (liste[j] ||= recit.suit(new Epure(monde, arcs(dims, j), 0.1)));
+            const y0 = [dims.yF - 1.9, dims.yS - 2.15, dims.yS + 2.05][j];
+            recit.jeu.son('silence');
+            await recit.anime(1.4, (v) => {
+              n.jusqua(lerp(y0 / (n.hi + 0.3), 1, v));
+            });
+            if (!table[j]) {
+              table[j] = 1;
+              await recit.dit(
+                j === 1 ? 'oudart' : 'thibaud',
+                [
+                  'Cachés sous le petit toit ? Personne ne les verra. Le chapitre va adorer.',
+                  'Des arcs en l’air, par-dessus le petit toit. Personne ici n’a jamais fait ça.',
+                  'Si haut ? On dirait qu’on tient le mur par son chapeau.',
+                ][j],
+                { libre: 1 },
+              );
+              recit.tait();
+            }
+          }
+
+          const r = await recit.choix(
+            null,
+            ['En bas', 'Au milieu', 'Tout en haut'][j] + '. On bâtit les arcs là ?',
+            ['Oui, on appuie là', 'Je regarde encore'],
+          );
+          if (!r) {
+            break;
+          }
+        }
+
+        partie.choix.arc = J;
+        recit.anime(0.8, (v) => {
+          eV.jusqua(1, 1 - v);
+          liste[J].jusqua(1, 1 - v);
+        });
+        await recit.attend(0.9);
+        const la = () => {
+          for (const [id, q] of [['oudart', OU], ['thibaud', TH]]) {
+            const A = recit.personnages[id];
+            A.route = null;
+            A.pose(...q, W);
+          }
+
+          joueur.pose(W[0], W[1], [6, 6]);
+          recit.meteo({ cover: 0.3, pluie: 0, vent: 0.5 });
+          recit.sauvegarde.date(1180, 0.74);
+        };
+
+        if (J === 1) {
+          recit.val('solide', 2);
+          recit.val('lumiere', 1);
+          recit.meteo({ cover: 0.3, pluie: 0, vent: 0.5 });
+          recit.vitesseHeure = 0.22;
+          await recit.monte('ch-arcs', 1, 13, { eq: 10 });
+          recit.vitesseHeure = 0.0032;
+          recit.sauvegarde.date(1180, 0.74);
+          await recit.attend(0.3);
+          monde.echafaudages.demonte('ch-arcs');
+          await recit.attend(3.4);
+          joueur.defige(W[0], W[1]);
+          await recit.dits(
+            ['thibaud', 'On dirait des béquilles.'],
+            ['oudart', 'Ce sont des béquilles.'],
+            ['thibaud', 'Alors elles sont très belles.'],
+          );
+        } else if (J === 2) {
+          recit.val('solide', -1);
+          recit.val('temps', -1);
+          await recit.ellipse(
+            'Il faut hisser chaque pierre jusque sous la gouttière. Mahaut trouve que ces arcs font de l’ombre à son toit.',
+            async () => {
+              await recit.jeu.rebatit({ arc: 1 });
+              recit.menage();
+              recit.branche();
+              ch.pose(recit, 3);
+              recit.sauvegarde.ouvrage('ch-arcs', 1);
+              recit.pret();
+              la();
+            },
+          );
+          joueur.fige([W[0], GND + OEIL, W[1]], V, 1);
+          await recit.attend(1.6);
+          joueur.defige(W[0], W[1]);
+          await recit.dits(
+            ['thibaud', 'C’est très haut.'],
+            ['oudart', 'Oui. On verra ce que le mur en pense.'],
+          );
+        } else {
+          recit.val('solide', -1);
+          await recit.ellipse(
+            'Les arcs se cachent sous le toit des tribunes. Dehors, on ne voit rien. Le chapitre est ravi.',
+            async () => {
+              recit.menage();
+              recit.branche();
+              ch.pose(recit, 3);
+              la();
+              recit.pret();
+            },
+          );
+          await recit.dits(
+            ['thibaud', 'Des murs tout lisses. C’est très beau.'],
+            ['oudart', 'Oui. C’est très lisse.'],
+          );
+        }
+
+        recit.tait();
+        for (let n = 0; ; n++) {
+          const r = await recit.choix(
+            'oudart',
+            n
+              ? 'Alors, on monte la voûte ?'
+              : 'Le toit tient, et Renaud a déjà choisi sa plus belle pierre. On monte la voûte ?',
+            ['On la monte', 'Pas encore'],
+          );
+          if (!r) {
+            break;
+          }
+
+          await recit.dit('oudart', 'Rien ne presse. Elle attend depuis dix-sept ans.');
+          recit.tait();
+          await recit.rejoint('oudart', 'Parlez à Oudart quand vous serez prêt.');
+        }
+
+        await recit.attend(0.4);
+      },
+    },
     // ── La clef ──────────────────────────────────────────────────────────────
-    { ouvrages: ['ch-arcs', 'ch-vout'], travail: 'ogives', avant: 'Un an de cintres et de pierres minces. À la Pentecôte 1181, il n’en manque plus qu’une : celle du milieu.', async joue(Q) {
-      const s = Q.s, F = s.faits, k = Q.k, M = Q.M, m = Q.Ma, H = k.H, y = k.p, c = Q.P.colin; await Q.attend(.5);
-      await Q.besoins('5', [
-        { k: 'clef', qui: 'renaud', nom: 'Parler à Renaud', but: 'Allez voir la clef de voûte de Renaud.', async fait() {
-          await Q.dit('renaud', 'Dessous, j’ai mis une rose. D’en bas, on la verra grande comme un sou.', { montre: [CLEF, .7, -2.35] }); const j = await Q.choix('renaud', 'Dessus, c’est pour les hiboux. Je vous y grave quelque chose ?', ['Vos marques, à tous', 'Un hibou, alors', 'Rien du tout']); s.choix.clef = j;
-          if (j < 2) { m.fige([CLEF, 1.66, -1.36], [CLEF, .90, -2.38], .8); await Q.attend(.7); k.gr = ch.grave(Q, j); for (const q of k.gr) q.montre(false); for (let i = 0; i < k.gr.length; i++) { if (i % 2 === 0) Q.J.son('ciseau'); k.gr[i].montre(true); M.fx.puff(CLEF, .93, -2.35, .05, [.80, .76, .66], [0, .3, 0], .6); await Q.attend(.13); } await Q.attend(.5); m.defige(CLEF, -1.1); Q.val('coeur', 1); }
-          await Q.dit('renaud', ['La croix du petit est au milieu. Il a dit : une belle.', 'Un hibou pour les hiboux. C’est juste.', 'Rien. Les hiboux s’en remettront.'][j]); Q.tait(); } },
-        { k: 'colin', qui: 'colin', nom: 'Parler à Colin', but: 'Colin attend, au pied de l’échelle.', async fait() {
-          await Q.dits(['colin', 'Montez sans moi, maître. Je garde l’échelle.'], ['colin', 'Depuis l’autre jour, mes jambes ne veulent plus. Elles regardent en bas toutes seules.']); let L = ['Alors regarde tes mains', 'N’aie pas peur', 'Garde l’échelle'], r;
-          for (; ;) { r = L[await Q.choix('colin', 'Qu’est-ce que je leur dis, à mes jambes ?', L)]; if (r !== 'N’aie pas peur') break; await Q.dit('colin', 'C’est ce que je leur dis. Elles n’écoutent pas.'); L = L.filter(q => q !== r); }
-          if (/mains/.test(r)) { s.choix.colin = 1; Q.val('coeur', 1); await Q.dits(['colin', 'Mes mains…'], ['colin', 'Elles, elles veulent bien.']); Q.tait(); c.accompagne(false); c.va(ECH + .9, 3.0, { a: PI }); } else { s.choix.colin = 0; await Q.dit('colin', 'Merci, maître. Je la garderai bien.'); Q.tait(); } } },
-      ], { txt: 'Deux personnes ont besoin de vous avant la pose.' });
-      await Q.dit('oudart', 'Allez-y. Moi, je la regarderai entrer d’ici.'); Q.tait(); await Q.agit([ECH, 1.3, 4.1], 'Monter', 'Montez jusqu’à la voûte.', { r: 1.7 }); await grimpe(Q, k.e1, true, { garde: 1 }); await Q.p(ok => Q.ui.voile(true, ok)); m.niv = { y, bois: true, sol: (X, Z) => X > 7.1 && X < 11.55 && Z > -.46 && Z < .46 }; m.releve(y); ch.pend(Q); for (const q of k.gr) q.ote(); k.gr = ch.grave(Q, s.choix.clef, H + 1.25); if (s.choix.colin === 1) c.part(); ch.la(Q); await grimpe(Q, k.e3, true, { niv: m.niv, x: 8.4, z: 0, pas: .80, vue: 1 }); m.regarde(CLEF, H + .5, 0, 1.6, 2.4); await Q.attend(.9);
-      const A = k.A, col = s.choix.colin === 1; if (col) await Q.dits(['colin', 'Baissez la tête, c’est bas. Cette fois, c’est vrai.'], ['colin', 'Je regarde mes mains. Elles vont très bien.']); else await Q.dit('hugues', 'Baissez la tête, maître. C’est bas.'); Q.tait(); await Q.agit([CLEF, H + 1.0, 0], 'Guider la clef', 'Avancez jusqu’à la clef.', { r: 1.75 }); m.fige([11.44, y + OEIL, 0], [CLEF + .1, H + 1.3, 0], .8); await Q.attend(.7);
-      const suit = Q.chaque(() => { for (const q of k.gr) q.decale(k.b.x - CLEF, k.b.y - H, k.b.z); }); await descendre(Q, k.b, k.lo, k.cd, k.pl, H, 'Faites-la descendre dans son trou. Doucement.', { ht: HT + .01, demi: .27, av: .30, plat: 1, v: .36 }); suit(); for (const q of [k.lo, k.cd, k.cd2]) q.montre(false); for (const q of k.gr) q.decale(0, .001, 0);
-      await coups(Q, [CLEF - .20, H + HT, 0], 2, 'Deux coups, pour qu’elle s’assoie.', { sol: y, a: -PI / 2, d: .86, h: 1.6, garde: 1 }); m.fige([11.3, y + OEIL, 0], [CLEF + .7, H + .62, 0], 1); Q.J.son('silence'); await Q.attend(1.6);
-      if (col) { await Q.dit('colin', 'Elle est entrée.'); Q.crie('renaud', 'Alors ?', 1.6); await Q.attend(1.5); A.humeur = .8; Q.val('coeur', 1); await Q.dit('colin', 'J’y suis, maître. Tout en haut. Et debout.'); } else await Q.dits(['hugues', 'Elle est entrée.'], ['hugues', 'Colin voudra savoir comment c’était. Je lui dirai que c’était haut.']); Q.tait(); await Q.attend(.4);
-      await Q.ellipse(null, () => { m.niv = null; Q.jette(k.b); for (const q of k.gr) q.ote(); k.gr = []; Q.S.ouvrage('ch-vout', POSEE, { strike: 0 }); m.pose(8.8, .5, [20, 0]); Q.P.oudart.pose(10.4, -1.2, [16, 0]); Q.P.renaud.pose(12.6, 2.4, [16, 0]); if (A) A.part(); }); await Q.dit('oudart', 'Maintenant, on la ferme. Levez les yeux.'); Q.tait(); m.regarde(20, H - 6, 0, 3, 1.2); Q.dh = .42; await Q.monte('ch-vout', 1, 12, { eq: 10, strike: 0 }); Q.dh = .0032; Q.S.date(1181, .62); await Q.attend(.6); await Q.dit('oudart', 'On dirait une main qui se ferme.'); Q.tait(); await Q.attend(.6);
-    } },
+    {
+      ouvrages: ['ch-arcs', 'ch-vout'],
+      travail: 'ogives',
+      avant:
+        'Un an de cintres et de pierres minces. À la Pentecôte 1181, il n’en manque plus qu’une : celle du milieu.',
+      async joue(recit) {
+        const partie = recit.partie;
+        const faits = partie.faits;
+        const scene = recit.scene;
+        const monde = recit.monde;
+        const joueur = recit.joueur;
+        const H = scene.H;
+        const y = scene.p;
+        const colin = recit.personnages.colin;
+        await recit.attend(0.5);
+        await recit.besoins(
+          '5',
+          [
+            {
+              k: 'clef',
+              qui: 'renaud',
+              nom: 'Parler à Renaud',
+              but: 'Allez voir la clef de voûte de Renaud.',
+              async fait() {
+                await recit.dit(
+                  'renaud',
+                  'Dessous, j’ai mis une rose. D’en bas, on la verra grande comme un sou.',
+                  { montre: [CLEF, 0.7, -2.35] },
+                );
+                const j = await recit.choix(
+                  'renaud',
+                  'Dessus, c’est pour les hiboux. Je vous y grave quelque chose ?',
+                  ['Vos marques, à tous', 'Un hibou, alors', 'Rien du tout'],
+                );
+                partie.choix.clef = j;
+                if (j < 2) {
+                  joueur.fige([CLEF, 1.66, -1.36], [CLEF, 0.9, -2.38], 0.8);
+                  await recit.attend(0.7);
+                  scene.gr = ch.grave(recit, j);
+                  for (const q of scene.gr) {
+                    q.montre(false);
+                  }
+
+                  for (let i = 0; i < scene.gr.length; i++) {
+                    if (i % 2 === 0) {
+                      recit.jeu.son('ciseau');
+                    }
+
+                    scene.gr[i].montre(true);
+                    monde.fx.puff(CLEF, 0.93, -2.35, 0.05, [0.8, 0.76, 0.66], [0, 0.3, 0], 0.6);
+                    await recit.attend(0.13);
+                  }
+
+                  await recit.attend(0.5);
+                  joueur.defige(CLEF, -1.1);
+                  recit.val('coeur', 1);
+                }
+
+                await recit.dit(
+                  'renaud',
+                  [
+                    'La croix du petit est au milieu. Il a dit : une belle.',
+                    'Un hibou pour les hiboux. C’est juste.', 'Rien. Les hiboux s’en remettront.',
+                  ][j],
+                );
+                recit.tait();
+              },
+            },
+            {
+              k: 'colin',
+              qui: 'colin',
+              nom: 'Parler à Colin',
+              but: 'Colin attend, au pied de l’échelle.',
+              async fait() {
+                await recit.dits(
+                  ['colin', 'Montez sans moi, maître. Je garde l’échelle.'],
+                  [
+                    'colin',
+                    'Depuis l’autre jour, mes jambes ne veulent plus. Elles regardent en bas toutes seules.',
+                  ],
+                );
+                let liste = ['Alors regarde tes mains', 'N’aie pas peur', 'Garde l’échelle'];
+                let r;
+                for (;;) {
+                  r =
+                    liste[
+                      await recit.choix('colin', 'Qu’est-ce que je leur dis, à mes jambes ?', liste)
+                    ];
+                  if (r !== 'N’aie pas peur') {
+                    break;
+                  }
+
+                  await recit.dit('colin', 'C’est ce que je leur dis. Elles n’écoutent pas.');
+                  liste = liste.filter((q) => q !== r);
+                }
+
+                if (/mains/.test(r)) {
+                  partie.choix.colin = 1;
+                  recit.val('coeur', 1);
+                  await recit.dits(
+                    ['colin', 'Mes mains…'],
+                    ['colin', 'Elles, elles veulent bien.'],
+                  );
+                  recit.tait();
+                  colin.accompagne(false);
+                  colin.va(ECH + 0.9, 3.0, { a: PI });
+                } else {
+                  partie.choix.colin = 0;
+                  await recit.dit('colin', 'Merci, maître. Je la garderai bien.');
+                  recit.tait();
+                }
+              },
+            },
+          ],
+          { txt: 'Deux personnes ont besoin de vous avant la pose.' },
+        );
+        await recit.dit('oudart', 'Allez-y. Moi, je la regarderai entrer d’ici.');
+        recit.tait();
+        await recit.agit([ECH, 1.3, 4.1], 'Monter', 'Montez jusqu’à la voûte.', { r: 1.7 });
+        await grimpe(recit, scene.e1, true, { garde: 1 });
+        await recit.promesse((fini) => recit.ui.voile(true, fini));
+        joueur.niveau = {
+          y,
+          bois: true,
+          sol: (X, Z) => X > 7.1 && X < 11.55 && Z > -0.46 && Z < 0.46,
+        };
+        joueur.releve(y);
+        ch.pend(recit);
+        for (const q of scene.gr) {
+          q.ote();
+        }
+
+        scene.gr = ch.grave(recit, partie.choix.clef, H + 1.25);
+        if (partie.choix.colin === 1) {
+          colin.part();
+        }
+
+        ch.la(recit);
+        await grimpe(recit, scene.e3, true, { niv: joueur.niveau, x: 8.4, z: 0, pas: 0.8, vue: 1 });
+        joueur.regarde(CLEF, H + 0.5, 0, 1.6, 2.4);
+        await recit.attend(0.9);
+        const A = scene.A;
+        const col = partie.choix.colin === 1;
+        if (col) {
+          await recit.dits(
+            ['colin', 'Baissez la tête, c’est bas. Cette fois, c’est vrai.'],
+            ['colin', 'Je regarde mes mains. Elles vont très bien.'],
+          );
+        } else {
+          await recit.dit('hugues', 'Baissez la tête, maître. C’est bas.');
+        }
+
+        recit.tait();
+        await recit.agit([CLEF, H + 1.0, 0], 'Guider la clef', 'Avancez jusqu’à la clef.', {
+          r: 1.75,
+        });
+        joueur.fige([11.44, y + OEIL, 0], [CLEF + 0.1, H + 1.3, 0], 0.8);
+        await recit.attend(0.7);
+        const suit = recit.chaque(() => {
+          for (const q of scene.gr) {
+            q.decale(scene.b.x - CLEF, scene.b.y - H, scene.b.z);
+          }
+        });
+        await descendre(
+          recit,
+          scene.b,
+          scene.lo,
+          scene.cd,
+          scene.pl,
+          H,
+          'Faites-la descendre dans son trou. Doucement.',
+          { ht: HT + 0.01, demi: 0.27, av: 0.3, plat: 1, v: 0.36 },
+        );
+        suit();
+        for (const q of [scene.lo, scene.cd, scene.cd2]) {
+          q.montre(false);
+        }
+
+        for (const q of scene.gr) {
+          q.decale(0, 0.001, 0);
+        }
+
+        await coups(recit, [CLEF - 0.2, H + HT, 0], 2, 'Deux coups, pour qu’elle s’assoie.', {
+          sol: y,
+          a: -PI / 2,
+          d: 0.86,
+          h: 1.6,
+          garde: 1,
+        });
+        joueur.fige([11.3, y + OEIL, 0], [CLEF + 0.7, H + 0.62, 0], 1);
+        recit.jeu.son('silence');
+        await recit.attend(1.6);
+        if (col) {
+          await recit.dit('colin', 'Elle est entrée.');
+          recit.crie('renaud', 'Alors ?', 1.6);
+          await recit.attend(1.5);
+          A.humeur = 0.8;
+          recit.val('coeur', 1);
+          await recit.dit('colin', 'J’y suis, maître. Tout en haut. Et debout.');
+        } else {
+          await recit.dits(
+            ['hugues', 'Elle est entrée.'],
+            ['hugues', 'Colin voudra savoir comment c’était. Je lui dirai que c’était haut.'],
+          );
+        }
+
+        recit.tait();
+        await recit.attend(0.4);
+        await recit.ellipse(null, () => {
+          joueur.niveau = null;
+          recit.jette(scene.b);
+          for (const q of scene.gr) {
+            q.ote();
+          }
+
+          scene.gr = [];
+          recit.sauvegarde.ouvrage('ch-vout', POSEE, { strike: 0 });
+          joueur.pose(8.8, 0.5, [20, 0]);
+          recit.personnages.oudart.pose(10.4, -1.2, [16, 0]);
+          recit.personnages.renaud.pose(12.6, 2.4, [16, 0]);
+          if (A) {
+            A.part();
+          }
+        });
+        await recit.dit('oudart', 'Maintenant, on la ferme. Levez les yeux.');
+        recit.tait();
+        joueur.regarde(20, H - 6, 0, 3, 1.2);
+        recit.vitesseHeure = 0.42;
+        await recit.monte('ch-vout', 1, 12, { eq: 10, strike: 0 });
+        recit.vitesseHeure = 0.0032;
+        recit.sauvegarde.date(1181, 0.62);
+        await recit.attend(0.6);
+        await recit.dit('oudart', 'On dirait une main qui se ferme.');
+        recit.tait();
+        await recit.attend(0.6);
+      },
+    },
     // ── Le fil ───────────────────────────────────────────────────────────────
-    { ouvrages: ['ch-arcs', 'ch-vout'], avant: 'Puis on attend que la lune fasse son tour. Cette fois, personne ne demande pourquoi. Même le chanoine compte les nuits.', async joue(Q) {
-      const s = Q.s, k = Q.k, M = Q.M, m = Q.Ma, H = k.H, [x, z] = FIL, w = () => s.works['ch-vout']; await Q.attend(.5); await Q.rejoint('colin', 'Colin a pendu un fil le long du mur. Allez le voir.'); m.fige([x - .98, 1.02, z - .22], [x + .02, .17, z + .02], .9); await Q.attend(.6); await Q.dits(['colin', 'Il descend de tout en haut. Si le mur bouge, la pointe quitte la croix.'], ['colin', 'Un doigt, la voûte s’assoit. Une main, elle s’en va.']); Q.tait(); m.defige(x - 1.2, z - .5);
-      Q.crie('oudart', 'Venez, maître !', 2); await Q.agit([CLEF, 1.2, 0], 'Se placer', 'Mettez-vous sous la clef, à côté d’Oudart.', { r: 1.1, ic: 'marche' }); Q.but(null); await Q.dit('oudart', 'Le maître se met dessous. C’est l’usage. Comme ça, on n’a pas à le chercher.'); Q.tait();
-      for (; ;) {
-        const bon = tenus(s); Q.crie('mahaut', 'On est prêts, là-haut !', 2.4); m.regarde(CLEF + 3, H - 4, 0, 2.2, 1.6); Q.but('C’est à vous de donner l’ordre.'); await Q.toc('Ôtez les coins !', 'corde'); Q.but(null); await ch.coins(Q, 0, .30); await Q.attend(.5); Q.J.son('craque'); M.shake = .25; k.ec = bon ? .019 : .045; k.am = .012; await Q.attend(.9); Q.crie('colin', 'Le fil ! Venez voir le fil !', 3);
-        await Q.agit([x, .5, z], 'Regarder le fil', 'Allez voir le fil, près de Colin.', { r: 1.9, ic: 'oeil' }); Q.but(null); m.fige([x - .98, 1.02, z - .22], [x + .02, .17, z + .02], .8); const stop = bon ? null : Q.chaque(dt => { k.ec = min(.115, k.ec + dt * .009); }); await Q.attend(1.5); await Q.dit('colin', bon ? 'Un doigt. Et il ne bouge plus.' : 'Un doigt. Deux. Trois. Il ne s’arrête pas !'); let r;
-        for (; ;) { r = await Q.choix('oudart', 'C’est vous qui décidez, maître.', ['Continuez, ôtez tout', 'Remettez les coins']); if (!bon || !r) break; await Q.dit('oudart', 'Pour un doigt ? La petite voûte a fait pareil. Elle s’assoit.'); } Q.tait(); stop?.(); if (bon) break;
-        if (r) { Q.crie('oudart', 'Remettez les bois !', 2); await ch.coins(Q, .30, 0, 3); k.ec = .075; await Q.attend(.8); Q.val('temps', -1); }
-        else { Q.val('temps', -2); k.ec = .16; await ch.coins(Q, .30, .55, 2); Q.J.son('fendue'); Q.crie('oudart', 'Dehors ! Tout le monde dehors !', 2.2); Q.P.oudart.va(8.4, 4.6, { vite: 2 }); m.fige([x - 2.2, 1.5, z + .3], [CLEF + 1.5, 4.2, -.4], .8); const st = eboule(Q, [CLEF + .8, H - 2, -.4], [2.4, 2.4], 12, .3); await Q.attend(4.2); st(); }
-        m.defige(x - 1.4, z - .4); await Q.dits(['oudart', 'La voûte pousse, et personne ne tient les murs à l’épaule.'], ['colin', 'Je connais.']); Q.tait();
-        await Q.ellipse((r ? 'La voûte reste sur ses bois un an de plus.' : 'Il n’y a personne dessous. Il faut deux ans pour tout remonter.') + ' On refait les arcs, par-dessus le petit toit, et ils prennent le mur à l’épaule. Colin a tenu à montrer l’endroit lui-même.', async () => { s.faits['5arc'] = 1; if (s.par.arc) await Q.J.rebatit({ arc: 0 }); Q.menage(); Q.branche(); ch.pose(Q, 5); Q.S.ouvrage('ch-vout', 1, { strike: 0 }); Q.pret(); m.pose(CLEF - .6, .3, [CLEF + 1, 0]); Object.assign(k, Q.k); Q.k = k; }); Q.garde(); await Q.dit('oudart', 'On recommence. Et je me remets dessous.'); Q.tait();
-      }
-      Q.crie('oudart', 'Continuez !', 1.6); m.fige([9.4, OEIL, 2.4], [16.5, H - 6.5, -.6], 1.6); await Q.attend(1.0); await ch.coins(Q, .30, .45, 2); Q.J.son('bois'); const s0 = w().strike; await Q.anime(6.5, v => { w().strike = lerp(s0, .995, v); }); w().strike = 1; Q.J.son('silence'); await Q.attend(1.8); k.cache(); m.defige(9.4, 1.6); for (const id of ['f0', 'f1', 'f2', 'f3', 'perrin', 'colin']) Q.P[id]?.fait('acclame'); Q.J.son('chant'); await Q.rejoint('oudart', 'Allez retrouver Oudart. Il n’a pas bougé.');
-      await Q.dits(['oudart', 'Elle tient.'], ['oudart', 'Je n’ai pas eu peur. J’ai fermé les yeux, c’est tout.']); Q.tait(); for (const id of ['f0', 'f1', 'f2', 'f3', 'perrin', 'colin']) Q.P[id]?.fait('repos'); Q.P.thibaud.va(CLEF - 1.6, 1.6, { a: [CLEF, 0] }); await Q.rejoint('thibaud', 'Le chanoine a l’air d’avoir froid.');
-      for (let n = 0; ; n++) { const r = await Q.choix('thibaud', n ? 'Alors, j’écris à cette Héloïse ?' : 'Quarante fenêtres, et du vent dans toutes. On m’a parlé d’une verrière, Héloïse. Je lui écris ?', ['Écrivez-lui', 'Pas encore']); if (!r) break; await Q.dit('thibaud', 'Je garde mon manteau, alors.'); Q.tait(); await Q.rejoint('thibaud', 'Parlez à Thibaud quand vous serez prêt.'); }
-      await Q.dit('thibaud', 'On dit qu’elle range la lumière dans du plomb.'); Q.tait(); await Q.attend(.5);
-    } },
+    {
+      ouvrages: ['ch-arcs', 'ch-vout'],
+      avant:
+        'Puis on attend que la lune fasse son tour. Cette fois, personne ne demande pourquoi. Même le chanoine compte les nuits.',
+      async joue(recit) {
+        const partie = recit.partie;
+        const scene = recit.scene;
+        const monde = recit.monde;
+        const joueur = recit.joueur;
+        const H = scene.H;
+        const [x, z] = FIL;
+        const w = () => partie.works['ch-vout'];
+        await recit.attend(0.5);
+        await recit.rejoint('colin', 'Colin a pendu un fil le long du mur. Allez le voir.');
+        joueur.fige([x - 0.98, 1.02, z - 0.22], [x + 0.02, 0.17, z + 0.02], 0.9);
+        await recit.attend(0.6);
+        await recit.dits(
+          ['colin', 'Il descend de tout en haut. Si le mur bouge, la pointe quitte la croix.'],
+          ['colin', 'Un doigt, la voûte s’assoit. Une main, elle s’en va.'],
+        );
+        recit.tait();
+        joueur.defige(x - 1.2, z - 0.5);
+        recit.crie('oudart', 'Venez, maître !', 2);
+        await recit.agit(
+          [CLEF, 1.2, 0],
+          'Se placer',
+          'Mettez-vous sous la clef, à côté d’Oudart.',
+          {
+            r: 1.1,
+            ic: 'marche',
+          },
+        );
+        recit.but(null);
+        await recit.dit(
+          'oudart',
+          'Le maître se met dessous. C’est l’usage. Comme ça, on n’a pas à le chercher.',
+        );
+        recit.tait();
+        for (;;) {
+          const bon = tenus(partie);
+          recit.crie('mahaut', 'On est prêts, là-haut !', 2.4);
+          joueur.regarde(CLEF + 3, H - 4, 0, 2.2, 1.6);
+          recit.but('C’est à vous de donner l’ordre.');
+          await recit.toc('Ôtez les coins !', 'corde');
+          recit.but(null);
+          await ch.coins(recit, 0, 0.3);
+          await recit.attend(0.5);
+          recit.jeu.son('craque');
+          monde.shake = 0.25;
+          scene.ec = bon ? 0.019 : 0.045;
+          scene.am = 0.012;
+          await recit.attend(0.9);
+          recit.crie('colin', 'Le fil ! Venez voir le fil !', 3);
+          await recit.agit([x, 0.5, z], 'Regarder le fil', 'Allez voir le fil, près de Colin.', {
+            r: 1.9,
+            ic: 'oeil',
+          });
+          recit.but(null);
+          joueur.fige([x - 0.98, 1.02, z - 0.22], [x + 0.02, 0.17, z + 0.02], 0.8);
+          const stop = bon
+            ? null
+            : recit.chaque((dt) => {
+                scene.ec = min(0.115, scene.ec + dt * 0.009);
+              });
+          await recit.attend(1.5);
+          await recit.dit(
+            'colin',
+            bon ? 'Un doigt. Et il ne bouge plus.' : 'Un doigt. Deux. Trois. Il ne s’arrête pas !',
+          );
+          let r;
+          for (;;) {
+            r = await recit.choix('oudart', 'C’est vous qui décidez, maître.', [
+              'Continuez, ôtez tout', 'Remettez les coins',
+            ]);
+            if (!bon || !r) {
+              break;
+            }
+
+            await recit.dit(
+              'oudart',
+              'Pour un doigt ? La petite voûte a fait pareil. Elle s’assoit.',
+            );
+          }
+
+          recit.tait();
+          stop?.();
+          if (bon) {
+            break;
+          }
+
+          if (r) {
+            recit.crie('oudart', 'Remettez les bois !', 2);
+            await ch.coins(recit, 0.3, 0, 3);
+            scene.ec = 0.075;
+            await recit.attend(0.8);
+            recit.val('temps', -1);
+          } else {
+            recit.val('temps', -2);
+            scene.ec = 0.16;
+            await ch.coins(recit, 0.3, 0.55, 2);
+            recit.jeu.son('fendue');
+            recit.crie('oudart', 'Dehors ! Tout le monde dehors !', 2.2);
+            recit.personnages.oudart.va(8.4, 4.6, { vite: 2 });
+            joueur.fige([x - 2.2, 1.5, z + 0.3], [CLEF + 1.5, 4.2, -0.4], 0.8);
+            const st = eboule(recit, [CLEF + 0.8, H - 2, -0.4], [2.4, 2.4], 12, 0.3);
+            await recit.attend(4.2);
+            st();
+          }
+
+          joueur.defige(x - 1.4, z - 0.4);
+          await recit.dits(
+            ['oudart', 'La voûte pousse, et personne ne tient les murs à l’épaule.'],
+            ['colin', 'Je connais.'],
+          );
+          recit.tait();
+          await recit.ellipse(
+            (r
+              ? 'La voûte reste sur ses bois un an de plus.'
+              : 'Il n’y a personne dessous. Il faut deux ans pour tout remonter.') +
+              ' On refait les arcs, par-dessus le petit toit, et ils prennent le mur à l’épaule. Colin a tenu à montrer l’endroit lui-même.',
+            async () => {
+              partie.faits['5arc'] = 1;
+              if (partie.par.arc) {
+                await recit.jeu.rebatit({ arc: 0 });
+              }
+
+              recit.menage();
+              recit.branche();
+              ch.pose(recit, 5);
+              recit.sauvegarde.ouvrage('ch-vout', 1, { strike: 0 });
+              recit.pret();
+              joueur.pose(CLEF - 0.6, 0.3, [CLEF + 1, 0]);
+              Object.assign(scene, recit.scene);
+              recit.scene = scene;
+            },
+          );
+          recit.garde();
+          await recit.dit('oudart', 'On recommence. Et je me remets dessous.');
+          recit.tait();
+        }
+
+        recit.crie('oudart', 'Continuez !', 1.6);
+        joueur.fige([9.4, OEIL, 2.4], [16.5, H - 6.5, -0.6], 1.6);
+        await recit.attend(1.0);
+        await ch.coins(recit, 0.3, 0.45, 2);
+        recit.jeu.son('bois');
+        const strike = w().strike;
+        await recit.anime(6.5, (v) => {
+          w().strike = lerp(strike, 0.995, v);
+        });
+        w().strike = 1;
+        recit.jeu.son('silence');
+        await recit.attend(1.8);
+        scene.cache();
+        joueur.defige(9.4, 1.6);
+        for (const id of ['f0', 'f1', 'f2', 'f3', 'perrin', 'colin']) {
+          recit.personnages[id]?.fait('acclame');
+        }
+
+        recit.jeu.son('chant');
+        await recit.rejoint('oudart', 'Allez retrouver Oudart. Il n’a pas bougé.');
+        await recit.dits(
+          ['oudart', 'Elle tient.'],
+          ['oudart', 'Je n’ai pas eu peur. J’ai fermé les yeux, c’est tout.'],
+        );
+        recit.tait();
+        for (const id of ['f0', 'f1', 'f2', 'f3', 'perrin', 'colin']) {
+          recit.personnages[id]?.fait('repos');
+        }
+
+        recit.personnages.thibaud.va(CLEF - 1.6, 1.6, { a: [CLEF, 0] });
+        await recit.rejoint('thibaud', 'Le chanoine a l’air d’avoir froid.');
+        for (let n = 0; ; n++) {
+          const r = await recit.choix(
+            'thibaud',
+            n
+              ? 'Alors, j’écris à cette Héloïse ?'
+              : 'Quarante fenêtres, et du vent dans toutes. On m’a parlé d’une verrière, Héloïse. Je lui écris ?',
+            ['Écrivez-lui', 'Pas encore'],
+          );
+          if (!r) {
+            break;
+          }
+
+          await recit.dit('thibaud', 'Je garde mon manteau, alors.');
+          recit.tait();
+          await recit.rejoint('thibaud', 'Parlez à Thibaud quand vous serez prêt.');
+        }
+
+        await recit.dit('thibaud', 'On dit qu’elle range la lumière dans du plomb.');
+        recit.tait();
+        await recit.attend(0.5);
+      },
+    },
   ],
 };
 export default ch;

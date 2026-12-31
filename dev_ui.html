@@ -1,17 +1,28 @@
-<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="css/jeu.css"></head><body style="background:#8fa3a0 center/cover">
-<div id="jeu"></div><div id="voile"></div><div id="pages"></div>
-<script type="module">
-import { Parchemin, matieres, lettrine, vignette, edifice } from './js/ui/parchemin.js'; import { polices } from './js/ui/dom.js';
-await polices(); matieres(); const q = new URLSearchParams(location.search), e = q.get('e') || 'jeu'; if (q.get('f')) document.body.style.backgroundImage = `url(${q.get('f')})`;
-const D = { xF: -56.25, xN: -43.75, xM: -25, xC: 25, yT: 10.6, yF: 17.4, yW: 27.8, H: 30 };
-const J = { son() { }, Ma: { arrete() { }, lache() { } }, M: { P: { camera: null }, plan: { D } }, reglages: { v: { musique: .7, bruits: .8 } }, regle() { }, quitter() { }, R: { s: { su: ['a', 'b'], ch: 0, works: { 'ch-fond': { p: 1 }, 'ch-murs': { p: .6 } } }, N: { a: { t: 'La vieille église s’est fendue : ses murs sont posés sur la terre brune.', q: 'Vu derrière l’église, avec Colin' }, b: { t: 'Sous l’argile, à trois toises, il y a un gravier dur.', q: 'Perrin, au puits' } }, but_: null, C: [{ titre: { rang: 'Chapitre premier', nom: 'Le cordeau', image: 'cordeau' } }] } };
-const U = window.U = new Parchemin(J); window.J = J; J.ui = U; U.montre(true);
-const F = { jeu() { U.tablette('Rejoignez Oudart, près du pieu.'); U.action({ nom: 'Parler à Oudart', ic: 'parle' }, () => { }); const m = document.getElementById('main-montre'); m.hidden = false; m.style.transform = `translate(${innerWidth * .55}px,${innerHeight * .34}px) translate(-50%,-50%) rotate(90deg)`; U.crie = 1; },
-  appel() { U.tablette('Des gens ont besoin de vous.'); U.appel('Perrin', 'Maître ! Descendez voir, si c’est assez creux.'); U.note({ t: 'Trois de sable pour une de chaux.' }); U.manette(90, innerHeight - 130, 20, -30); },
-  dit() { U.dire('Oudart', 'C’est aujourd’hui qu’on trace. Le chœur regardera l’orient, comme il se doit.', () => { }); },
-  choix() { U.choix('Perrin', 'La barre entre encore, mais elle force. On s’arrête là, maître ?', ['On s’arrête ici, c’est assez creux', 'On creuse encore une toise', 'Je veux sonder encore une fois'], () => { }); },
-  page() { U.page({ rang: 'Chapitre premier', nom: 'Le cordeau', image: 'cordeau' }, 'L’an 1163, au printemps, le chapitre vous confie son église. Vous n’avez qu’un pré, une vieille nef fendue et trois compagnons.').attend(() => { }); },
-  images() { const e = document.createElement('div'); e.className = 'feuille'; e.style.cssText = 'width:100%;height:100%;display:grid;grid-template-columns:repeat(' + (innerWidth > 700 ? 4 : 2) + ',1fr);pointer-events:auto;gap:6px;align-content:start'; for (const k of ['cordeau', 'fouille', 'mur', 'arc', 'voute', 'verre', 'plan', 'facade', 'cloche', 'eglise']) e.append(vignette(k)); e.append(lettrine('L'), lettrine('O', 'garance')); document.getElementById('pages').append(e); },
-  carnet() { U.txt = 'Allez voir le mur nord de la vieille église.'; U.carnet('dit'); }, ouvrage() { U.carnet('bati'); }, regl() { U.carnet('regl'); } };
-F[e](); window.__ready = true;
-</script></body></html>
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link rel="stylesheet" href="css/jeu.css" />
+  </head>
+  <body style="background:#8fa3a0 center/cover">
+    <div id="jeu"></div>
+    <div id="voile"></div>
+    <div id="pages"></div>
+    <script type="module">
+      import { Parchemin, matieres, lettrine, vignette, edifice } from './js/ui/parchemin.js'; import { polices } from './js/ui/dom.js';
+      await polices(); matieres(); const q = new URLSearchParams(location.search), e = q.get('e') || 'jeu'; if (q.get('f')) document.body.style.backgroundImage = `url(${q.get('f')})`;
+      const D = { xF: -56.25, xN: -43.75, xM: -25, xC: 25, yT: 10.6, yF: 17.4, yW: 27.8, H: 30 };
+      const J = { son() { }, joueur: { arrete() { }, lache() { } }, monde: { rendu: { camera: null }, plan: { D } }, reglages: { v: { musique: .7, bruits: .8 } }, regle() { }, quitter() { }, recit: { partie: { su: ['a', 'b'], ch: 0, works: { 'ch-fond': { p: 1 }, 'ch-murs': { p: .6 } } }, notes: { a: { t: 'La vieille église s’est fendue : ses murs sont posés sur la terre brune.', q: 'Vu derrière l’église, avec Colin' }, b: { t: 'Sous l’argile, à trois toises, il y a un gravier dur.', q: 'Perrin, au puits' } }, butCourant: null, chapitres: [{ titre: { rang: 'Chapitre premier', nom: 'Le cordeau', image: 'cordeau' } }] } };
+      const U = window.U = new Parchemin(J); window.J = J; J.ui = U; U.montre(true);
+      const F = { jeu() { U.tablette('Rejoignez Oudart, près du pieu.'); U.action({ nom: 'Parler à Oudart', ic: 'parle' }, () => { }); const m = document.getElementById('main-montre'); m.hidden = false; m.style.transform = `translate(${innerWidth * .55}px,${innerHeight * .34}px) translate(-50%,-50%) rotate(90deg)`; U.crie = 1; },
+        appel() { U.tablette('Des gens ont besoin de vous.'); U.appel('Perrin', 'Maître ! Descendez voir, si c’est assez creux.'); U.note({ t: 'Trois de sable pour une de chaux.' }); U.manette(90, innerHeight - 130, 20, -30); },
+        dit() { U.dire('Oudart', 'C’est aujourd’hui qu’on trace. Le chœur regardera l’orient, comme il se doit.', () => { }); },
+        choix() { U.choix('Perrin', 'La barre entre encore, mais elle force. On s’arrête là, maître ?', ['On s’arrête ici, c’est assez creux', 'On creuse encore une toise', 'Je veux sonder encore une fois'], () => { }); },
+        page() { U.page({ rang: 'Chapitre premier', nom: 'Le cordeau', image: 'cordeau' }, 'L’an 1163, au printemps, le chapitre vous confie son église. Vous n’avez qu’un pré, une vieille nef fendue et trois compagnons.').attend(() => { }); },
+        images() { const e = document.createElement('div'); e.className = 'feuille'; e.style.cssText = 'width:100%;height:100%;display:grid;grid-template-columns:repeat(' + (innerWidth > 700 ? 4 : 2) + ',1fr);pointer-events:auto;gap:6px;align-content:start'; for (const k of ['cordeau', 'fouille', 'mur', 'arc', 'voute', 'verre', 'plan', 'facade', 'cloche', 'eglise']) e.append(vignette(k)); e.append(lettrine('L'), lettrine('O', 'garance')); document.getElementById('pages').append(e); },
+        carnet() { U.texteTablette = 'Allez voir le mur nord de la vieille église.'; U.carnet('dit'); }, ouvrage() { U.carnet('bati'); }, regl() { U.carnet('regl'); } };
+      F[e](); window.__ready = true;
+    </script>
+  </body>
+</html>

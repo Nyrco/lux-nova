@@ -40,6 +40,7 @@ Tout est dans [`js/reglages-outils.js`](js/reglages-outils.js) : prix et puissan
 | `js/core/` | les bases communes : calculs, hasard, chargement des fichiers |
 | `assets/` | corps et visages, polices, matières et nuages photographiés |
 | `tools/`, `dev*.html` | outils de fabrication et d'essai, inutiles pour jouer |
+| `docs/LIRE-LE-CODE.md` | par où commencer pour lire le code, et le sens des mots |
 | `docs/CONCEPTION.md` | comment le jeu est pensé |
 
 `etapes-construction-cathedrale.xlsx` décrit chaque étape de la construction, ligne par ligne.

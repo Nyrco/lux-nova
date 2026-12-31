@@ -1,5 +1,0 @@
-import { partie } from './prep.mjs';
-export default async ({ p, ev, dors, joue, snap, stop, clic, bouton, T }) => {
-  T(await partie(ev, 1163.6)); await ev('void jeu.G.axe()'); await dors(900); await joue(3); await snap('axe_debut', 2); await joue(11); await snap('axe_soleil', 2); await stop(false); await bouton('Planter le piquet'); await dors(600); await stop(true); await joue(.6); await snap('axe_fin'); await stop(false); await dors(5200); await stop(true); T('etat ' + await ev('jeu.bloque+" "+document.body.className+" axe="+jeu.S.s.flags.axe'));
-  await ev('void jeu.G.premiere()'); await joue(.6); await snap('niveau'); for (let i = 0; i < 14; i++) { const g = await ev(`document.querySelector('.geste p[role=status]')?.textContent||''`); if (/Ne touchez/.test(g)) break; await ev(`[...document.querySelectorAll('.geste .actions .b')].find(b=>b.textContent.includes('${/droit/.test(g) ? 'droite' : 'gauche'}'))?.click()`); await joue(.7); } await snap('niveau2'); await joue(1.6); await dors(100); await snap('niveau_fin'); await dors(3200); T('niveau=' + await ev('jeu.S.s.flags.niveau+" bloque="+jeu.bloque'));
-};

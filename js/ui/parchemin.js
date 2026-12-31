@@ -1,111 +1,1277 @@
-import { h, put, say, fr, calme } from './dom.js';
-import { affiche, vignette, manicule, signe, livre, fleuron, lettrine, edifice, bourse, denier } from './dessins.js';
-const $ = i => document.getElementById(i), { min, max, abs, hypot, atan2, PI, random } = Math, clamp = (x, a = 0, b = 1) => min(b, max(a, x));
+// L'interface du jeu : la tablette du but, la bourse, le bouton d'action, les paroles, les choix,
+// le carnet, l'échoppe.
+// Les dessins viennent de dessins.js, les couleurs et les tailles de css/jeu.css.
+
+import { creer, remplir, ecrire, typographie, calme } from './dom.js';
+import {
+  affiche,
+  vignette,
+  manicule,
+  signe,
+  livre,
+  fleuron,
+  lettrine,
+  edifice,
+  bourse,
+  denier,
+} from './dessins.js';
+const parId = (i) => document.getElementById(i);
+const { min, max, abs, hypot, atan2, PI, random } = Math;
+const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 
 /** Grain du vélin et de la cire, peints une fois. */
 export function matieres() {
-  const mk = (w, H, f) => { const c = document.createElement('canvas'); c.width = w; c.height = H; f(c.getContext('2d'), w, H); return `url(${c.toDataURL('image/webp', .82)})`; }, R = document.documentElement.style; let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  const nuage = (x, w, H, n, c, a, k) => { for (let i = 0; i < n; i++) { const X = r() * w, Y = r() * H, q = (.3 + r()) * k; for (const ox of [-w, 0, w]) for (const oy of [-H, 0, H]) { if (X + ox + q < 0 || X + ox - q > w || Y + oy + q < 0 || Y + oy - q > H) continue; const g = x.createRadialGradient(X + ox, Y + oy, 0, X + ox, Y + oy, q); g.addColorStop(0, `rgba(${c},${a * (.4 + r() * .6)})`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(X + ox - q, Y + oy - q, 2 * q, 2 * q); } } };
-  R.setProperty('--velin', mk(384, 384, (x, w, H) => { x.fillStyle = '#ecdfc0'; x.fillRect(0, 0, w, H); nuage(x, w, H, 26, '190,150,90', .16, 90); nuage(x, w, H, 20, '255,250,232', .34, 80); nuage(x, w, H, 9, '140,96,50', .10, 46); for (let i = 0; i < 1500; i++) { x.fillStyle = `rgba(110,74,38,${.05 + r() * .13})`; const a = r() * w, b = r() * H; x.fillRect(a, b, .8 + r() * .8, .8 + r()); } x.lineWidth = .6; for (let i = 0; i < 60; i++) { x.strokeStyle = `rgba(120,84,44,${.03 + r() * .06})`; x.beginPath(); const a = r() * w, b = r() * H; x.moveTo(a, b); x.quadraticCurveTo(a + 20 * (r() - .5), b + 20 * (r() - .5), a + 60 * (r() - .5), b + 60 * (r() - .5)); x.stroke(); } }));
-  R.setProperty('--cire', mk(256, 128, (x, w, H) => { x.fillStyle = '#3a4032'; x.fillRect(0, 0, w, H); nuage(x, w, H, 16, '96,104,78', .30, 60); nuage(x, w, H, 12, '22,24,18', .30, 50); x.lineWidth = .7; for (let i = 0; i < 46; i++) { x.strokeStyle = r() < .5 ? 'rgba(214,206,170,.07)' : 'rgba(10,12,8,.16)'; x.beginPath(); const a = r() * w, b = r() * H; x.moveTo(a, b); x.lineTo(a + 70 * (r() - .5), b + 14 * (r() - .5)); x.stroke(); } }));
-  R.setProperty('--chene', mk(256, 96, (x, w, H) => { x.fillStyle = '#6e4a2a'; x.fillRect(0, 0, w, H); for (let i = 0; i < 150; i++) { const y = r() * H, c = r(); x.strokeStyle = c < .5 ? `rgba(40,22,10,${.10 + r() * .22})` : `rgba(190,140,88,${.06 + r() * .14})`; x.lineWidth = .5 + r() * 1.6; x.beginPath(); x.moveTo(-5, y); for (let q = 0; q <= w + 20; q += 32) x.lineTo(q, y + Math.sin(q * .02 + i) * 2.4); x.stroke(); } }));
+  const peindre = (largeur, hauteur, action) => {
+    const element = document.createElement('canvas');
+    element.width = largeur;
+    element.height = hauteur;
+    action(element.getContext('2d'), largeur, hauteur);
+    return `url(${element.toDataURL('image/webp', 0.82)})`;
+  };
+
+  const style = document.documentElement.style;
+  let graine = 5;
+  const alea = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
+  const nuage = (toile, largeur, hauteur, nombre, couleur, opacite, taille) => {
+    for (let i = 0; i < nombre; i++) {
+      const centreX = alea() * largeur;
+      const centreY = alea() * hauteur;
+      const rayon = (0.3 + alea()) * taille;
+      for (const decalageX of [-largeur, 0, largeur]) {
+        for (const decalageY of [-hauteur, 0, hauteur]) {
+          if (
+            centreX + decalageX + rayon < 0 ||
+            centreX + decalageX - rayon > largeur ||
+            centreY + decalageY + rayon < 0 ||
+            centreY + decalageY - rayon > hauteur
+          ) {
+            continue;
+          }
+
+          const degrade = toile.createRadialGradient(
+            centreX + decalageX,
+            centreY + decalageY,
+            0,
+            centreX + decalageX,
+            centreY + decalageY,
+            rayon,
+          );
+          degrade.addColorStop(0, `rgba(${couleur},${opacite * (0.4 + alea() * 0.6)})`);
+          degrade.addColorStop(1, `rgba(${couleur},0)`);
+          toile.fillStyle = degrade;
+          toile.fillRect(
+            centreX + decalageX - rayon,
+            centreY + decalageY - rayon,
+            2 * rayon,
+            2 * rayon,
+          );
+        }
+      }
+    }
+  };
+
+  style.setProperty(
+    '--velin',
+    peindre(384, 384, (toile, largeur, hauteur) => {
+      toile.fillStyle = '#ecdfc0';
+      toile.fillRect(0, 0, largeur, hauteur);
+      nuage(toile, largeur, hauteur, 26, '190,150,90', 0.16, 90);
+      nuage(toile, largeur, hauteur, 20, '255,250,232', 0.34, 80);
+      nuage(toile, largeur, hauteur, 9, '140,96,50', 0.1, 46);
+      for (let i = 0; i < 1500; i++) {
+        toile.fillStyle = `rgba(110,74,38,${0.05 + alea() * 0.13})`;
+        const opacite = alea() * largeur;
+        const b = alea() * hauteur;
+        toile.fillRect(opacite, b, 0.8 + alea() * 0.8, 0.8 + alea());
+      }
+
+      toile.lineWidth = 0.6;
+      for (let i = 0; i < 60; i++) {
+        toile.strokeStyle = `rgba(120,84,44,${0.03 + alea() * 0.06})`;
+        toile.beginPath();
+        const opacite = alea() * largeur;
+        const b = alea() * hauteur;
+        toile.moveTo(opacite, b);
+        toile.quadraticCurveTo(
+          opacite + 20 * (alea() - 0.5),
+          b + 20 * (alea() - 0.5),
+          opacite + 60 * (alea() - 0.5),
+          b + 60 * (alea() - 0.5),
+        );
+        toile.stroke();
+      }
+    }),
+  );
+  style.setProperty(
+    '--cire',
+    peindre(256, 128, (toile, largeur, hauteur) => {
+      toile.fillStyle = '#3a4032';
+      toile.fillRect(0, 0, largeur, hauteur);
+      nuage(toile, largeur, hauteur, 16, '96,104,78', 0.3, 60);
+      nuage(toile, largeur, hauteur, 12, '22,24,18', 0.3, 50);
+      toile.lineWidth = 0.7;
+      for (let i = 0; i < 46; i++) {
+        toile.strokeStyle = alea() < 0.5 ? 'rgba(214,206,170,.07)' : 'rgba(10,12,8,.16)';
+        toile.beginPath();
+        const opacite = alea() * largeur;
+        const b = alea() * hauteur;
+        toile.moveTo(opacite, b);
+        toile.lineTo(opacite + 70 * (alea() - 0.5), b + 14 * (alea() - 0.5));
+        toile.stroke();
+      }
+    }),
+  );
+  style.setProperty(
+    '--chene',
+    peindre(256, 96, (toile, largeur, hauteur) => {
+      toile.fillStyle = '#6e4a2a';
+      toile.fillRect(0, 0, largeur, hauteur);
+      for (let i = 0; i < 150; i++) {
+        const y = alea() * hauteur;
+        const couleur = alea();
+        toile.strokeStyle =
+          couleur < 0.5
+            ? `rgba(40,22,10,${0.1 + alea() * 0.22})`
+            : `rgba(190,140,88,${0.06 + alea() * 0.14})`;
+        toile.lineWidth = 0.5 + alea() * 1.6;
+        toile.beginPath();
+        toile.moveTo(-5, y);
+        for (let rayon = 0; rayon <= largeur + 20; rayon += 32) {
+          toile.lineTo(rayon, y + Math.sin(rayon * 0.02 + i) * 2.4);
+        }
+
+        toile.stroke();
+      }
+    }),
+  );
 }
 
 /** Toute l'interface du jeu à pied : une tablette, une main, un sceau, des paroles sur vélin. */
 export class Parchemin {
-  constructor(J) {
-    this.J = J; this.occupe = false; this.aides = {}; const Z = this.z = $('jeu'); put(Z);
-    Z.append(h('div#coin', this.tab = h('button#tablette', { type: 'button', hidden: true, onclick: () => { this.tab.classList.toggle('pliee'); J.son('clic'); } }, h('span'), this.cr = h('i.crans', { hidden: true })), this.psr = h('button#passer', { type: 'button', hidden: true, onclick: () => this.passe_() }, h('span'), h('small', { hidden: true }, 'Vos gens la finiront sans vous, et sans vous payer.'))),
-      this.liv = h('button#ouvre-livre', { type: 'button', 'aria-label': 'Ouvrir le carnet', onclick: () => { J.son('page'); this.carnet(); } }, livre()), this.brs = h('div#bourse', { hidden: true, role: 'status' }, bourse(), h('b')), this.man = h('div#main-montre', { hidden: true, 'aria-hidden': 'true' }, manicule()), this.sg = h('div#signes', { 'aria-hidden': 'true' }),
-      this.act = h('button#agir', { type: 'button', hidden: true, onclick: () => this.fnAct?.(), onpointerdown: () => J.R?.bouton?.(true), onpointerup: () => J.R?.bouton?.(false), onpointercancel: () => J.R?.bouton?.(false), onpointerleave: () => J.R?.bouton?.(false), oncontextmenu: e => e.preventDefault() }, h('span.dit'), h('span.sceau')), this.bul = h('div#phyl', { hidden: true, role: 'dialog', 'aria-live': 'polite', onclick: e => { if (!e.target.closest('button')) this.suite(); } }), this.app = h('p#appel', { hidden: true, role: 'status' }), this.not = h('p#noter', { hidden: true, role: 'status' }), this.mnt = h('div#manette', { hidden: true, 'aria-hidden': 'true' }, h('i')), this.gst = h('div#geste', { hidden: true }), this.lec = h('p#lecon', { hidden: true, role: 'status' }));
-    addEventListener('keydown', e => { if (e.target.closest?.('input,textarea')) return; if (this.rg && /^(Digit|Numpad)[1-4]$|^Arrow(Left|Right)$|^Key[AD]$/.test(e.code)) { const n = this.rg.length, i = /Left|KeyA/.test(e.code) ? 0 : /Right|KeyD/.test(e.code) ? n - 1 : +e.code.slice(-1) - 1; if (!e.repeat && this.rg[i]) this.gst.querySelectorAll('button')[i]?.click(); return; } if (this.cho && /^(Digit|Numpad)[1-4]$/.test(e.code)) { const b = this.bul.querySelectorAll('button.voie')[+e.code.slice(-1) - 1]; b?.click(); return; } if (/^(KeyE|Enter|Space)$/.test(e.code)) { if (e.target.closest?.('button,[role=slider]') && e.code !== 'KeyE') return; e.preventDefault(); if (this.pg) { if (!e.repeat) this.pg.tourne?.(); } else if (this.J.R?.geste?.act?.tenu) this.J.R.presse(true); else if (!this.cho && !e.repeat) { if (this.J.R) this.J.R.appuie = 1; /* la touche tenue continue l'ouvrage */ this.J.R?.agis(); } } else if (e.code === 'KeyP' && J.etat === 'jeu') { if (!e.repeat && !this.psr.hidden && !this.crn && !this.etl && !this.pg) this.passe_(); } else if (e.code === 'KeyC' && J.etat === 'jeu') { this.crn ? this.fermeCarnet() : this.occupe || this.carnet(); } else if (e.code === 'Escape' && (this.crn || this.etl)) this.crn ? this.fermeCarnet() : this.etl.ferme(); });
-    addEventListener('keyup', e => { if (/^(KeyE|Enter|Space)$/.test(e.code)) this.J.R?.presse?.(false); });
+  constructor(jeu) {
+    this.jeu = jeu;
+    this.occupe = false;
+    this.aides = {};
+    const racine = (this.racine = parId('jeu'));
+    remplir(racine);
+    racine.append(
+      creer(
+        'div#coin',
+        (this.blocTablette = creer(
+          'button#tablette',
+          {
+            type: 'button',
+            hidden: true,
+            onclick: () => {
+              this.blocTablette.classList.toggle('pliee');
+              jeu.son('clic');
+            },
+          },
+          creer('span'),
+          (this.blocCrans = creer('i.crans', { hidden: true })),
+        )),
+        (this.boutonPasser = creer(
+          'button#passer',
+          { type: 'button', hidden: true, onclick: () => this.appuiePasser() },
+          creer('span'),
+          creer('small', { hidden: true }, 'Vos gens la finiront sans vous, et sans vous payer.'),
+        )),
+      ),
+      (this.boutonCarnet = creer(
+        'button#ouvre-livre',
+        {
+          type: 'button',
+          'aria-label': 'Ouvrir le carnet',
+          onclick: () => {
+            jeu.son('page');
+            this.carnet();
+          },
+        },
+        livre(),
+      )),
+      (this.blocBourse = creer(
+        'div#bourse',
+        { hidden: true, role: 'status' },
+        bourse(),
+        creer('b'),
+      )),
+      (this.mainMontre = creer(
+        'div#main-montre',
+        { hidden: true, 'aria-hidden': 'true' },
+        manicule(),
+      )),
+      (this.blocSignes = creer('div#signes', { 'aria-hidden': 'true' })),
+      (this.boutonAgir = creer(
+        'button#agir',
+        {
+          type: 'button',
+          hidden: true,
+          onclick: () => this.faireAction?.(),
+          onpointerdown: () => jeu.recit?.bouton?.(true),
+          onpointerup: () => jeu.recit?.bouton?.(false),
+          onpointercancel: () => jeu.recit?.bouton?.(false),
+          onpointerleave: () => jeu.recit?.bouton?.(false),
+          oncontextmenu: (evenement) => evenement.preventDefault(),
+        },
+        creer('span.dit'),
+        creer('span.sceau'),
+      )),
+      (this.bulle = creer('div#phyl', {
+        hidden: true,
+        role: 'dialog',
+        'aria-live': 'polite',
+        onclick: (e) => {
+          if (!e.target.closest('button')) {
+            this.suite();
+          }
+        },
+      })),
+      (this.blocAppel = creer('p#appel', { hidden: true, role: 'status' })),
+      (this.blocNote = creer('p#noter', { hidden: true, role: 'status' })),
+      (this.blocManette = creer(
+        'div#manette',
+        { hidden: true, 'aria-hidden': 'true' },
+        creer('i'),
+      )),
+      (this.blocGestes = creer('div#geste', { hidden: true })),
+      (this.blocLecon = creer('p#lecon', { hidden: true, role: 'status' })),
+    );
+    addEventListener('keydown', (evenement) => {
+      if (evenement.target.closest?.('input,textarea')) {
+        return;
+      }
+
+      if (
+        this.gestesOfferts &&
+        /^(Digit|Numpad)[1-4]$|^Arrow(Left|Right)$|^Key[AD]$/.test(evenement.code)
+      ) {
+        const nombre = this.gestesOfferts.length;
+        const i = /Left|KeyA/.test(evenement.code)
+          ? 0
+          : /Right|KeyD/.test(evenement.code)
+            ? nombre - 1
+            : +evenement.code.slice(-1) - 1;
+        if (!evenement.repeat && this.gestesOfferts[i]) {
+          this.blocGestes.querySelectorAll('button')[i]?.click();
+        }
+
+        return;
+      }
+
+      if (this.choixOfferts && /^(Digit|Numpad)[1-4]$/.test(evenement.code)) {
+        const voie = this.bulle.querySelectorAll('button.voie')[+evenement.code.slice(-1) - 1];
+        voie?.click();
+        return;
+      }
+
+      if (/^(KeyE|Enter|Space)$/.test(evenement.code)) {
+        if (evenement.target.closest?.('button,[role=slider]') && evenement.code !== 'KeyE') {
+          return;
+        }
+
+        evenement.preventDefault();
+        if (this.pageOuverte) {
+          if (!evenement.repeat) {
+            this.pageOuverte.tourne?.();
+          }
+        } else if (this.jeu.recit?.geste?.act?.tenu) {
+          this.jeu.recit.presse(true);
+        } else if (!this.choixOfferts && !evenement.repeat) {
+          if (this.jeu.recit) {
+            this.jeu.recit.appuie = 1;
+          } // la touche tenue continue l'ouvrage
+
+          this.jeu.recit?.agis();
+        }
+      } else if (evenement.code === 'KeyP' && jeu.etat === 'jeu') {
+        if (
+          !evenement.repeat &&
+          !this.boutonPasser.hidden &&
+          !this.carnetOuvert &&
+          !this.etalOuvert &&
+          !this.pageOuverte
+        ) {
+          this.appuiePasser();
+        }
+      } else if (evenement.code === 'KeyC' && jeu.etat === 'jeu') {
+        if (this.carnetOuvert) {
+          this.fermeCarnet();
+        } else {
+          if (!this.occupe) {
+            this.carnet();
+          }
+        }
+      } else if (evenement.code === 'Escape' && (this.carnetOuvert || this.etalOuvert)) {
+        if (this.carnetOuvert) {
+          this.fermeCarnet();
+        } else {
+          this.etalOuvert.ferme();
+        }
+      }
+    });
+    addEventListener('keyup', (evenement) => {
+      if (/^(KeyE|Enter|Space)$/.test(evenement.code)) {
+        this.jeu.recit?.presse?.(false);
+      }
+    });
   }
-  montre(b) { this.z.hidden = !b; }
+
+  montre(visible) {
+    this.racine.hidden = !visible;
+  }
+
   /** Poussière dans les yeux : v de 0 à 1. */
-  poudre(v) { let e = $('poudre'); if (v <= .002) { e?.remove(); return; } if (!e) { e = h('div#poudre', { 'aria-hidden': 'true' }); $('voile').before(e); } e.style.opacity = Math.min(1, v).toFixed(3); }
+  poudre(force) {
+    let element = parId('poudre');
+    if (force <= 0.002) {
+      element?.remove();
+      return;
+    }
+
+    if (!element) {
+      element = creer('div#poudre', { 'aria-hidden': 'true' });
+      parId('voile').before(element);
+    }
+
+    element.style.opacity = Math.min(1, force).toFixed(3);
+  }
+
   /** Le noir vient : v de 0 à 1. */
-  /** Les paupières qui se ferment : k de 0 à 1 ; n : ce qui reste de lumière au travers, de 1 à 0. */
-  paupieres(k, n = 1) { let e = $('paup'); if (k <= .002) { e?.remove(); return; } if (!e) { e = h('div#paup', { 'aria-hidden': 'true' }, h('i'), h('i')); $('voile').before(e); } const m = (a, b) => Math.round(b + (a - b) * n); e.style.setProperty('--c', `rgb(${m(118, 11)},${m(24, 7)},${m(10, 5)})`); e.children[0].style.height = `${(-8 + k * 66).toFixed(2)}%`; e.children[1].style.height = `${(-8 + k * 56).toFixed(2)}%`; for (const i of e.children) i.style.visibility = k * 60 > 8 ? '' : 'hidden'; }
-  noir(v) { let e = $('noir'); if (v <= .002) { e?.remove(); return; } if (!e) { e = h('div#noir', { 'aria-hidden': 'true' }); $('voile').before(e); } e.style.opacity = Math.min(1, v).toFixed(3); }
+  /**
+   * Les paupières qui se ferment : k de 0 à 1 ; lumiere : ce qui reste de lumière au travers, de 1
+   * à 0.
+   */
+  paupieres(fermeture, lumiere = 1) {
+    let element = parId('paup');
+    if (fermeture <= 0.002) {
+      element?.remove();
+      return;
+    }
+
+    if (!element) {
+      element = creer('div#paup', { 'aria-hidden': 'true' }, creer('i'), creer('i'));
+      parId('voile').before(element);
+    }
+
+    const nuance = (a, b) => Math.round(b + (a - b) * lumiere);
+    element.style.setProperty('--c', `rgb(${nuance(118, 11)},${nuance(24, 7)},${nuance(10, 5)})`);
+    element.children[0].style.height = `${(-8 + fermeture * 66).toFixed(2)}%`;
+    element.children[1].style.height = `${(-8 + fermeture * 56).toFixed(2)}%`;
+    for (const paupiere of element.children) {
+      paupiere.style.visibility = fermeture * 60 > 8 ? '' : 'hidden';
+    }
+  }
+
+  noir(force) {
+    let element = parId('noir');
+    if (force <= 0.002) {
+      element?.remove();
+      return;
+    }
+
+    if (!element) {
+      element = creer('div#noir', { 'aria-hidden': 'true' });
+      parId('voile').before(element);
+    }
+
+    element.style.opacity = Math.min(1, force).toFixed(3);
+  }
+
   /** Le carnet est-il encore à la ceinture ? */
-  livre(b) { this.liv.classList.toggle('absent', !b); if (b) { this.liv.classList.remove('bouge'); void this.liv.offsetWidth; this.liv.classList.add('bouge'); } }
+  livre(present) {
+    this.boutonCarnet.classList.toggle('absent', !present);
+    if (present) {
+      this.boutonCarnet.classList.remove('bouge');
+      void this.boutonCarnet.offsetWidth;
+      this.boutonCarnet.classList.add('bouge');
+    }
+  }
+
   /** La vue baisse : v de 0 à 1. */
-  flou(v) { $('c').style.filter = v > .01 ? `blur(${(v * Math.min(innerWidth, innerHeight) * .022).toFixed(1)}px)` : ''; }
-  efface() { this.passer(null); this.poudre(0); this.noir(0); this.paupieres(0); this.flou(0); this.liv.classList.remove('absent', 'bouge'); this.brs.hidden = true; this.brR = false; clearTimeout(this.tbr); this.crans(0, 0); this.ferme(); this.lecon(null); this.tablette(null); this.action(null); this.manicule(null); this.signes(null); this.gst.hidden = true; put(this.gst); this.rg = null; this.pg?.ote?.(); this.etl?.remove(); this.etl = null; clearTimeout(this.ta); this.app.hidden = true; }
+  flou(force) {
+    parId('c').style.filter =
+      force > 0.01
+        ? `blur(${(force * Math.min(innerWidth, innerHeight) * 0.022).toFixed(1)}px)`
+        : '';
+  }
+
+  efface() {
+    this.passer(null);
+    this.poudre(0);
+    this.noir(0);
+    this.paupieres(0);
+    this.flou(0);
+    this.boutonCarnet.classList.remove('absent', 'bouge');
+    this.blocBourse.hidden = true;
+    this.bourseReste = false;
+    clearTimeout(this.minuterieBourse);
+    this.crans(0, 0);
+    this.ferme();
+    this.lecon(null);
+    this.tablette(null);
+    this.action(null);
+    this.manicule(null);
+    this.signes(null);
+    this.blocGestes.hidden = true;
+    remplir(this.blocGestes);
+    this.gestesOfferts = null;
+    this.pageOuverte?.ote?.();
+    this.etalOuvert?.remove();
+    this.etalOuvert = null;
+    clearTimeout(this.minuterieAppel);
+    this.blocAppel.hidden = true;
+  }
 
   // ── La bourse et la taille ──────────────────────────────────────────────────
-  /** Ce qu'il y a dans la bourse. reste : elle demeure à l'écran ; sinon elle se range d'elle-même. */
-  bourse(n, reste = this.brR) { const e = this.brs; this.brR = !!reste; say(e.lastChild, String(n)); e.setAttribute('aria-label', n + (n > 1 ? ' deniers' : ' denier')); clearTimeout(this.tbr); if (reste) e.hidden = false; else this.tbr = setTimeout(() => { e.hidden = true; }, e.hidden ? 0 : 3200); }
-  /** Quelques deniers de plus, ou de moins : ils tombent dans la bourse. */
-  gain(n, total) { const e = this.brs; e.hidden = false; e.classList.remove('neuf'); void e.offsetWidth; e.classList.add('neuf'); this.bourse(total); const g = h('div.gain' + (n < 0 ? '.moins' : ''), { 'aria-hidden': 'true' }, denier(), h('b', (n > 0 ? '+' : '−') + abs(n))); this.z.append(g); setTimeout(() => g.remove(), 1500); }
-  /** Une taille : bâton entaillé d'un cran par pierre posée, au bord de la tablette. */
-  crans(n, N) { const e = this.cr; e.hidden = !N; if (!N) { put(e); return; } while (e.children.length < N) e.append(h('b')); while (e.children.length > N) e.lastChild.remove(); [...e.children].forEach((b, i) => b.classList.toggle('fait', i < n)); }
+  /**
+   * Ce qu'il y a dans la bourse. reste : elle demeure à l'écran ; sinon elle se range d'elle-même.
+   */
+  bourse(deniers, reste = this.bourseReste) {
+    const bloc = this.blocBourse;
+    this.bourseReste = !!reste;
+    ecrire(bloc.lastChild, String(deniers));
+    bloc.setAttribute('aria-label', deniers + (deniers > 1 ? ' deniers' : ' denier'));
+    clearTimeout(this.minuterieBourse);
+    if (reste) {
+      bloc.hidden = false;
+    } else {
+      this.minuterieBourse = setTimeout(
+        () => {
+          bloc.hidden = true;
+        },
+        bloc.hidden ? 0 : 3200,
+      );
+    }
+  }
 
-  /** Le bouton qui saute l'introduction, ou la seule étape en cours ; fn : ce qu'il fait, ou rien pour l'ôter. Une étape se passe en deux temps : le doigt traîne souvent par là. */
-  passer(fn, nom = null) { this.fnPas = fn; this.nomPas = nom; this.psr.hidden = !fn; this.sur(false); }
-  sur(b) { const e = this.psr; clearTimeout(this.tps); e.classList.toggle('sur', b || !!this.nomPas); e.lastChild.hidden = !b; say(e.firstChild, b ? 'Oui, passer l’étape' : this.nomPas || 'Passer l’étape'); this.t0P = performance.now(); if (b) this.tps = setTimeout(() => this.sur(false), 6000); }
-  passe_() { const e = this.psr; if (!this.fnPas || $('voile').classList.contains('oui') && !this.J.R?.clin /* un battement de paupières n'arrête personne */) return; e.blur(); if (this.nomPas || e.classList.contains('sur')) { if (this.nomPas || performance.now() - this.t0P > 350) this.fnPas(); return; } this.J.son('clic'); this.sur(true); }
+  /** Quelques deniers de plus, ou de moins : ils tombent dans la bourse. */
+  gain(deniers, total) {
+    const bloc = this.blocBourse;
+    bloc.hidden = false;
+    bloc.classList.remove('neuf');
+    void bloc.offsetWidth;
+    bloc.classList.add('neuf');
+    this.bourse(total);
+    const piece = creer(
+      'div.gain' + (deniers < 0 ? '.moins' : ''),
+      { 'aria-hidden': 'true' },
+      denier(),
+      creer('b', (deniers > 0 ? '+' : '−') + abs(deniers)),
+    );
+    this.racine.append(piece);
+    setTimeout(() => piece.remove(), 1500);
+  }
+
+  /** Une taille : bâton entaillé d'un cran par pierre posée, au bord de la tablette. */
+  crans(faits, total) {
+    const element = this.blocCrans;
+    element.hidden = !total;
+    if (!total) {
+      remplir(element);
+      return;
+    }
+
+    while (element.children.length < total) {
+      element.append(creer('b'));
+    }
+
+    while (element.children.length > total) {
+      element.lastChild.remove();
+    }
+
+    [...element.children].forEach((cran, rang) => cran.classList.toggle('fait', rang < faits));
+  }
+
+  /**
+   * Le bouton qui saute l'introduction, ou la seule étape en cours ; fn : ce qu'il fait, ou rien
+   * pour l'ôter. Une étape se passe en deux temps : le doigt traîne souvent par là.
+   */
+  passer(action, nom = null) {
+    this.fairePasser = action;
+    this.nomPasser = nom;
+    this.boutonPasser.hidden = !action;
+    this.demandeConfirmation(false);
+  }
+
+  demandeConfirmation(oui) {
+    const bouton = this.boutonPasser;
+    clearTimeout(this.minuteriePasser);
+    bouton.classList.toggle('sur', oui || !!this.nomPasser);
+    bouton.lastChild.hidden = !oui;
+    ecrire(bouton.firstChild, oui ? 'Oui, passer l’étape' : this.nomPasser || 'Passer l’étape');
+    this.debutConfirmation = performance.now();
+    if (oui) {
+      this.minuteriePasser = setTimeout(() => this.demandeConfirmation(false), 6000);
+    }
+  }
+
+  appuiePasser() {
+    const bouton = this.boutonPasser;
+    if (
+      !this.fairePasser ||
+      (parId('voile').classList.contains('oui') &&
+        !this.jeu.recit?.clin) /* un battement de paupières n'arrête personne */
+    ) {
+      return;
+    }
+
+    bouton.blur();
+    if (this.nomPasser || bouton.classList.contains('sur')) {
+      if (this.nomPasser || performance.now() - this.debutConfirmation > 350) {
+        this.fairePasser();
+      }
+
+      return;
+    }
+
+    this.jeu.son('clic');
+    this.demandeConfirmation(true);
+  }
 
   // ── But et repères ─────────────────────────────────────────────────────────
-  tablette(txt) { if (this.txt === txt) return; this.txt = txt; const t = this.tab; if (!txt) { t.hidden = true; return; } say(t.firstChild, txt); t.hidden = false; t.classList.remove('pliee', 'neuf'); void t.offsetWidth; t.classList.add('neuf'); }
-  /** Place la main au-dessus du but, ou au bord de l'image quand il est hors de vue. */
-  manicule(p, dt = 0) {
-    const e = this.man; if (!p) { if (!e.hidden) e.hidden = true; this.mp = null; return; } const C = this.J.M.P.camera, w = innerWidth, H = innerHeight, m = C.matrixWorldInverse.elements, q = C.projectionMatrix.elements, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dv = z < -.3; let X = dv ? (q[0] * x / -z * .5 + .5) * w : 0, Y = dv ? (.5 - (q[5] * y) / -z * .5) * H : 0, r = 90, d = hypot(x, y, z); this.tm = (this.tm || 0) + dt; const b = calme() ? 0 : Math.sin(this.tm * 3.4) * 4, bord = 34, haut = this.brs.hidden ? 92 : 118, bas = H - (this.act.hidden ? 60 : 150);
-    if (dv && X > bord && X < w - bord && Y > haut - 30 && Y < H - 40) { Y -= 26 - b; e.classList.remove('bord'); } else { const g = x < 0 ? -1 : 1; if (dv && X > bord && X < w - bord) { r = Y <= haut - 30 ? -90 : 90; Y = Y <= haut - 30 ? haut + b : bas - b; } else { X = g < 0 ? bord - 4 + abs(b) : w - bord + 4 - abs(b); Y = clamp(dv ? Y : H * .46, haut + 30, bas - 30); r = g < 0 ? 180 : 0; } e.classList.add('bord'); }
-    const o = this.mp ||= { X, Y }; const k = e.classList.contains('bord') ? 1 - Math.exp(-14 * dt) : 1; o.X += (X - o.X) * k; o.Y += (Y - o.Y) * k; const ec = clamp(1.12 - d * .008, .74, 1.05); e.hidden = false; e.style.transform = `translate(${o.X.toFixed(1)}px, ${o.Y.toFixed(1)}px) translate(-50%,-50%) rotate(${r}deg) scale(${ec.toFixed(2)}${r === 180 ? ',' + (-ec).toFixed(2) : ''})`;
+  tablette(texte) {
+    if (this.texteTablette === texte) {
+      return;
+    }
+
+    this.texteTablette = texte;
+    const bloc = this.blocTablette;
+    if (!texte) {
+      bloc.hidden = true;
+      return;
+    }
+
+    ecrire(bloc.firstChild, texte);
+    bloc.hidden = false;
+    bloc.classList.remove('pliee', 'neuf');
+    void bloc.offsetWidth;
+    bloc.classList.add('neuf');
   }
-  surMain(x, y) { if (this.man.hidden) return false; const r = this.man.getBoundingClientRect(); return x > r.left - 16 && x < r.right + 16 && y > r.top - 16 && y < r.bottom + 16; }
+
+  /** Place la main au-dessus du but, ou au bord de l'image quand il est hors de vue. */
+  manicule(but, dt = 0) {
+    const main = this.mainMontre;
+    if (!but) {
+      if (!main.hidden) {
+        main.hidden = true;
+      }
+
+      this.placeManicule = null;
+      return;
+    }
+
+    const camera = this.jeu.monde.rendu.camera;
+    const largeur = innerWidth;
+    const hauteur = innerHeight;
+    const vue = camera.matrixWorldInverse.elements;
+    const projection = camera.projectionMatrix.elements;
+    const x = vue[0] * but[0] + vue[4] * but[1] + vue[8] * but[2] + vue[12];
+    const y = vue[1] * but[0] + vue[5] * but[1] + vue[9] * but[2] + vue[13];
+    const z = vue[2] * but[0] + vue[6] * but[1] + vue[10] * but[2] + vue[14];
+    const devant = z < -0.3;
+    let ecranX = devant ? (((projection[0] * x) / -z) * 0.5 + 0.5) * largeur : 0;
+    let ecranY = devant ? (0.5 - ((projection[5] * y) / -z) * 0.5) * hauteur : 0;
+    let rotation = 90;
+    let distance = hypot(x, y, z);
+    this.tempsManicule = (this.tempsManicule || 0) + dt;
+    const balancement = calme() ? 0 : Math.sin(this.tempsManicule * 3.4) * 4;
+    const bord = 34;
+    const haut = this.blocBourse.hidden ? 92 : 118;
+    const bas = hauteur - (this.boutonAgir.hidden ? 60 : 150);
+    if (
+      devant &&
+      ecranX > bord &&
+      ecranX < largeur - bord &&
+      ecranY > haut - 30 &&
+      ecranY < hauteur - 40
+    ) {
+      ecranY -= 26 - balancement;
+      main.classList.remove('bord');
+    } else {
+      const cote = x < 0 ? -1 : 1;
+      if (devant && ecranX > bord && ecranX < largeur - bord) {
+        rotation = ecranY <= haut - 30 ? -90 : 90;
+        ecranY = ecranY <= haut - 30 ? haut + balancement : bas - balancement;
+      } else {
+        ecranX = cote < 0 ? bord - 4 + abs(balancement) : largeur - bord + 4 - abs(balancement);
+        ecranY = clamp(devant ? ecranY : hauteur * 0.46, haut + 30, bas - 30);
+        rotation = cote < 0 ? 180 : 0;
+      }
+
+      main.classList.add('bord');
+    }
+
+    const place = (this.placeManicule ||= { X: ecranX, Y: ecranY });
+    const suivi = main.classList.contains('bord') ? 1 - Math.exp(-14 * dt) : 1;
+    place.X += (ecranX - place.X) * suivi;
+    place.Y += (ecranY - place.Y) * suivi;
+    const taille = clamp(1.12 - distance * 0.008, 0.74, 1.05);
+    main.hidden = false;
+    main.style.transform = `translate(${place.X.toFixed(1)}px, ${place.Y.toFixed(1)}px) translate(-50%,-50%) rotate(${rotation}deg) scale(${taille.toFixed(2)}${rotation === 180 ? ',' + (-taille).toFixed(2) : ''})`;
+  }
+
+  surMain(x, y) {
+    if (this.mainMontre.hidden) {
+      return false;
+    }
+
+    const cadre = this.mainMontre.getBoundingClientRect();
+    return (
+      x > cadre.left - 16 && x < cadre.right + 16 && y > cadre.top - 16 && y < cadre.bottom + 16
+    );
+  }
+
   /** Petites mains sur plusieurs personnes à la fois. */
-  signes(L) { const n = L?.length || 0; while (this.sg.children.length < n) this.sg.append(h('div', manicule('.petite'))); while (this.sg.children.length > n) this.sg.lastChild.remove(); if (!n) return; const C = this.J.M.P.camera, w = innerWidth, H = innerHeight, m = C.matrixWorldInverse.elements, q = C.projectionMatrix.elements, b = calme() ? 0 : Math.sin(performance.now() * .0034) * 4; L.forEach((p, i) => { const e = this.sg.children[i], x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], dv = z < -.3; let X = dv ? (q[0] * x / -z * .5 + .5) * w : x < 0 ? -1 : w + 1, Y = dv ? (.5 - q[5] * y / -z * .5) * H : H * .46, r = 90; if (X < 26 || X > w - 26) { r = X < 26 ? 180 : 0; X = X < 26 ? 26 + abs(b) : w - 26 - abs(b); Y = clamp(Y, 130 + i * 52, H - 190 + i * 20); } else { Y = clamp(Y - 20 + b, 84, H - 60); } e.style.transform = `translate(${X.toFixed(1)}px, ${Y.toFixed(1)}px) translate(-50%,-50%) rotate(${r}deg)${r === 180 ? ' scaleY(-1)' : ''}`; }); }
-  action(a, fn) { const e = this.act; this.fnAct = fn; if (!a) { if (!e.hidden) { e.hidden = true; this.sa = null; } return; } if (this.sa !== a.nom + a.ic) { this.sa = a.nom + a.ic; say(e.firstChild, a.nom); put(e.lastChild, signe(a.ic)); e.hidden = false; e.classList.remove('neuf'); void e.offsetWidth; e.classList.add('neuf'); } }
+  signes(liste) {
+    const nombre = liste?.length || 0;
+    while (this.blocSignes.children.length < nombre) {
+      this.blocSignes.append(creer('div', manicule('.petite')));
+    }
+
+    while (this.blocSignes.children.length > nombre) {
+      this.blocSignes.lastChild.remove();
+    }
+
+    if (!nombre) {
+      return;
+    }
+
+    const camera = this.jeu.monde.rendu.camera;
+    const largeur = innerWidth;
+    const hauteur = innerHeight;
+    const vue = camera.matrixWorldInverse.elements;
+    const projection = camera.projectionMatrix.elements;
+    const balancement = calme() ? 0 : Math.sin(performance.now() * 0.0034) * 4;
+    liste.forEach((but, rang) => {
+      const main = this.blocSignes.children[rang];
+      const x = vue[0] * but[0] + vue[4] * but[1] + vue[8] * but[2] + vue[12];
+      const y = vue[1] * but[0] + vue[5] * but[1] + vue[9] * but[2] + vue[13];
+      const z = vue[2] * but[0] + vue[6] * but[1] + vue[10] * but[2] + vue[14];
+      const devant = z < -0.3;
+      let ecranX = devant
+        ? (((projection[0] * x) / -z) * 0.5 + 0.5) * largeur
+        : x < 0
+          ? -1
+          : largeur + 1;
+      let ecranY = devant ? (0.5 - ((projection[5] * y) / -z) * 0.5) * hauteur : hauteur * 0.46;
+      let rotation = 90;
+      if (ecranX < 26 || ecranX > largeur - 26) {
+        rotation = ecranX < 26 ? 180 : 0;
+        ecranX = ecranX < 26 ? 26 + abs(balancement) : largeur - 26 - abs(balancement);
+        ecranY = clamp(ecranY, 130 + rang * 52, hauteur - 190 + rang * 20);
+      } else {
+        ecranY = clamp(ecranY - 20 + balancement, 84, hauteur - 60);
+      }
+
+      main.style.transform = `translate(${ecranX.toFixed(1)}px, ${ecranY.toFixed(1)}px) translate(-50%,-50%) rotate(${rotation}deg)${rotation === 180 ? ' scaleY(-1)' : ''}`;
+    });
+  }
+
+  action(geste, faire) {
+    const bouton = this.boutonAgir;
+    this.faireAction = faire;
+    if (!geste) {
+      if (!bouton.hidden) {
+        bouton.hidden = true;
+        this.actionMontree = null;
+      }
+
+      return;
+    }
+
+    if (this.actionMontree !== geste.nom + geste.ic) {
+      this.actionMontree = geste.nom + geste.ic;
+      ecrire(bouton.firstChild, geste.nom);
+      remplir(bouton.lastChild, signe(geste.ic));
+      bouton.hidden = false;
+      bouton.classList.remove('neuf');
+      void bouton.offsetWidth;
+      bouton.classList.add('neuf');
+    }
+  }
 
   /** Boutons de bois posés en bas de l'image : les gestes possibles. */
-  rang(L, fn) { this.rg = L; put(this.gst); this.gst.hidden = !L; if (L) this.gst.append(h('div.rang', L.map(b => h('button.taillebois', { type: 'button', disabled: !!b.non, onclick: () => fn(b.cle) }, b.nom)))); }
+  rang(gestes, action) {
+    this.gestesOfferts = gestes;
+    remplir(this.blocGestes);
+    this.blocGestes.hidden = !gestes;
+    if (gestes) {
+      this.blocGestes.append(
+        creer(
+          'div.rang',
+          gestes.map((geste) =>
+            creer(
+              'button.taillebois',
+              { type: 'button', disabled: !!geste.non, onclick: () => action(geste.cle) },
+              geste.nom,
+            ),
+          ),
+        ),
+      );
+    }
+  }
 
   // ── Paroles ────────────────────────────────────────────────────────────────
-  cadre(nom) { this.occupe = true; this.cho = null; const b = this.bul; b.hidden = false; b.className = ''; this.J.Ma?.arrete(); this.z.classList.add('parle'); return b; }
+  cadre(nom) {
+    this.occupe = true;
+    this.choixOfferts = null;
+    const bulle = this.bulle;
+    bulle.hidden = false;
+    bulle.className = '';
+    this.jeu.joueur?.arrete();
+    this.racine.classList.add('parle');
+    return bulle;
+  }
+
   /** Une réplique. ok() quand le joueur passe à la suite. */
-  dire(nom, txt, ok) { const b = this.cadre(nom); txt = fr(txt); const mots = txt.split(/(\s+)/), p = h('p.paroles', { 'aria-label': txt }, mots.map((m, i) => /\S/.test(m) ? h('span.m', { style: { animationDelay: calme() ? '0s' : (i * .042).toFixed(2) + 's' } }, m) : m)); put(b, nom ? h('p.nom', nom) : null, p, h('span.suite', fleuron())); this.fini = calme() ? 0 : performance.now() + mots.length * 42 + 120; this.t0 = performance.now(); this.okS = ok; }
+  dire(nom, texte, apres) {
+    const bulle = this.cadre(nom);
+    texte = typographie(texte);
+    const mots = texte.split(/(\s+)/);
+    const paragraphe = creer(
+      'p.paroles',
+      { 'aria-label': texte },
+      mots.map((mot, rang) =>
+        /\S/.test(mot)
+          ? creer(
+              'span.m',
+              { style: { animationDelay: calme() ? '0s' : (rang * 0.042).toFixed(2) + 's' } },
+              mot,
+            )
+          : mot,
+      ),
+    );
+    remplir(bulle, nom ? creer('p.nom', nom) : null, paragraphe, creer('span.suite', fleuron()));
+    this.finParole = calme() ? 0 : performance.now() + mots.length * 42 + 120;
+    this.debutParole = performance.now();
+    this.apresParole = apres;
+  }
+
   /** Touche ou clic : montre tout, puis passe à la suite. */
-  suite() { if (this.pg) { this.pg.tourne?.(); return; } if (this.crn || this.etl || this.cho || !this.okS) return; const n = performance.now(); if (n - this.t0 < 180) return; if (n < this.fini - 150) { this.fini = 0; this.bul.classList.add('tout'); return; } const f = this.okS; this.okS = null; this.J.son('clic'); f(); }
-  choix(nom, txt, L, ok, o = {}) { const b = this.cadre(nom); b.classList.add('demande'); this.okS = null; this.cho = L; this.J.Ma?.lache(); put(b, nom ? h('p.nom', nom) : null, txt ? h('p.paroles', fr(txt)) : null, h('div.voies', L.map((t, i) => h('button.voie', { type: 'button', onclick: () => { if (performance.now() - this.t0 < 260) return; this.cho = null; this.J.son('plume'); ok(i); } }, h('i.pied', { 'aria-hidden': 'true' }, '¶'), h('span', typeof t === 'string' ? t : t.t))))); this.t0 = performance.now(); if (o.grave) b.classList.add('grave'); }
-  ferme() { this.bul.hidden = true; this.okS = null; this.cho = null; this.occupe = !!this.crn || !!this.pg || !!this.etl; this.z.classList.remove('parle'); }
-  appel(nom, txt, s = 4) { const e = this.app; put(e, h('b', nom), ' ', txt); e.hidden = false; e.classList.remove('neuf'); void e.offsetWidth; e.classList.add('neuf'); clearTimeout(this.ta); this.ta = setTimeout(() => { e.hidden = true; }, s * 1000 + txt.length * 30); }
+  suite() {
+    if (this.pageOuverte) {
+      this.pageOuverte.tourne?.();
+      return;
+    }
+
+    if (this.carnetOuvert || this.etalOuvert || this.choixOfferts || !this.apresParole) {
+      return;
+    }
+
+    const maintenant = performance.now();
+    if (maintenant - this.debutParole < 180) {
+      return;
+    }
+
+    if (maintenant < this.finParole - 150) {
+      this.finParole = 0;
+      this.bulle.classList.add('tout');
+      return;
+    }
+
+    const apres = this.apresParole;
+    this.apresParole = null;
+    this.jeu.son('clic');
+    apres();
+  }
+
+  choix(nom, question, reponses, action, options = {}) {
+    const bulle = this.cadre(nom);
+    bulle.classList.add('demande');
+    this.apresParole = null;
+    this.choixOfferts = reponses;
+    this.jeu.joueur?.lache();
+    remplir(
+      bulle,
+      nom ? creer('p.nom', nom) : null,
+      question ? creer('p.paroles', typographie(question)) : null,
+      creer(
+        'div.voies',
+        reponses.map((reponse, rang) =>
+          creer(
+            'button.voie',
+            {
+              type: 'button',
+              onclick: () => {
+                if (performance.now() - this.debutParole < 260) {
+                  return;
+                }
+
+                this.choixOfferts = null;
+                this.jeu.son('plume');
+                action(rang);
+              },
+            },
+            creer('i.pied', { 'aria-hidden': 'true' }, '¶'),
+            creer('span', typeof reponse === 'string' ? reponse : reponse.t),
+          ),
+        ),
+      ),
+    );
+    this.debutParole = performance.now();
+    if (options.grave) {
+      bulle.classList.add('grave');
+    }
+  }
+
+  ferme() {
+    this.bulle.hidden = true;
+    this.apresParole = null;
+    this.choixOfferts = null;
+    this.occupe = !!this.carnetOuvert || !!this.pageOuverte || !!this.etalOuvert;
+    this.racine.classList.remove('parle');
+  }
+
+  appel(nom, texte, secondes = 4) {
+    const bloc = this.blocAppel;
+    remplir(bloc, creer('b', nom), ' ', texte);
+    bloc.hidden = false;
+    bloc.classList.remove('neuf');
+    void bloc.offsetWidth;
+    bloc.classList.add('neuf');
+    clearTimeout(this.minuterieAppel);
+    this.minuterieAppel = setTimeout(
+      () => {
+        bloc.hidden = true;
+      },
+      secondes * 1000 + texte.length * 30,
+    );
+  }
+
   /** Aide au premier geste : reste jusqu'à ce que le joueur l'ait fait. */
-  lecon(t) { const e = this.lec; if (!t) { e.hidden = true; return; } put(e, fr(t)); e.hidden = false; }
-  note(n) { if (!n) return; const e = this.not; put(e, h('b', 'Au carnet'), ' ', n.t); e.hidden = false; e.classList.remove('neuf'); void e.offsetWidth; e.classList.add('neuf'); this.liv.classList.remove('bouge'); void this.liv.offsetWidth; this.liv.classList.add('bouge'); clearTimeout(this.tn); this.tn = setTimeout(() => { e.hidden = true; }, 4200 + n.t.length * 40); }
-  manette(x, y, dx = 0, dy = 0) { const e = this.mnt; if (x == null) { e.hidden = true; return; } e.hidden = false; e.style.transform = `translate(${x}px, ${y}px)`; e.firstChild.style.transform = `translate(${dx}px, ${dy}px)`; }
-  pas(x, y) { if (calme()) return; const e = h('i.pas'); e.style.left = x + 'px'; e.style.top = y + 'px'; this.z.append(e); setTimeout(() => e.remove(), 700); }
+  lecon(texte) {
+    const bloc = this.blocLecon;
+    if (!texte) {
+      bloc.hidden = true;
+      return;
+    }
+
+    remplir(bloc, typographie(texte));
+    bloc.hidden = false;
+  }
+
+  note(note) {
+    if (!note) {
+      return;
+    }
+
+    const bloc = this.blocNote;
+    remplir(bloc, creer('b', 'Au carnet'), ' ', note.t);
+    bloc.hidden = false;
+    bloc.classList.remove('neuf');
+    void bloc.offsetWidth;
+    bloc.classList.add('neuf');
+    this.boutonCarnet.classList.remove('bouge');
+    void this.boutonCarnet.offsetWidth;
+    this.boutonCarnet.classList.add('bouge');
+    clearTimeout(this.minuterieNote);
+    this.minuterieNote = setTimeout(
+      () => {
+        bloc.hidden = true;
+      },
+      4200 + note.t.length * 40,
+    );
+  }
+
+  manette(x, y, dx = 0, dy = 0) {
+    const bloc = this.blocManette;
+    if (x == null) {
+      bloc.hidden = true;
+      return;
+    }
+
+    bloc.hidden = false;
+    bloc.style.transform = `translate(${x}px, ${y}px)`;
+    bloc.firstChild.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+
+  pas(x, y) {
+    if (calme()) {
+      return;
+    }
+
+    const marque = creer('i.pas');
+    marque.style.left = x + 'px';
+    marque.style.top = y + 'px';
+    this.racine.append(marque);
+    setTimeout(() => marque.remove(), 700);
+  }
+
   /** Premiers gestes : le mode d'emploi s'efface dès que le joueur a compris. */
-  aide(k, n = 1) { this.aides[k] = (this.aides[k] || 0) + n; this.J.R?.fait?.(k); }
+  aide(nom, nombre = 1) {
+    this.aides[nom] = (this.aides[nom] || 0) + nombre;
+    this.jeu.recit?.fait?.(nom);
+  }
 
   // ── Voile, pages de chronique ──────────────────────────────────────────────
   /** Un battement de paupières : le voile, en bien plus vif. */
-  bat(b) { const v = $('voile'); clearTimeout(this.tb); v.style.transitionDuration = '.15s'; v.classList.toggle('oui', b); if (!b) this.tb = setTimeout(() => { v.style.transitionDuration = ''; }, 240); }
-  voile(b, ok, clair = 0) { $('voile').style.transitionDuration = ''; const v = $('voile'), deja = v.classList.contains('oui'), c = b && !deja ? !!clair : v.classList.contains('clair'); v.classList.toggle('clair', c); v.classList.toggle('oui', b); clearTimeout(this.tv); if (!b && c) this.tv = setTimeout(() => v.classList.remove('clair'), 1700); setTimeout(() => ok?.(), calme() ? 60 : b ? c && !deja ? 1650 : 720 : c ? 900 : 480); }
-  /** De quoi passer le chapitre, en deux temps pour que rien ne parte par mégarde : ce qu'on y perd s'écrit d'abord, puis l'on confirme. */
-  passeur(fn) { const p = h('p.legende', { hidden: true, role: 'status' }, 'Vos gens finiront l’ouvrage sans vous, et sans vous payer.'), b = h('button.encre', { type: 'button', onclick: e => { e.stopPropagation(); if (b.dataset.sur) { fn(); return; } b.dataset.sur = 1; this.J.son('clic'); p.hidden = false; say(b, 'Oui, passer au suivant'); } }, 'Passer ce chapitre'); return h('div.passeur', p, b); }
+  bat(ferme) {
+    const voile = parId('voile');
+    clearTimeout(this.minuteriePaupieres);
+    voile.style.transitionDuration = '.15s';
+    voile.classList.toggle('oui', ferme);
+    if (!ferme) {
+      this.minuteriePaupieres = setTimeout(() => {
+        voile.style.transitionDuration = '';
+      }, 240);
+    }
+  }
+
+  voile(ferme, apres, clair = 0) {
+    parId('voile').style.transitionDuration = '';
+    const voile = parId('voile');
+    const dejaFerme = voile.classList.contains('oui');
+    const estClair = ferme && !dejaFerme ? !!clair : voile.classList.contains('clair');
+    voile.classList.toggle('clair', estClair);
+    voile.classList.toggle('oui', ferme);
+    clearTimeout(this.minuterieVoile);
+    if (!ferme && estClair) {
+      this.minuterieVoile = setTimeout(() => voile.classList.remove('clair'), 1700);
+    }
+
+    setTimeout(
+      () => apres?.(),
+      calme() ? 60 : ferme ? (estClair && !dejaFerme ? 1650 : 720) : estClair ? 900 : 480,
+    );
+  }
+
+  /**
+   * De quoi passer le chapitre, en deux temps pour que rien ne parte par mégarde : ce qu'on y perd
+   * s'écrit d'abord, puis l'on confirme.
+   */
+  passeur(action) {
+    const avertissement = creer(
+      'p.legende',
+      { hidden: true, role: 'status' },
+      'Vos gens finiront l’ouvrage sans vous, et sans vous payer.',
+    );
+    const bouton = creer(
+      'button.encre',
+      {
+        type: 'button',
+        onclick: (evenement) => {
+          evenement.stopPropagation();
+          if (bouton.dataset.sur) {
+            action();
+            return;
+          }
+
+          bouton.dataset.sur = 1;
+          this.jeu.son('clic');
+          avertissement.hidden = false;
+          ecrire(bouton, 'Oui, passer au suivant');
+        },
+      },
+      'Passer ce chapitre',
+    );
+    return creer('div.passeur', avertissement, bouton);
+  }
+
   /** Une page : lettrine, titre, quelques lignes, un dessin. */
-  page(t, txt, petit = null) { const L = String(txt || ''), l = L.charAt(0), bout = h('button.tourner', { type: 'button', hidden: true, 'aria-label': 'Continuer' }, fleuron()), e = h('section.folio', { role: 'dialog', 'aria-label': t?.nom || 'Chronique' }, h('div.feuille', t ? [h('p.rubrique', t.rang), h('h2', t.nom), t.image ? vignette(t.image) : null] : null, L ? h('p.chronique', lettrine(l, t ? 'lapis' : 'garance'), h('span', L.slice(1))) : null, petit ? h('ul.merci', petit.map(q => h('li', h('b', q.t), h('span', q.p)))) : null, bout)); $('pages').append(e); this.occupe = true; requestAnimationFrame(() => e.classList.add('la')); let fn = null; const t0 = performance.now(), pg = this.pg = { el: e, passe: f => bout.after(this.passeur(f)), attend: ok => { fn = ok; bout.hidden = false; }, tourne: () => { if (!fn || performance.now() - t0 < 700) return; const f = fn; fn = null; this.J.son('page'); pg.ote(); f(); }, ote: () => { e.classList.remove('la'); this.pg = null; this.occupe = !this.bul.hidden; setTimeout(() => e.remove(), 500); } }; e.addEventListener('click', () => pg.tourne()); this.J.Ma?.lache(); return pg; }
+  page(titre, texte, petitsTextes = null) {
+    const corps = String(texte || '');
+    const initiale = corps.charAt(0);
+    const boutonTourner = creer(
+      'button.tourner',
+      { type: 'button', hidden: true, 'aria-label': 'Continuer' },
+      fleuron(),
+    );
+    const element = creer(
+      'section.folio',
+      { role: 'dialog', 'aria-label': titre?.nom || 'Chronique' },
+      creer(
+        'div.feuille',
+        titre
+          ? [
+              creer('p.rubrique', titre.rang),
+              creer('h2', titre.nom),
+              titre.image ? vignette(titre.image) : null,
+            ]
+          : null,
+        corps
+          ? creer(
+              'p.chronique',
+              lettrine(initiale, titre ? 'lapis' : 'garance'),
+              creer('span', corps.slice(1)),
+            )
+          : null,
+        petitsTextes
+          ? creer(
+              'ul.merci',
+              petitsTextes.map((ligne) => creer('li', creer('b', ligne.t), creer('span', ligne.p))),
+            )
+          : null,
+        boutonTourner,
+      ),
+    );
+    parId('pages').append(element);
+    this.occupe = true;
+    requestAnimationFrame(() => element.classList.add('la'));
+    let apres = null;
+    const debut = performance.now();
+    const page = (this.pageOuverte = {
+      el: element,
+      passe: (action) => boutonTourner.after(this.passeur(action)),
+      attend: (action) => {
+        apres = action;
+        boutonTourner.hidden = false;
+      },
+      tourne: () => {
+        if (!apres || performance.now() - debut < 700) {
+          return;
+        }
+
+        const action = apres;
+        apres = null;
+        this.jeu.son('page');
+        page.ote();
+        action();
+      },
+      ote: () => {
+        element.classList.remove('la');
+        this.pageOuverte = null;
+        this.occupe = !this.bulle.hidden;
+        setTimeout(() => element.remove(), 500);
+      },
+    });
+    element.addEventListener('click', () => page.tourne());
+    this.jeu.joueur?.lache();
+    return page;
+  }
 
   // ── Étal et tableau : ce qu'on peut prendre contre des deniers ──────────────
-  /** o : { titre, L: [{ dessin, nom, dit, prix, fait }], faire }. ok(i) : le rang choisi, ou -1 si l'on repart. */
-  etal(o, ok) {
-    const J = this.J, b = J.R.s.bourse, t0 = performance.now(), fin = i => { if (this.etl !== e || performance.now() - t0 < 260) return; this.etl = null; e.classList.remove('la'); setTimeout(() => e.remove(), 400); this.occupe = !this.bul.hidden; J.son(i < 0 ? 'page' : 'plume'); ok(i); };
-    const e = this.etl = h('section.folio.etal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': o.titre, onclick: q => { if (q.target === e) fin(-1); } }, h('div.planches', h('h2', o.titre), h('ul.affiches', o.L.map((a, i) => { const m = (a.prix || 0) - b; return h('li' + (a.fait ? '.fait' : ''), affiche(a.dessin), h('div', h('h3', a.nom), h('p', fr(a.dit)), a.fait ? h('p.sceau-fait', a.fait) : m > 0 ? h('p.manque', h('span', denier(), h('b', String(a.prix))), `Il vous manque ${m} ${m > 1 ? 'deniers' : 'denier'}.`) : h('button.taillebois', { type: 'button', onclick: () => fin(i) }, o.faire, h('span.cout', denier(), h('b', String(a.prix)))))); })), h('button.partir', { type: 'button', onclick: () => fin(-1) }, 'Revenir au chantier')));
-    e.ferme = () => fin(-1); $('pages').append(e); this.occupe = true; J.Ma?.arrete(); J.Ma?.lache(); requestAnimationFrame(() => e.classList.add('la'));
+  /**
+   * etalage : { titre, L: [{ dessin, nom, dit, prix, fait }], faire }. ok(i) : le rang choisi, ou
+   * -1 si l'on repart.
+   */
+  etal(etalage, action) {
+    const jeu = this.jeu;
+    const enBourse = jeu.recit.partie.bourse;
+    const debut = performance.now();
+    const fin = (rang) => {
+      if (this.etalOuvert !== etal || performance.now() - debut < 260) {
+        return;
+      }
+
+      this.etalOuvert = null;
+      etal.classList.remove('la');
+      setTimeout(() => etal.remove(), 400);
+      this.occupe = !this.bulle.hidden;
+      jeu.son(rang < 0 ? 'page' : 'plume');
+      action(rang);
+    };
+
+    const etal = (this.etalOuvert = creer(
+      'section.folio.etal',
+      {
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': etalage.titre,
+        onclick: (evenement) => {
+          if (evenement.target === etal) {
+            fin(-1);
+          }
+        },
+      },
+      creer(
+        'div.planches',
+        creer('h2', etalage.titre),
+        creer(
+          'ul.affiches',
+          etalage.L.map((article, rang) => {
+            const manque = (article.prix || 0) - enBourse;
+            return creer(
+              'li' + (article.fait ? '.fait' : ''),
+              affiche(article.dessin),
+              creer(
+                'div',
+                creer('h3', article.nom),
+                creer('p', typographie(article.dit)),
+                article.fait
+                  ? creer('p.sceau-fait', article.fait)
+                  : manque > 0
+                    ? creer(
+                        'p.manque',
+                        creer('span', denier(), creer('b', String(article.prix))),
+                        `Il vous manque ${manque} ${manque > 1 ? 'deniers' : 'denier'}.`,
+                      )
+                    : creer(
+                        'button.taillebois',
+                        { type: 'button', onclick: () => fin(rang) },
+                        etalage.faire,
+                        creer('span.cout', denier(), creer('b', String(article.prix))),
+                      ),
+              ),
+            );
+          }),
+        ),
+        creer('button.partir', { type: 'button', onclick: () => fin(-1) }, 'Revenir au chantier'),
+      ),
+    ));
+    etal.ferme = () => fin(-1);
+    parId('pages').append(etal);
+    this.occupe = true;
+    jeu.joueur?.arrete();
+    jeu.joueur?.lache();
+    requestAnimationFrame(() => etal.classList.add('la'));
   }
 
   // ── Carnet ─────────────────────────────────────────────────────────────────
   carnet(onglet = 'dit') {
-    const J = this.J, R = J.R, S = R.s; if (this.etl || this.occupe && !this.crn) return; this.J.Ma.arrete(); this.J.Ma.lache(); const pages = { dit: 'Appris', bati: 'L’ouvrage', regl: 'Réglages' };
-    if (!this.crn) { this.crn = h('section.folio.livre-ouvert', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Carnet', onclick: e => { if (e.target === this.crn) this.fermeCarnet(); } }); $('pages').append(this.crn); requestAnimationFrame(() => this.crn?.classList.add('la')); this.occupe = true; }
-    const F = h('div.feuille'), corps = h('div.corps'); put(this.crn, F); F.append(h('nav.signets', Object.entries(pages).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(k === onglet), onclick: () => { J.son('page'); this.carnet(k); } }, n))), corps, h('button.fermer', { type: 'button', onclick: () => this.fermeCarnet() }, 'Fermer le carnet'));
-    if (onglet === 'dit') { const L = S.su.map(k => R.N[k]).filter(Boolean); if (R.but_ || this.txt) corps.append(h('p.afaire', h('b', 'À faire'), ' ', R.but_?.txt || this.txt)); put(corps, [...corps.childNodes], L.length ? h('ul.notes', L.slice().reverse().map(n => h('li', h('p', n.t), h('small', n.q)))) : h('p.vide', 'Rien encore. Ce que les gens vous apprendront viendra s’écrire ici.')); }
-    else if (onglet === 'bati') { const C = R.C[S.ch] || R.C[R.C.length - 1]; put(corps, h('p.rubrique', C?.titre.rang), h('h2', C?.titre.nom), edifice(S.works, J.M.plan.D), h('p.legende', 'À l’encre, ce qui est debout. En pointillé, ce qui reste à faire.'), S.bourse > 0 ? h('p.legende', `Dans votre bourse : ${S.bourse} ${S.bourse > 1 ? 'deniers' : 'denier'}.`) : null, R.C[S.ch] ? this.passeur(() => { this.fermeCarnet(); R.passeChapitre(); }) : null); }
-    else { const v = J.reglages.v, gl = (n, k) => h('label.reglage', h('span', n), h('input', { type: 'range', min: 0, max: 1, step: .05, value: v[k], oninput: e => J.regle(k, +e.target.value) })); put(corps, gl('Musique', 'musique'), gl('Bruits', 'bruits'), h('p.modes', h('b', matchMedia('(pointer: coarse)').matches ? 'Avec les doigts' : 'Au clavier'), ' ', matchMedia('(pointer: coarse)').matches ? 'Touchez le sol pour y aller, une personne pour lui parler. Glissez à droite pour regarder, à gauche pour marcher.' : 'ZQSD ou les flèches pour marcher, Maj pour presser le pas, la souris pour regarder, E pour agir, P pour passer l’étape, C pour ce carnet.'), h('button.encre', { type: 'button', onclick: () => { this.fermeCarnet(); J.quitter(); } }, 'Revenir au titre')); }
+    const jeu = this.jeu;
+    const recit = jeu.recit;
+    const partie = recit.partie;
+    if (this.etalOuvert || (this.occupe && !this.carnetOuvert)) {
+      return;
+    }
+
+    this.jeu.joueur.arrete();
+    this.jeu.joueur.lache();
+    const pages = { dit: 'Appris', bati: 'L’ouvrage', regl: 'Réglages' };
+    if (!this.carnetOuvert) {
+      this.carnetOuvert = creer('section.folio.livre-ouvert', {
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': 'Carnet',
+        onclick: (evenement) => {
+          if (evenement.target === this.carnetOuvert) {
+            this.fermeCarnet();
+          }
+        },
+      });
+      parId('pages').append(this.carnetOuvert);
+      requestAnimationFrame(() => this.carnetOuvert?.classList.add('la'));
+      this.occupe = true;
+    }
+
+    const element = creer('div.feuille');
+    const corps = creer('div.corps');
+    remplir(this.carnetOuvert, element);
+    element.append(
+      creer(
+        'nav.signets',
+        Object.entries(pages).map(([cle, nom]) =>
+          creer(
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(cle === onglet),
+              onclick: () => {
+                jeu.son('page');
+                this.carnet(cle);
+              },
+            },
+            nom,
+          ),
+        ),
+      ),
+      corps,
+      creer(
+        'button.fermer',
+        { type: 'button', onclick: () => this.fermeCarnet() },
+        'Fermer le carnet',
+      ),
+    );
+    if (onglet === 'dit') {
+      const liste = partie.su.map((cle) => recit.notes[cle]).filter(Boolean);
+      if (recit.butCourant || this.texteTablette) {
+        corps.append(
+          creer(
+            'p.afaire',
+            creer('b', 'À faire'),
+            ' ',
+            recit.butCourant?.txt || this.texteTablette,
+          ),
+        );
+      }
+
+      remplir(
+        corps,
+        [...corps.childNodes],
+        liste.length
+          ? creer(
+              'ul.notes',
+              liste
+                .slice()
+                .reverse()
+                .map((nom) => creer('li', creer('p', nom.t), creer('small', nom.q))),
+            )
+          : creer('p.vide', 'Rien encore. Ce que les gens vous apprendront viendra s’écrire ici.'),
+      );
+    } else if (onglet === 'bati') {
+      const chapitre = recit.chapitres[partie.ch] || recit.chapitres[recit.chapitres.length - 1];
+      remplir(
+        corps,
+        creer('p.rubrique', chapitre?.titre.rang),
+        creer('h2', chapitre?.titre.nom),
+        edifice(partie.works, jeu.monde.plan.D),
+        creer('p.legende', 'À l’encre, ce qui est debout. En pointillé, ce qui reste à faire.'),
+        partie.bourse > 0
+          ? creer(
+              'p.legende',
+              `Dans votre bourse : ${partie.bourse} ${partie.bourse > 1 ? 'deniers' : 'denier'}.`,
+            )
+          : null,
+        recit.chapitres[partie.ch]
+          ? this.passeur(() => {
+              this.fermeCarnet();
+              recit.passeChapitre();
+            })
+          : null,
+      );
+    } else {
+      const reglages = jeu.reglages.v;
+      const curseur = (nom, cle) =>
+        creer(
+          'label.reglage',
+          creer('span', nom),
+          creer('input', {
+            type: 'range',
+            min: 0,
+            max: 1,
+            step: 0.05,
+            value: reglages[cle],
+            oninput: (evenement) => jeu.regle(cle, +evenement.target.value),
+          }),
+        );
+      remplir(
+        corps,
+        curseur('Musique', 'musique'),
+        curseur('Bruits', 'bruits'),
+        creer(
+          'p.modes',
+          creer('b', matchMedia('(pointer: coarse)').matches ? 'Avec les doigts' : 'Au clavier'),
+          ' ',
+          matchMedia('(pointer: coarse)').matches
+            ? 'Touchez le sol pour y aller, une personne pour lui parler. Glissez à droite pour regarder, à gauche pour marcher.'
+            : 'ZQSD ou les flèches pour marcher, Maj pour presser le pas, la souris pour regarder, E pour agir, P pour passer l’étape, C pour ce carnet.',
+        ),
+        creer(
+          'button.encre',
+          {
+            type: 'button',
+            onclick: () => {
+              this.fermeCarnet();
+              jeu.quitter();
+            },
+          },
+          'Revenir au titre',
+        ),
+      );
+    }
   }
-  fermeCarnet() { const e = this.crn; if (!e) return; this.crn = null; e.classList.remove('la'); setTimeout(() => e.remove(), 400); this.occupe = !this.bul.hidden; this.J.son('page'); }
+
+  fermeCarnet() {
+    const carnet = this.carnetOuvert;
+    if (!carnet) {
+      return;
+    }
+
+    this.carnetOuvert = null;
+    carnet.classList.remove('la');
+    setTimeout(() => carnet.remove(), 400);
+    this.occupe = !this.bulle.hidden;
+    this.jeu.son('page');
+  }
 }
 export { vignette, manicule, signe, fleuron, lettrine, edifice };

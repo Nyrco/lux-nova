@@ -11,216 +11,1558 @@ import { clamp, damp, lerp } from '../core/util.js';
 import { REGLAGES_OUTILS } from '../reglages-outils.js';
 const { PI, sin, cos, abs, min, max, hypot, atan2, random, floor } = Math;
 
-// Creuser à la main. Un coup de bêche ôte une motte de terre, là où l'on regarde ; elle vole dans le panier, et le panier se vide sur le tas.
-// Chaque coup prend peu, mais vite, et le regard reste libre : on garde le bouton appuyé, et l'on creuse où l'on pose les yeux.
-// On ouvre ainsi toute la fosse de la chapelle, lit par lit. Le métier ne change pas : ce sont les outils qui deviennent meilleurs, puis les bras plus nombreux.
+// Creuser à la main. Un coup de bêche ôte une motte de terre, là où l'on regarde ; elle vole dans
+// le panier, et le panier se vide sur le tas.
+// Chaque coup prend peu, mais vite, et le regard reste libre : on garde le bouton appuyé, et l'on
+// creuse où l'on pose les yeux.
+// On ouvre ainsi toute la fosse de la chapelle, lit par lit. Le métier ne change pas : ce sont les
+// outils qui deviennent meilleurs, puis les bras plus nombreux.
 
-const LETTRES = ['', '', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix', 'Onze', 'Douze', 'Treize', 'Quatorze', 'Quinze', 'Seize'], mottes = n => `${n === 1 ? 'Une' : LETTRES[n] || n} motte${n > 1 ? 's' : ''}`;
+const LETTRES = [
+  '', '', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf', 'Dix', 'Onze', 'Douze',
+  'Treize', 'Quatorze', 'Quinze', 'Seize',
+];
+const mottes = (n) => `${n === 1 ? 'Une' : LETTRES[n] || n} motte${n > 1 ? 's' : ''}`;
 /** Ce que dure un coup de bêche, en secondes, quand rien ne l'accélère. */
-const COUP = .95;
+const COUP = 0.95;
 /** Combien de mottes font un denier : quatre creusées, ou quatre versées. */
 export const LOT = 4;
-/** Les outils du taillandier, d'après js/reglages-outils.js. n : mottes par coup de bêche, ou mottes par panier ; v : durée d'un coup, 1 = COUP. */
+/**
+ * Les outils du taillandier, d'après js/reglages-outils.js. n : mottes par coup de bêche, ou mottes
+ * par panier ; v : durée d'un coup, 1 = COUP.
+ */
 export function outillage(r) {
-  const nb = (v, a, b) => clamp(+v || a, a, b), prix = o => Math.round(nb(o.prix, 1, 9999)), n = (o, m) => Math.round(nb(o.mottes, 1, m)), v = o => nb(o.secondes, .5, 10) / COUP, vite = (o, avant) => v(o) < v(avant) ? ', et plus vite.' : '.';
-  const beche = (type, nom, o, avant) => ({ type, n: n(o, 12), v: v(o), prix: prix(o), nom, dit: `${mottes(n(o, 12))} de terre d’un coup${vite(o, avant)}` });
+  const nb = (v, a, b) => clamp(+v || a, a, b);
+  const prix = (o) => Math.round(nb(o.prix, 1, 9999));
+  const n = (o, m) => Math.round(nb(o.mottes, 1, m));
+  const v = (o) => nb(o.secondes, 0.5, 10) / COUP;
+  const vite = (o, avant) => (v(o) < v(avant) ? ', et plus vite.' : '.');
+  const beche = (type, nom, o, avant) => ({
+    type,
+    n: n(o, 12),
+    v: v(o),
+    prix: prix(o),
+    nom,
+    dit: `${mottes(n(o, 12))} de terre d’un coup${vite(o, avant)}`,
+  });
   return {
-    beche: [{ type: 'beche', n: n(r.beche, 12), v: v(r.beche) }, beche('beche1', 'Bêche au fer large', r.becheFerLarge, r.beche), beche('beche2', 'Bêche au fer trempé', r.becheFerTrempe, r.becheFerLarge)],
-    panier: [{ type: 'panier', n: n(r.panier, 200) }, { type: 'panier1', n: n(r.grandeCorbeille, 200), prix: prix(r.grandeCorbeille), nom: 'Grande corbeille', dit: `${mottes(n(r.grandeCorbeille, 200))} de terre à chaque voyage.` }, { type: 'brouette', n: n(r.brouette, 200), prix: prix(r.brouette), nom: 'Brouette', dit: `${mottes(n(r.brouette, 200))}, et une roue pour les porter.` }],
+    beche: [
+      { type: 'beche', n: n(r.beche, 12), v: v(r.beche) },
+      beche('beche1', 'Bêche au fer large', r.becheFerLarge, r.beche),
+      beche('beche2', 'Bêche au fer trempé', r.becheFerTrempe, r.becheFerLarge),
+    ],
+    panier: [
+      { type: 'panier', n: n(r.panier, 200) },
+      {
+        type: 'panier1',
+        n: n(r.grandeCorbeille, 200),
+        prix: prix(r.grandeCorbeille),
+        nom: 'Grande corbeille',
+        dit: `${mottes(n(r.grandeCorbeille, 200))} de terre à chaque voyage.`,
+      },
+      {
+        type: 'brouette',
+        n: n(r.brouette, 200),
+        prix: prix(r.brouette),
+        nom: 'Brouette',
+        dit: `${mottes(n(r.brouette, 200))}, et une roue pour les porter.`,
+      },
+    ],
   };
 }
+
 export const OUTILS = outillage(REGLAGES_OUTILS);
-export const outil = (R, k) => OUTILS[k][R.s.outils?.[k] || 0];
-/** Ceux qu'on engage : ce qu'ils mettent dans leur panier, ce qu'ils ôtent d'une pelletée, et leur entrain. */
+export const outil = (recit, k) => OUTILS[k][recit.partie.outils?.[k] || 0];
+/**
+ * Ceux qu'on engage : ce qu'ils mettent dans leur panier, ce qu'ils ôtent d'une pelletée, et leur
+ * entrain.
+ */
 const AIDE = { panier: 24, coup: 3, vite: 1.92 };
-const BIAIS = .46, POUSSE = [.30, .22, .13], q1 = new THREE.Quaternion(), YY = new THREE.Vector3(0, 1, 0), e1 = new THREE.Vector3();
-let gM = null, gB = null; const gC = {};
-/** La terre dans un panier : c, son échelle ; o, sa place ; h, ce dont elle baisse quand il est vide ; r, sa largeur au fond ; bord, la hauteur où elle tombe. */
-const DANS = { panier: { c: [1, 1, 1], o: [0, 0, 0], h: .175, r: .80, bord: .25, larg: .20 }, panier1: { c: [1.32, 1.32, 1.32], o: [0, 0, 0], h: .24, r: .80, bord: .33, larg: .28 }, brouette: { bord: .60, larg: .30 } };
-const comble = k => gC[k] ||= (() => { const g = combleGeo(), P = g.attributes.position, d = DANS[k]; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) * d.c[0] + d.o[0], P.getY(i) * d.c[1] + d.o[1], P.getZ(i) * d.c[2] + d.o[2]); g.computeBoundingSphere(); g.computeBoundingBox(); return g; })();
+const BIAIS = 0.46;
+const POUSSE = [0.3, 0.22, 0.13];
+const quaternion = new THREE.Quaternion();
+const vecteur = new THREE.Vector3(0, 1, 0);
+const vecteur2 = new THREE.Vector3();
+let gM = null;
+let gB = null;
+const table = {};
+/**
+ * La terre dans un panier : c, son échelle ; o, sa place ; h, ce dont elle baisse quand il est vide
+ * ; r, sa largeur au fond ; bord, la hauteur où elle tombe.
+ */
+const DANS = {
+  panier: { c: [1, 1, 1], o: [0, 0, 0], h: 0.175, r: 0.8, bord: 0.25, larg: 0.2 },
+  panier1: { c: [1.32, 1.32, 1.32], o: [0, 0, 0], h: 0.24, r: 0.8, bord: 0.33, larg: 0.28 },
+  brouette: { bord: 0.6, larg: 0.3 },
+};
+const comble = (k) =>
+  (table[k] ||= (() => {
+    const geometrie = combleGeo();
+    const position = geometrie.attributes.position;
+    const d = DANS[k];
+    for (let i = 0; i < position.count; i++) {
+      position.setXYZ(
+        i,
+        position.getX(i) * d.c[0] + d.o[0],
+        position.getY(i) * d.c[1] + d.o[1],
+        position.getZ(i) * d.c[2] + d.o[2],
+      );
+    }
+
+    geometrie.computeBoundingSphere();
+    geometrie.computeBoundingBox();
+    return geometrie;
+  })());
 
 /** Remet la terre comme on l'a laissée. */
 /** plein : la fosse est finie de creuser (1), ou la terre y est remise (2). */
-export function terrain(R, plein = 0) { const f = R.s.fosse, t = R.suit(new Terre(R.M, plein > 1 ? '' : plein ? '9'.repeat(999) : f?.l || '', plein > 1 ? 0 : plein ? NMOTTES : f?.v || 0)); if (plein > 1) t.remet(); R.terre = t; R.chaque(dt => t.maj(min(dt, .05))); return t; }
+export function terrain(R, plein = 0) {
+  const fosse = R.partie.fosse;
+  const t = R.suit(
+    new Terre(
+      R.monde,
+      plein > 1 ? '' : plein ? '9'.repeat(999) : fosse?.l || '',
+      plein > 1 ? 0 : plein ? NMOTTES : fosse?.v || 0,
+    ),
+  );
+  if (plein > 1) {
+    t.remet();
+  }
 
-const PELLE = l => ({ d: { g: [0, 1.12, 0], ax: [1, 0, 0], dn: [.1, -.35, 1] }, g: { g: [0, lerp(.80, .56, l), 0], ax: [0, 1, 0], gl: 1.0 - lerp(.80, .56, l) /* elle remonte le manche quand on va loin */ } });
+  R.terre = t;
+  R.chaque((dt) => t.maj(min(dt, 0.05)));
+  return t;
+}
+
+const PELLE = (l) => ({
+  d: { g: [0, 1.12, 0], ax: [1, 0, 0], dn: [0.1, -0.35, 1] },
+  g: {
+    g: [0, lerp(0.8, 0.56, l), 0],
+    ax: [0, 1, 0],
+    gl: 1.0 - lerp(0.8, 0.56, l) /* elle remonte le manche quand on va loin */,
+  },
+});
+
 /** La bêche en main, et la motte qu'elle porte. */
 class Beche {
-  constructor(R, type, gros = 1) { this.R = R; this.type = type; this.gros = gros; this.o = R.chose(type); this.mo = R.suit(new Chose(R.M, gM ||= motteGeo(9, .116, .066, .130, 14, 9, -.55, 1.6), terreLibre())); this.mo.montre(false); this.x = 0; this.y = 0; this.z = 0; this.a = 0; this.rx = -.3; this.ro = 0; this.l = 0; this.k = 0; this.bas = 1; this.pret = false; this.sert = 0; }
-  /** La pointe en (x, y, z), le manche vers le joueur : a, l'angle ; rx, la pente ; ro, le tour du manche. */
-  met(x, y, z, a, rx, ro = 0) { this.x = x; this.y = y; this.z = z; this.a = a; this.rx = rx; this.ro = ro; this.pret = true; }
-  pose() { const o = this.o, q = quat(this.rx, this.a + PI, 0).multiply(q1.setFromAxisAngle(YY, this.ro)); o.montre(true).oriente(this.x, this.y, this.z, q); if (this.k > .01) { const e = o.m.matrixWorld.elements, u = .165, v = .062, g = this.k * this.gros; this.mo.montre(true).oriente(e[12] + e[4] * u + e[8] * v, e[13] + e[5] * u + e[9] * v, e[14] + e[6] * u + e[10] * v, q.multiply(q1.setFromAxisAngle(e1.set(1, 0, 0), PI / 2)), e1.set(g, g, g)); } else this.mo.montre(false); return prises(o, PELLE(this.l)); }
-  cache() { this.o.montre(false); this.mo.montre(false); this.pret = false; this.sert = 0; }
-  ote() { this.R.jette(this.o); this.R.jette(this.mo); }
+  constructor(recit, type, gros = 1) {
+    this.recit = recit;
+    this.type = type;
+    this.gros = gros;
+    this.o = recit.chose(type);
+    this.mo = recit.suit(
+      new Chose(
+        recit.monde,
+        (gM ||= motteGeo(9, 0.116, 0.066, 0.13, 14, 9, -0.55, 1.6)),
+        terreLibre(),
+      ),
+    );
+    this.mo.montre(false);
+    this.x = 0;
+    this.y = 0;
+    this.z = 0;
+    this.a = 0;
+    this.rx = -0.3;
+    this.ro = 0;
+    this.l = 0;
+    this.k = 0;
+    this.bas = 1;
+    this.pret = false;
+    this.sert = 0;
+  }
+
+  /**
+   * La pointe en (x, y, z), le manche vers le joueur : a, l'angle ; rx, la pente ; ro, le tour du
+   * manche.
+   */
+  met(x, y, z, a, rx, ro = 0) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.a = a;
+    this.rx = rx;
+    this.ro = ro;
+    this.pret = true;
+  }
+
+  pose() {
+    const o = this.o;
+    const q = quat(this.rx, this.a + PI, 0).multiply(quaternion.setFromAxisAngle(vecteur, this.ro));
+    o.montre(true).oriente(this.x, this.y, this.z, q);
+    if (this.k > 0.01) {
+      const elements = o.m.matrixWorld.elements;
+      const u = 0.165;
+      const v = 0.062;
+      const g = this.k * this.gros;
+      this.mo
+        .montre(true)
+        .oriente(
+          elements[12] + elements[4] * u + elements[8] * v,
+          elements[13] + elements[5] * u + elements[9] * v,
+          elements[14] + elements[6] * u + elements[10] * v,
+          q.multiply(quaternion.setFromAxisAngle(vecteur2.set(1, 0, 0), PI / 2)),
+          vecteur2.set(g, g, g),
+        );
+    } else {
+      this.mo.montre(false);
+    }
+
+    return prises(o, PELLE(this.l));
+  }
+
+  cache() {
+    this.o.montre(false);
+    this.mo.montre(false);
+    this.pret = false;
+    this.sert = 0;
+  }
+
+  ote() {
+    this.recit.jette(this.o);
+    this.recit.jette(this.mo);
+  }
 }
 
 /** Le panier que l'on remplit : l'osier, ou la brouette, et la terre qui monte dedans. */
 class Panier {
-  constructor(R, type, e = 0) { this.R = R; this.type = type; this.d = DANS[type]; this.p = R.chose(type); this.ch = type === 'brouette' ? new Charge(e) : null; this.t = R.suit(this.ch ? new Chose(R.M, this.ch.geo, this.ch.mat) : new Chose(R.M, comble(type), terreLibre())); this.e = e; this.x = this.y = this.z = this.a = 0; }
-  pose(x, y, z, a = this.a) { this.x = x; this.y = y; this.z = z; this.a = a; return this.oriente(x, y, z, quat(0, a, 0)); }
-  oriente(x, y, z, q, pente = 0) { const e = clamp(this.e), d = this.d; this.p.oriente(x, y, z, q); if (this.ch) { this.ch.mise(e, pente); this.t.montre(e > .004).oriente(x, y, z, q); return this; } const n = e1.set(0, 1, 0).applyQuaternion(q), b = -(1 - e) * d.h - .012 * (1 - e), l = lerp(d.r, 1, e); this.t.montre(e > .02).oriente(x + n.x * b, y + n.y * b, z + n.z * b, q, e1.set(l, 1, l)); return this; }
-  niveau(e) { this.e = e; return this.pose(this.x, this.y, this.z, this.a); }
-  get haut() { return this.y + (this.ch ? hautCharge(this.e) : this.d.bord * (.25 + .75 * this.e)); }
-  ote() { this.R.jette(this.p); this.R.jette(this.t); this.ch?.ote(); }
+  constructor(recit, type, e = 0) {
+    this.recit = recit;
+    this.type = type;
+    this.d = DANS[type];
+    this.p = recit.chose(type);
+    this.ch = type === 'brouette' ? new Charge(e) : null;
+    this.t = recit.suit(
+      this.ch
+        ? new Chose(recit.monde, this.ch.geo, this.ch.mat)
+        : new Chose(recit.monde, comble(type), terreLibre()),
+    );
+    this.e = e;
+    this.x = this.y = this.z = this.a = 0;
+  }
+
+  pose(x, y, z, a = this.a) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.a = a;
+    return this.oriente(x, y, z, quat(0, a, 0));
+  }
+
+  oriente(x, y, z, q, pente = 0) {
+    const part = clamp(this.e);
+    const d = this.d;
+    this.p.oriente(x, y, z, q);
+    if (this.ch) {
+      this.ch.mise(part, pente);
+      this.t.montre(part > 0.004).oriente(x, y, z, q);
+      return this;
+    }
+
+    const point = vecteur2.set(0, 1, 0).applyQuaternion(q);
+    const b = -(1 - part) * d.h - 0.012 * (1 - part);
+    const l = lerp(d.r, 1, part);
+    this.t
+      .montre(part > 0.02)
+      .oriente(x + point.x * b, y + point.y * b, z + point.z * b, q, vecteur2.set(l, 1, l));
+    return this;
+  }
+
+  niveau(e) {
+    this.e = e;
+    return this.pose(this.x, this.y, this.z, this.a);
+  }
+
+  get haut() {
+    return this.y + (this.ch ? hautCharge(this.e) : this.d.bord * (0.25 + 0.75 * this.e));
+  }
+
+  ote() {
+    this.recit.jette(this.p);
+    this.recit.jette(this.t);
+    this.ch?.ote();
+  }
 }
+
 /** Un panier plein, qu'on pose, qu'on prend, qu'on porte. q : les mottes qu'il contient. */
-class Plein extends Chose { constructor(M, type, q) { super(M, type); this.q = q; this.t = type === 'brouette' ? new Chose(M, (gB ||= new Charge(1)).geo, gB.mat) : new Chose(M, comble(type), terreLibre()); this.t.m.matrixWorld = this.m.matrixWorld; this.t.m.ws = this.m.ws; } montre(b) { this.t.montre(b); return super.montre(b); } ote() { this.t.ote(); super.ote(); } }
+class Plein extends Chose {
+  constructor(M, type, q) {
+    super(M, type);
+    this.q = q;
+    this.t =
+      type === 'brouette'
+        ? new Chose(M, (gB ||= new Charge(1)).geo, gB.mat)
+        : new Chose(M, comble(type), terreLibre());
+    this.t.m.matrixWorld = this.m.matrixWorld;
+    this.t.m.ws = this.m.ws;
+  }
+
+  montre(b) {
+    this.t.montre(b);
+    return super.montre(b);
+  }
+
+  ote() {
+    this.t.ote();
+    super.ote();
+  }
+}
 
 /** Une motte lancée vers un panier : elle y tombe. */
-const lance = (t, x, y, z, pan, s, T = .5) => { const a = random() * 6.28, r = random() * pan.d.larg * .6, X = pan.x + cos(a) * r, Z = pan.z + sin(a) * r, Y = pan.haut; t.jette(x, y, z, (X - x) / T, (Y - y) / T + 4.9 * T, (Z - z) / T, s, { x: pan.x, z: pan.z, r: pan.d.larg + .06, y: Y }); };
+const lance = (t, x, y, z, pan, s, travail = 0.5) => {
+  const angle = random() * 6.28;
+  const rayon = random() * pan.d.larg * 0.6;
+  const X = pan.x + cos(angle) * rayon;
+  const Z = pan.z + sin(angle) * rayon;
+  const haut = pan.haut;
+  t.jette(x, y, z, (X - x) / travail, (haut - y) / travail + 4.9 * travail, (Z - z) / travail, s, {
+    x: pan.x,
+    z: pan.z,
+    r: pan.d.larg + 0.06,
+    y: haut,
+  });
+};
 
 // ── Un coup de bêche ─────────────────────────────────────────────────────────
-/** Ôte les mottes L d'un seul geste : la lame entre, on tire le manche, et la terre part vers le panier. pan : ce panier, rempli de e0 à e1. */
-async function coup(R, B, L, pan, e0, e1_, v) {
-  const M = R.M, m = R.Ma, t = R.terre, [x, z] = t.milieu(L), g = GND + t.haut(x, z), a = atan2(m.x - x, m.z - z), s = sin(a), c = cos(a), op = t.enleve(L, a), pas = recule(m, x, z, .78, 1.15), T = COUP * v; voit(m, x, g, z);
-  const o = { x: B.x, y: B.y, z: B.z, rx: B.rx, ro: B.ro, l: B.l }, a0 = B.a, a1 = a0 + ecart(a0, a + BIAIS), P = [pan.x, pan.haut, pan.z], ab = atan2(m.x - P[0], m.z - P[2]), a2 = a1 + clamp(ecart(a1, ab), -.75, .75), gx = lerp(x, P[0], .42), gz = lerp(z, P[2], .42), dit = [0, 0, 0], fait = (i, u, w, fn) => { if (!dit[i] && u >= w) { dit[i] = 1; fn(); } }; let nb = 0;
-  m.libreA = false; m.v = [0, 0]; B.sert = 1;
+/**
+ * Ôte les mottes L d'un seul geste : la lame entre, on tire le manche, et la terre part vers le
+ * panier. pan : ce panier, rempli de e0 à e1.
+ */
+async function coup(recit, B, L, pan, e0, e1_, v) {
+  const monde = recit.monde;
+  const joueur = recit.joueur;
+  const t = recit.terre;
+  const [x, z] = t.milieu(L);
+  const g = GND + t.haut(x, z);
+  const angle = atan2(joueur.x - x, joueur.z - z);
+  const sinus = sin(angle);
+  const cosinus = cos(angle);
+  const op = t.enleve(L, angle);
+  const pas = recule(joueur, x, z, 0.78, 1.15);
+  const travail = COUP * v;
+  voit(joueur, x, g, z);
+  const o = { x: B.x, y: B.y, z: B.z, rx: B.rx, ro: B.ro, l: B.l };
+  const a0 = B.a;
+  const a1 = a0 + ecart(a0, angle + BIAIS);
+  const P = [pan.x, pan.haut, pan.z];
+  const ab = atan2(joueur.x - P[0], joueur.z - P[2]);
+  const a2 = a1 + clamp(ecart(a1, ab), -0.75, 0.75);
+  const gx = lerp(x, P[0], 0.42);
+  const gz = lerp(z, P[2], 0.42);
+  const dit = [0, 0, 0];
+  const fait = (i, u, w, action) => {
+    if (!dit[i] && u >= w) {
+      dit[i] = 1;
+      action();
+    }
+  };
+
+  let avancee = 0;
+  joueur.libreA = false;
+  joueur.vitesse = [0, 0];
+  B.sert = 1;
   try {
-    await R.anime(T, u => {
-      pas(min(1, u * 3)); B.a = fil(u, [[0, a0], [.20, a1], [.52, a1 + .10], [.86, a2], [1, a2]]);
-      B.x = fil(u, [[0, o.x], [.20, x + s * .07], [.38, x + s * .03], [.60, x + s * .04], [.88, gx], [1, gx]]); B.z = fil(u, [[0, o.z], [.20, z + c * .07], [.38, z + c * .03], [.60, z + c * .04], [.88, gz], [1, gz]]);
-      B.y = fil(u, [[0, o.y], [.10, max(o.y, g + .10)], [.22, g + .02], [.38, g - .19, 'i'], [.56, g - .08], [.80, max(g, P[1]) + .30], [1, max(g, P[1]) + .22]]);
-      B.rx = fil(u, [[0, o.rx], [.22, -.36], [.38, -.44], [.58, -1.02], [.80, -1.22], [1, -1.05]]); B.ro = fil(u, [[0, o.ro], [.20, 0], [.74, 0], [.92, 1.25], [1, 1.25]]); B.l = fil(u, [[0, o.l], [.22, 0], [.40, .1], [.72, 1], [1, .6]]);
-      fait(0, u, .24, () => { R.J.son('enfonce'); M.shake = .014; }); fait(1, u, .42, () => { R.J.son('motte'); M.fx.puff(x, g + .04, z, .26 + .04 * L.length, POUSSE, [0, .14, 0], .8); });
-      op.va(clamp((u - .34) / .36)); B.k = clamp((u - .40) * 9) * (1 - clamp((u - .78) * 9));
-      // la motte se défait en l'air, et tombe dans le panier
-      if (u > .74) { const e = B.o.m.matrixWorld.elements; for (const n = clamp((u - .74) / .16) * (9 + L.length * 4); nb < n; nb++) { const w = .04 + random() * .24, r = (random() - .5) * .14; lance(t, e[12] + e[4] * w + e[0] * r, e[13] + e[5] * w + .03, e[14] + e[6] * w + e[2] * r, pan, .014 + random() ** 1.5 * .034, .20 + random() * .08); } }
-      if (u > .86) pan.niveau(lerp(e0, e1_, clamp((u - .86) / .14))); fait(2, u, .90, () => R.J.son('jetee'));
-    }, false);
-  } finally { op.fini(); B.k = 0; B.sert = 0; pan.niveau(e1_); m.libreA = true; }
+    await recit.anime(
+      travail,
+      (u) => {
+        pas(min(1, u * 3));
+        B.a = fil(u, [[0, a0], [0.2, a1], [0.52, a1 + 0.1], [0.86, a2], [1, a2]]);
+        B.x = fil(u, [
+          [0, o.x], [0.2, x + sinus * 0.07], [0.38, x + sinus * 0.03], [0.6, x + sinus * 0.04],
+          [0.88, gx], [1, gx],
+        ]);
+        B.z = fil(u, [
+          [0, o.z], [0.2, z + cosinus * 0.07], [0.38, z + cosinus * 0.03],
+          [0.6, z + cosinus * 0.04], [0.88, gz], [1, gz],
+        ]);
+        B.y = fil(u, [
+          [0, o.y], [0.1, max(o.y, g + 0.1)], [0.22, g + 0.02], [0.38, g - 0.19, 'i'],
+          [0.56, g - 0.08], [0.8, max(g, P[1]) + 0.3], [1, max(g, P[1]) + 0.22],
+        ]);
+        B.rx = fil(u, [
+          [0, o.rx], [0.22, -0.36], [0.38, -0.44], [0.58, -1.02], [0.8, -1.22], [1, -1.05],
+        ]);
+        B.ro = fil(u, [[0, o.ro], [0.2, 0], [0.74, 0], [0.92, 1.25], [1, 1.25]]);
+        B.l = fil(u, [[0, o.l], [0.22, 0], [0.4, 0.1], [0.72, 1], [1, 0.6]]);
+        fait(0, u, 0.24, () => {
+          recit.jeu.son('enfonce');
+          monde.shake = 0.014;
+        });
+        fait(1, u, 0.42, () => {
+          recit.jeu.son('motte');
+          monde.fx.puff(x, g + 0.04, z, 0.26 + 0.04 * L.length, POUSSE, [0, 0.14, 0], 0.8);
+        });
+        op.va(clamp((u - 0.34) / 0.36));
+        B.k = clamp((u - 0.4) * 9) * (1 - clamp((u - 0.78) * 9));
+        // la motte se défait en l'air, et tombe dans le panier
+        if (u > 0.74) {
+          const elements = B.o.m.matrixWorld.elements;
+          for (
+            const nombre = clamp((u - 0.74) / 0.16) * (9 + L.length * 4);
+            avancee < nombre;
+            avancee++
+          ) {
+            const w = 0.04 + random() * 0.24;
+            const r = (random() - 0.5) * 0.14;
+            lance(
+              t,
+              elements[12] + elements[4] * w + elements[0] * r,
+              elements[13] + elements[5] * w + 0.03,
+              elements[14] + elements[6] * w + elements[2] * r,
+              pan,
+              0.014 + random() ** 1.5 * 0.034,
+              0.2 + random() * 0.08,
+            );
+          }
+        }
+
+        if (u > 0.86) {
+          pan.niveau(lerp(e0, e1_, clamp((u - 0.86) / 0.14)));
+        }
+
+        fait(2, u, 0.9, () => recit.jeu.son('jetee'));
+      },
+      false,
+    );
+  } finally {
+    op.fini();
+    B.k = 0;
+    B.sert = 0;
+    pan.niveau(e1_);
+    joueur.libreA = true;
+  }
 }
 
 /** Une place pour le panier : près de soi, sur un sol plat, hors du chemin de la bêche. */
-function place(R, x, z, r) { const m = R.Ma, t = R.terre, a = atan2(m.x - x, m.z - z); let b = null, bs = 1e9; for (const u of [-.8, .8, -1.05, 1.05, -1.4, 1.4, -1.8, 1.8]) for (const d of [.80 + r, .95 + r, 1.1 + r]) { const X = m.x - sin(a + u) * d, Z = m.z - cos(a + u) * d, h = t.haut(X, Z), pl = abs(t.haut(X + .2, Z) - t.haut(X - .2, Z)) + abs(t.haut(X, Z + .2) - t.haut(X, Z - .2)), e = r > .1 ? .8 : .55; if (hypot(X - x, Z - z) < e) continue; const s = abs(h - (m.y - GND)) * 1.5 + pl * 4 + abs(u) * .3 + (d - .8) * .5 + (u > 0 ? .06 : 0); if (s < bs) { bs = s; b = [X, GND + h, Z]; } } return b || [m.x + cos(a) * .9, m.y, m.z - sin(a) * .9]; }
+function place(recit, x, z, r) {
+  const joueur = recit.joueur;
+  const t = recit.terre;
+  const angle = atan2(joueur.x - x, joueur.z - z);
+  let b = null;
+  let bs = 1e9;
+  for (const u of [-0.8, 0.8, -1.05, 1.05, -1.4, 1.4, -1.8, 1.8]) {
+    for (const d of [0.8 + r, 0.95 + r, 1.1 + r]) {
+      const X = joueur.x - sin(angle + u) * d;
+      const Z = joueur.z - cos(angle + u) * d;
+      const h = t.haut(X, Z);
+      const pl =
+        abs(t.haut(X + 0.2, Z) - t.haut(X - 0.2, Z)) + abs(t.haut(X, Z + 0.2) - t.haut(X, Z - 0.2));
+      const e = r > 0.1 ? 0.8 : 0.55;
+      if (hypot(X - x, Z - z) < e) {
+        continue;
+      }
+
+      const s =
+        abs(h - (joueur.y - GND)) * 1.5 +
+        pl * 4 +
+        abs(u) * 0.3 +
+        (d - 0.8) * 0.5 +
+        (u > 0 ? 0.06 : 0);
+      if (s < bs) {
+        bs = s;
+        b = [X, GND + h, Z];
+      }
+    }
+  }
+
+  return b || [joueur.x + cos(angle) * 0.9, joueur.y, joueur.z - sin(angle) * 0.9];
+}
 
 // ── Vider ────────────────────────────────────────────────────────────────────
-/** Vide un panier, ou une brouette, d'un seul geste, sans bouger de là : le tas monte pendant qu'on s'en retourne. o : ce qu'on porte. */
-async function verser(R, o) {
-  const M = R.M, m = R.Ma, t = R.terre, roue = o.type === 'brouette', gr = o.type === 'panier1' ? 1.32 : 1, [x, z] = t.flanc(m.x, m.z), n = o.q, E = o.m.matrixWorld.elements, p0 = [E[12], E[13], E[14]], pan = new Panier(R, o.type, 1), pas = recule(m, x, z, roue ? 2.2 : .8, roue ? 2.7 : 1.4), dessus = GND + t.haut(x, z); R.lache(); R.jette(o); voit(m, x, dessus + .3, z, .35);
-  let b = 0, k = 0, nb = 0; const cap = () => atan2(m.x - x, m.z - z);
-  R.mainsScene = roue
-    ? () => { const a = cap(), s = sin(a), c = cos(a), r = .06 + .34 * b, sol = m.y, w = [m.x - s * 2.65, sol + .27, m.z - c * 2.65], dx = -.93 * cos(r) + -.27 * sin(r), dy = .93 * sin(r) - .27 * cos(r); pan.oriente(w[0] - s * dx, w[1] + dy, w[2] - c * dx, quat(0, a + PI / 2, -r), b); /* elle bascule sur sa roue, la terre glisse devant */ return prises(pan.p, { d: { g: [-1.22, .628, .303], ax: [1, 0, 0], dn: [0, 1, 0] }, g: { g: [-1.22, .628, -.303], ax: [1, 0, 0], dn: [0, 1, 0] } }); }
-    : () => { const a = cap(), s = sin(a), c = cos(a), u = [m.x - s * .56, m.y + .98, m.z - c * .56]; pan.oriente(lerp(p0[0], u[0], k), lerp(p0[1], u[1], k), lerp(p0[2], u[2], k), quat(-b * 2.0, a, 0)); const g = .215 * gr, h = .19 * gr; return prises(pan.p, { ouv: 1, d: { g: [g, h, 0], ax: [0, .2, 1], dn: [-1, .1, 0] }, g: { g: [-g, h, 0], ax: [0, .2, 1], dn: [1, .1, 0] } }); };
-  const op = t.verse(x, z, n), N = 34; m.v = [0, 0]; R.J.son('versee');
+/**
+ * Vide un panier, ou une brouette, d'un seul geste, sans bouger de là : le tas monte pendant qu'on
+ * s'en retourne. o : ce qu'on porte.
+ */
+async function verser(recit, o) {
+  const monde = recit.monde;
+  const joueur = recit.joueur;
+  const t = recit.terre;
+  const roue = o.type === 'brouette';
+  const gr = o.type === 'panier1' ? 1.32 : 1;
+  const [x, z] = t.flanc(joueur.x, joueur.z);
+  const n = o.q;
+  const elements = o.m.matrixWorld.elements;
+  const p0 = [elements[12], elements[13], elements[14]];
+  const pan = new Panier(recit, o.type, 1);
+  const pas = recule(joueur, x, z, roue ? 2.2 : 0.8, roue ? 2.7 : 1.4);
+  const dessus = GND + t.haut(x, z);
+  recit.lache();
+  recit.jette(o);
+  voit(joueur, x, dessus + 0.3, z, 0.35);
+  let avancee = 0;
+  let avancee2 = 0;
+  let nb = 0;
+  const cap = () => atan2(joueur.x - x, joueur.z - z);
+  recit.mainsScene = roue
+    ? () => {
+        const angle = cap();
+        const sinus = sin(angle);
+        const cosinus = cos(angle);
+        const r = 0.06 + 0.34 * avancee;
+        const sol = joueur.y;
+        const w = [joueur.x - sinus * 2.65, sol + 0.27, joueur.z - cosinus * 2.65];
+        const dx = -0.93 * cos(r) + -0.27 * sin(r);
+        const dy = 0.93 * sin(r) - 0.27 * cos(r);
+        pan.oriente(
+          w[0] - sinus * dx,
+          w[1] + dy,
+          w[2] - cosinus * dx,
+          quat(0, angle + PI / 2, -r),
+          avancee,
+        ); // elle bascule sur sa roue, la terre glisse devant
+        return prises(pan.p, {
+          d: { g: [-1.22, 0.628, 0.303], ax: [1, 0, 0], dn: [0, 1, 0] },
+          g: { g: [-1.22, 0.628, -0.303], ax: [1, 0, 0], dn: [0, 1, 0] },
+        });
+      }
+    : () => {
+        const angle = cap();
+        const sinus = sin(angle);
+        const cosinus = cos(angle);
+        const u = [joueur.x - sinus * 0.56, joueur.y + 0.98, joueur.z - cosinus * 0.56];
+        pan.oriente(
+          lerp(p0[0], u[0], avancee2),
+          lerp(p0[1], u[1], avancee2),
+          lerp(p0[2], u[2], avancee2),
+          quat(-avancee * 2.0, angle, 0),
+        );
+        const g = 0.215 * gr;
+        const h = 0.19 * gr;
+        return prises(pan.p, {
+          ouv: 1,
+          d: { g: [g, h, 0], ax: [0, 0.2, 1], dn: [-1, 0.1, 0] },
+          g: { g: [-g, h, 0], ax: [0, 0.2, 1], dn: [1, 0.1, 0] },
+        });
+      };
+
+  const op = t.verse(x, z, n);
+  const N = 34;
+  joueur.vitesse = [0, 0];
+  recit.jeu.son('versee');
   try {
-    await R.anime(.34, u => {
-      pas(min(1, u * 1.6)); k = min(1, u * 3); b = fil(u, [[0, 0], [.55, 1], [1, .9]]); const v = clamp((u - .22) / .50); pan.e = 1 - v; op.va(v);
-      if (v > 0) { const e = pan.p.m.matrixWorld.elements, l = roue ? [e[12] + e[0] * .64 + e[4] * .66, e[13] + e[1] * .64 + e[5] * .66, e[14] + e[2] * .64 + e[6] * .66] : [e[12] + e[4] * .24 * gr, e[13] + e[5] * .24 * gr, e[14] + e[6] * .24 * gr]; for (const q = v * N; nb < q; nb++) { const T = .20 + random() * .12, X = x + (random() - .5) * .5, Z = z + (random() - .5) * .5, w = .22 * gr; t.jette(l[0] + (random() - .5) * w, l[1] + (random() - .5) * .1, l[2] + (random() - .5) * w, (X - l[0]) / T, (dessus + .05 - l[1]) / T + 4.9 * T, (Z - l[2]) / T, .014 + .036 * random() ** 2); } }
-    }, false); M.fx.puff(x, dessus + .10, z, .42, POUSSE, [0, .16, 0], 1);
-  } finally { op.fini(); R.mainsScene = null; pan.ote(); }
+    await recit.anime(
+      0.34,
+      (u) => {
+        pas(min(1, u * 1.6));
+        avancee2 = min(1, u * 3);
+        avancee = fil(u, [[0, 0], [0.55, 1], [1, 0.9]]);
+        const v = clamp((u - 0.22) / 0.5);
+        pan.e = 1 - v;
+        op.va(v);
+        if (v > 0) {
+          const e = pan.p.m.matrixWorld.elements;
+          const l = roue
+            ? [
+              e[12] + e[0] * 0.64 + e[4] * 0.66, e[13] + e[1] * 0.64 + e[5] * 0.66,
+              e[14] + e[2] * 0.64 + e[6] * 0.66,
+            ]
+            : [e[12] + e[4] * 0.24 * gr, e[13] + e[5] * 0.24 * gr, e[14] + e[6] * 0.24 * gr];
+          for (const q = v * N; nb < q; nb++) {
+            const travail = 0.2 + random() * 0.12;
+            const X = x + (random() - 0.5) * 0.5;
+            const Z = z + (random() - 0.5) * 0.5;
+            const w = 0.22 * gr;
+            t.jette(
+              l[0] + (random() - 0.5) * w,
+              l[1] + (random() - 0.5) * 0.1,
+              l[2] + (random() - 0.5) * w,
+              (X - l[0]) / travail,
+              (dessus + 0.05 - l[1]) / travail + 4.9 * travail,
+              (Z - l[2]) / travail,
+              0.014 + 0.036 * random() ** 2,
+            );
+          }
+        }
+      },
+      false,
+    );
+    monde.fx.puff(x, dessus + 0.1, z, 0.42, POUSSE, [0, 0.16, 0], 1);
+  } finally {
+    op.fini();
+    recit.mainsScene = null;
+    pan.ote();
+  }
 }
 
 // ── La fosse, d'un bout à l'autre ────────────────────────────────────────────
 const [TX, TZ] = FOSSE.tas;
 export class Fouille extends Travail {
-  constructor(R, id, D) { super(R, id, D); this.suite = 1; /* d'un coup de bêche au suivant, la tablette ne bouge pas */ const F = this.F = R.s.fosse ||= { l: '', v: 0, b: 0 }; let n = 0; for (const c of F.l) n += +c || 0; F.v = min(F.v, n); F.b = min(F.b, n - F.v); this.t.f = [n, F.v]; this.d = [n, F.v]; }
-  get cap() { return outil(this.R, 'panier').n; }
-  /** Combien de mottes attendent, dans des paniers pleins. */
-  get pleins() { return this.st[0].reduce((s, o) => s + o.q, 0); }
-  peut(j) { if (j) return this.st[0].length > 0; return this.t.f[0] < this.N && this.R.terre.bloc(TX, TZ) >= 0 && this.pleins + this.F.b < max(4 * this.cap, 96); }
-  /** Ce qu'on doit au joueur : un denier dès que quatre mottes sont faites, sans jamais rien perdre du reste. */
-  paye(j, q) { const n = this.t.moi[j], k = floor(n / LOT) - floor((n - q) / LOT); if (k > 0) this.R.paie(this.gage(this.E[j]) * k); }
-  pose() {
-    const R = this.R, D = this.D; D.pose(R, this); let q = this.t.f[0] - this.F.v - this.F.b; for (let i = 0; q > 0; i++) { const n = min(q, this.cap), x = 41.3, z = 3.4 - i * .8; q -= n; this.pose1(new Plein(R.M, outil(R, 'panier').type, n), x, z, i); }
-    for (const id of this.t.eq) { const a = D.aides.find(q => q.id === id); if (a) this.loge(a); } this.reste();
+  constructor(recit, id, D) {
+    super(recit, id, D);
+    this.suite = 1; // d'un coup de bêche au suivant, la tablette ne bouge pas
+    const F = (this.F = recit.partie.fosse ||= { l: '', v: 0, b: 0 });
+    let n = 0;
+    for (const c of F.l) {
+      n += +c || 0;
+    }
+
+    F.v = min(F.v, n);
+    F.b = min(F.b, n - F.v);
+    this.t.f = [n, F.v];
+    this.d = [n, F.v];
   }
-  pose1(o, x, z, a = 0) { this.R.suit(o); o.pose(x, GND + this.R.terre.haut(x, z), z, a); this.st[0].push(o); this.sale = 1; return o; }
-  loge(a) { const A = this.R.qui(a.id), i = this.eq.length, p = a.j ? [TX - 2.2 + i, TZ - 3.4] : [43.6 + i * 1.6, 5.2]; A.la = false; A.pose(p[0], p[1], [45, 0]); A.salue = 0; this.eq.push({ a, A }); return A; }
+
+  get cap() {
+    return outil(this.recit, 'panier').n;
+  }
+
+  /** Combien de mottes attendent, dans des paniers pleins. */
+  get pleins() {
+    return this.st[0].reduce((total, valeur) => total + valeur.q, 0);
+  }
+
+  peut(j) {
+    if (j) {
+      return this.st[0].length > 0;
+    }
+
+    return (
+      this.t.f[0] < this.N &&
+      this.recit.terre.bloc(TX, TZ) >= 0 &&
+      this.pleins + this.F.b < max(4 * this.cap, 96)
+    );
+  }
+
+  /**
+   * Ce qu'on doit au joueur : un denier dès que quatre mottes sont faites, sans jamais rien perdre
+   * du reste.
+   */
+  paye(j, q) {
+    const n = this.t.moi[j];
+    const k = floor(n / LOT) - floor((n - q) / LOT);
+    if (k > 0) {
+      this.recit.paie(this.gage(this.E[j]) * k);
+    }
+  }
+
+  pose() {
+    const recit = this.recit;
+    const ouvrage = this.D;
+    ouvrage.pose(recit, this);
+    let q = this.t.f[0] - this.F.v - this.F.b;
+    for (let i = 0; q > 0; i++) {
+      const n = min(q, this.cap);
+      const x = 41.3;
+      const z = 3.4 - i * 0.8;
+      q -= n;
+      this.pose1(new Plein(recit.monde, outil(recit, 'panier').type, n), x, z, i);
+    }
+
+    for (const id of this.t.eq) {
+      const trouve = ouvrage.aides.find((aide) => aide.id === id);
+      if (trouve) {
+        this.loge(trouve);
+      }
+    }
+
+    this.reste();
+  }
+
+  pose1(o, x, z, a = 0) {
+    this.recit.suit(o);
+    o.pose(x, GND + this.recit.terre.haut(x, z), z, a);
+    this.st[0].push(o);
+    this.sale = 1;
+    return o;
+  }
+
+  loge(a) {
+    const A = this.recit.qui(a.id);
+    const i = this.eq.length;
+    const p = a.j ? [TX - 2.2 + i, TZ - 3.4] : [43.6 + i * 1.6, 5.2];
+    A.la = false;
+    A.pose(p[0], p[1], [45, 0]);
+    A.salue = 0;
+    this.eq.push({ a, A });
+    return A;
+  }
+
   /** Ce qui suit le sol : les paniers posés descendent avec lui. */
-  suis(dt) { const t = this.R.terre; if (!t || t.mort) return; for (const o of this.st[0]) { const y = GND + t.haut(o.x, o.z); if (abs(y - o.y) > .004) o.pose(o.x, damp(o.y, y, 9, dt), o.z, o.a); } const p = this.pan; if (p && !this.occ) { const y = GND + t.haut(p.x, p.z); if (abs(y - p.y) > .004) p.pose(p.x, damp(p.y, y, 9, dt), p.z); } }
+  suis(dt) {
+    const t = this.recit.terre;
+    if (!t || t.mort) {
+      return;
+    }
+
+    for (const o of this.st[0]) {
+      const y = GND + t.haut(o.x, o.z);
+      if (abs(y - o.y) > 0.004) {
+        o.pose(o.x, damp(o.y, y, 9, dt), o.z, o.a);
+      }
+    }
+
+    const pan = this.pan;
+    if (pan && !this.occ) {
+      const y = GND + t.haut(pan.x, pan.z);
+      if (abs(y - pan.y) > 0.004) {
+        pan.pose(pan.x, damp(pan.y, y, 9, dt), pan.z);
+      }
+    }
+  }
 
   // ── Ce que le joueur peut faire ────────────────────────────────────────────
   /** Près de la fosse, et les mains libres. */
-  get surPlace() { const m = this.R.Ma; return auBord(m.x, m.z) < 1.7; }
+  get surPlace() {
+    const joueur = this.recit.joueur;
+    return auBord(joueur.x, joueur.z) < 1.7;
+  }
+
   /** Les mottes que la bêche prendrait maintenant : devant soi, à portée. */
   vise(px, pz) {
-    const m = this.R.Ma, t = this.R.terre, d = m.dir, l = hypot(d[0], d[2]) || 1e-3; if (px == null) { const r = clamp(d[1] < -.05 ? OEIL / -d[1] * l : 9, .70, 1.15); px = m.x + d[0] / l * r; pz = m.z + d[2] / l * r; } const o = outil(this.R, 'beche'), p = this.pan, G = this.eq.filter(q => !q.a.j && q.c).map(q => [q.c[0], q.c[1], .5]), S = [...(p ? [[p.x, p.z, p.d.larg + .3]] : []), ...this.st[0].map(o => [o.x, o.z, .5]), ...G], prix = c => { const q = hypot(c[0] - m.x, c[1] - m.z); return q > 1.75 ? 99 : q < .5 ? .9 : 0; };
-    let sauf = S, b = t.bloc(px, pz, { sauf, prix, loin: 1.5 }); if (b < 0) { sauf = G; b = t.bloc(px, pz, { sauf, prix, loin: 1.5 }); } return b < 0 ? null : t.groupe(b, min(o.n, this.cap - this.F.b), m.x, m.z, sauf);
+    const joueur = this.recit.joueur;
+    const t = this.recit.terre;
+    const dir = joueur.dir;
+    const distance = hypot(dir[0], dir[2]) || 1e-3;
+    if (px == null) {
+      const part = clamp(dir[1] < -0.05 ? (OEIL / -dir[1]) * distance : 9, 0.7, 1.15);
+      px = joueur.x + (dir[0] / distance) * part;
+      pz = joueur.z + (dir[2] / distance) * part;
+    }
+
+    const o = outil(this.recit, 'beche');
+    const pan = this.pan;
+    const liste = this.eq
+      .filter((element) => !element.a.j && element.c)
+      .map((element) => [element.c[0], element.c[1], 0.5]);
+    const S = [
+      ...(pan ? [[pan.x, pan.z, pan.d.larg + 0.3]] : []),
+      ...this.st[0].map((point) => [point.x, point.z, 0.5]),
+      ...liste,
+    ];
+    const prix = (c) => {
+      const q = hypot(c[0] - joueur.x, c[1] - joueur.z);
+      return q > 1.75 ? 99 : q < 0.5 ? 0.9 : 0;
+    };
+
+    let sauf = S;
+    let b = t.bloc(px, pz, { sauf, prix, loin: 1.5 });
+    if (b < 0) {
+      sauf = liste;
+      b = t.bloc(px, pz, { sauf, prix, loin: 1.5 });
+    }
+
+    return b < 0 ? null : t.groupe(b, min(o.n, this.cap - this.F.b), joueur.x, joueur.z, sauf);
   }
+
   /** L'endroit à creuser le plus près d'un point, s'il faut y aller. */
-  loin(x, z) { const b = this.R.terre.bloc(x, z); return b < 0 ? null : this.R.terre.centre(b); }
-  porteur() { return this.eq.some(q => q.a.j === 1); }
-  /** Le panier qu'on vient de remplir, tant qu'on est à côté et que personne ne le porte. */
-  get frais() { const o = this.neuf, m = this.R.Ma; return o && !o.mort && this.st[0].includes(o) && !this.porteur() && hypot(o.x - m.x, o.z - m.z) < 2.6 ? o : null; }
-  actions(met) {
-    const T = this, R = this.R, m = R.Ma, devant = () => { const d = m.dir, l = hypot(d[0], d[2]) || 1; return [m.x + d[0] / l * .9, m.y + .1, m.z + d[2] / l * .9]; };
-    if (this.main) { met({ ou: () => { const [x, z] = R.terre.flanc(m.x, m.z); return [x, GND + .35 + R.terre.haut(x, z), z]; }, nom: this.main.o.type === 'brouette' ? 'Vider la brouette' : 'Vider le panier', ic: 'pose', r: this.main.o.type === 'brouette' ? 2.6 : 2.0 }, 1, () => this.vide()); return; }
-    met({ ou: () => this.surPlace ? devant() : (this.loin(m.x, m.z) ? [...this.loin(m.x, m.z)].reduce((a, v, i) => i ? [a[0], GND + .2, v] : [v], []) : [0, -99, 0]), nom: 'Bêcher', ic: 'beche', r: 2.4, si: () => this.peut(0) && !this.frais && !this.autre() }, 0, () => this.beche());
-    met({ ou: () => { const o = this.frais || this.proche(0); return o ? [o.x, o.y + .2, o.z] : [0, -99, 0]; }, get nom() { return (T.frais || T.proche(0))?.type === 'brouette' ? 'Prendre la brouette' : 'Prendre le panier'; }, ic: 'main', r: 2.0, large: () => !!this.frais, si: () => this.peut(1) }, 1, () => this.saisit());
+  loin(x, z) {
+    const b = this.recit.terre.bloc(x, z);
+    return b < 0 ? null : this.recit.terre.centre(b);
   }
+
+  porteur() {
+    return this.eq.some((element) => element.a.j === 1);
+  }
+
+  /** Le panier qu'on vient de remplir, tant qu'on est à côté et que personne ne le porte. */
+  get frais() {
+    const neuf = this.neuf;
+    const joueur = this.recit.joueur;
+    return neuf &&
+      !neuf.mort &&
+      this.st[0].includes(neuf) &&
+      !this.porteur() &&
+      hypot(neuf.x - joueur.x, neuf.z - joueur.z) < 2.6
+      ? neuf
+      : null;
+  }
+
+  actions(met) {
+    const travail = this;
+    const recit = this.recit;
+    const joueur = recit.joueur;
+    const devant = () => {
+      const dir = joueur.dir;
+      const distance = hypot(dir[0], dir[2]) || 1;
+      return [
+        joueur.x + (dir[0] / distance) * 0.9, joueur.y + 0.1, joueur.z + (dir[2] / distance) * 0.9,
+      ];
+    };
+
+    if (this.main) {
+      met(
+        {
+          ou: () => {
+            const [x, z] = recit.terre.flanc(joueur.x, joueur.z);
+            return [x, GND + 0.35 + recit.terre.haut(x, z), z];
+          },
+          nom: this.main.o.type === 'brouette' ? 'Vider la brouette' : 'Vider le panier',
+          ic: 'pose',
+          r: this.main.o.type === 'brouette' ? 2.6 : 2.0,
+        },
+        1,
+        () => this.vide(),
+      );
+      return;
+    }
+
+    met(
+      {
+        ou: () =>
+          this.surPlace
+            ? devant()
+            : this.loin(joueur.x, joueur.z)
+              ? [...this.loin(joueur.x, joueur.z)].reduce(
+                  (total, v, i) => (i ? [total[0], GND + 0.2, v] : [v]),
+                  [],
+                )
+              : [0, -99, 0],
+        nom: 'Bêcher',
+        ic: 'beche',
+        r: 2.4,
+        si: () => this.peut(0) && !this.frais && !this.autre(),
+      },
+      0,
+      () => this.beche(),
+    );
+    met(
+      {
+        ou: () => {
+          const frais = this.frais || this.proche(0);
+          return frais ? [frais.x, frais.y + 0.2, frais.z] : [0, -99, 0];
+        },
+        get nom() {
+          return (travail.frais || travail.proche(0))?.type === 'brouette'
+            ? 'Prendre la brouette'
+            : 'Prendre le panier';
+        },
+        ic: 'main',
+        r: 2.0,
+        large: () => !!this.frais,
+        si: () => this.peut(1),
+      },
+      1,
+      () => this.saisit(),
+    );
+  }
+
   /** Regarde-t-on autre chose que la terre : un panier, le tableau, quelqu'un ? */
-  autre() { const R = this.R, m = R.Ma, d = m.dir, l = hypot(d[0], d[2]) || 1; for (const c of R.cib) { if (c.j === 0 || c.si && !c.si()) continue; const p = R.centre(c), x = p[0] - m.x, z = p[2] - m.z, h = hypot(x, z); if (h < c.r + .5 && Math.acos(clamp((x * d[0] + z * d[2]) / (h * l || 1), -1, 1)) < .42) return true; } return false; }
+  autre() {
+    const recit = this.recit;
+    const joueur = recit.joueur;
+    const dir = joueur.dir;
+    const distance = hypot(dir[0], dir[2]) || 1;
+    for (const cible of recit.cibles) {
+      if (cible.j === 0 || (cible.si && !cible.si())) {
+        continue;
+      }
+
+      const p = recit.centre(cible);
+      const x = p[0] - joueur.x;
+      const z = p[2] - joueur.z;
+      const h = hypot(x, z);
+      if (
+        h < cible.r + 0.5 &&
+        Math.acos(clamp((x * dir[0] + z * dir[2]) / (h * distance || 1), -1, 1)) < 0.42
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  }
 
   /** Un doigt sur la terre : on y va, et l'on bêche là. */
-  touche(q) { if (this.main || auBord(q[0], q[1]) > .3 || !this.peut(0)) return false; const m = this.R.Ma, d = hypot(q[0] - m.x, q[1] - m.z); if (d < 1.5) { this.decide?.(() => this.beche(q)); return true; } const c = this.loin(q[0], q[1]); if (!c) return false; return m.vers(c[0], c[1], { r: 1.0, fin: () => this.decide?.(() => this.beche(c)), vue: 1 }); }
-  async beche(ou = null) {
-    const R = this.R, m = R.Ma, t = R.terre, F = this.F; let suite = null, n = 0; const marche = () => m.j || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].some(k => m.k.has(k));
-    R.geste = { act: { nom: 'Bêcher', ic: 'beche' }, agis: () => { suite ||= 1; }, touche: (x, y) => { const p = R.solVise(x, y); if (p && auBord(p[0], p[1]) < .3) suite = p; }}; this.occ = true;
-    try {
-      for (; ;) {
-        let L = ou ? this.vise(ou[0], ou[1]) || this.vise() : this.vise(); ou = null;
-        // plus rien à portée : on fait les quelques pas qui manquent
-        if (!L?.length) { const d = m.dir, l = hypot(d[0], d[2]) || 1, c = this.loin(m.x + d[0] / l, m.z + d[2] / l); if (!c || !m.vers(c[0], c[1], { r: 1.0 })) return; await R.quand(() => !m.chem); L = this.vise(c[0], c[1]) || this.vise(); if (!L?.length) return; }
-        t.montre(null); m.arrete(); const o = outil(R, 'beche'), pn = outil(R, 'panier'), c = t.milieu(L), r = pn.type === 'brouette' ? .35 : 0, B = this.B; B.gros = 1 + .16 * (o.n - 1);
-        // le panier suit, s'il est resté loin ou s'il gêne
-        { const p = this.pan, ici = !p || p.type !== pn.type, d = p ? hypot(p.x - m.x, p.z - m.z) : 9, g = p ? hypot(p.x - c[0], p.z - c[1]) : 9, an = p ? abs(ecart(atan2(m.x - p.x, m.z - p.z), atan2(m.x - c[0], m.z - c[1]))) : 0; if (ici || d > 1.6 + r || d < .5 + r || an > 2.2 || g < p.d.larg + .30) { const b = place(R, c[0], c[1], r), b0 = this.pan; if (ici) { b0?.ote(); this.pan = new Panier(R, pn.type, F.b / pn.n).pose(...b, m.a + .4); } else { const A = [p.x, p.y, p.z]; R.anime(.28, k => p.pose(lerp(A[0], b[0], k), lerp(A[1], b[1], k) + .16 * sin(k * PI), lerp(A[2], b[2], k))); } } }
-        this.d[0] += L.length; await coup(R, B, L, this.pan, F.b / pn.n, (F.b + L.length) / pn.n, o.v); F.b += L.length; F.l = t.texte; this.reste(); this.acheve(0, 1, L.length); this.paye(0, L.length); if (F.b >= pn.n) this.ferme(); if (this.fini || !(suite || R.appuie && !marche()) || !this.peut(0) || this.frais || this.annonce()) return; if (++n % 6 === 0) R.garde(); if (Array.isArray(suite)) ou = suite; suite = null;
-      }
-    } finally { R.geste = null; this.occ = false; }
+  touche(q) {
+    if (this.main || auBord(q[0], q[1]) > 0.3 || !this.peut(0)) {
+      return false;
+    }
+
+    const joueur = this.recit.joueur;
+    const distance = hypot(q[0] - joueur.x, q[1] - joueur.z);
+    if (distance < 1.5) {
+      this.decide?.(() => this.beche(q));
+      return true;
+    }
+
+    const c = this.loin(q[0], q[1]);
+    if (!c) {
+      return false;
+    }
+
+    return joueur.vers(c[0], c[1], {
+      r: 1.0,
+      fin: () => this.decide?.(() => this.beche(c)),
+      vue: 1,
+    });
   }
+
+  async beche(ou = null) {
+    const recit = this.recit;
+    const joueur = recit.joueur;
+    const t = recit.terre;
+    const F = this.F;
+    let suite = null;
+    let compte = 0;
+    const marche = () =>
+      joueur.manche ||
+      ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].some((k) => joueur.touches.has(k));
+    recit.geste = {
+      act: { nom: 'Bêcher', ic: 'beche' },
+      agis: () => {
+        suite ||= 1;
+      },
+      touche: (x, y) => {
+        const p = recit.solVise(x, y);
+        if (p && auBord(p[0], p[1]) < 0.3) {
+          suite = p;
+        }
+      },
+    };
+    this.occ = true;
+    try {
+      for (;;) {
+        let L = ou ? this.vise(ou[0], ou[1]) || this.vise() : this.vise();
+        ou = null;
+        // plus rien à portée : on fait les quelques pas qui manquent
+        if (!L?.length) {
+          const dir = joueur.dir;
+          const distance = hypot(dir[0], dir[2]) || 1;
+          const c = this.loin(joueur.x + dir[0] / distance, joueur.z + dir[2] / distance);
+          if (!c || !joueur.vers(c[0], c[1], { r: 1.0 })) {
+            return;
+          }
+
+          await recit.quand(() => !joueur.chem);
+          L = this.vise(c[0], c[1]) || this.vise();
+          if (!L?.length) {
+            return;
+          }
+        }
+
+        t.montre(null);
+        joueur.arrete();
+        const o = outil(recit, 'beche');
+        const pn = outil(recit, 'panier');
+        const c = t.milieu(L);
+        const r = pn.type === 'brouette' ? 0.35 : 0;
+        const B = this.B;
+        B.gros = 1 + 0.16 * (o.n - 1);
+        // le panier suit, s'il est resté loin ou s'il gêne
+        {
+          const pan = this.pan;
+          const ici = !pan || pan.type !== pn.type;
+          const d = pan ? hypot(pan.x - joueur.x, pan.z - joueur.z) : 9;
+          const g = pan ? hypot(pan.x - c[0], pan.z - c[1]) : 9;
+          const an = pan
+            ? abs(
+                ecart(
+                  atan2(joueur.x - pan.x, joueur.z - pan.z),
+                  atan2(joueur.x - c[0], joueur.z - c[1]),
+                ),
+              )
+            : 0;
+          if (ici || d > 1.6 + r || d < 0.5 + r || an > 2.2 || g < pan.d.larg + 0.3) {
+            const b = place(recit, c[0], c[1], r);
+            const b0 = this.pan;
+            if (ici) {
+              b0?.ote();
+              this.pan = new Panier(recit, pn.type, F.b / pn.n).pose(...b, joueur.cap + 0.4);
+            } else {
+              const A = [pan.x, pan.y, pan.z];
+              recit.anime(0.28, (avancee) =>
+                pan.pose(
+                  lerp(A[0], b[0], avancee),
+                  lerp(A[1], b[1], avancee) + 0.16 * sin(avancee * PI),
+                  lerp(A[2], b[2], avancee),
+                ),
+              );
+            }
+          }
+        }
+
+        this.d[0] += L.length;
+        await coup(recit, B, L, this.pan, F.b / pn.n, (F.b + L.length) / pn.n, o.v);
+        F.b += L.length;
+        F.l = t.texte;
+        this.reste();
+        this.acheve(0, 1, L.length);
+        this.paye(0, L.length);
+        if (F.b >= pn.n) {
+          this.ferme();
+        }
+
+        if (
+          this.fini ||
+          !(suite || (recit.appuie && !marche())) ||
+          !this.peut(0) ||
+          this.frais ||
+          this.annonce()
+        ) {
+          return;
+        }
+
+        if (++compte % 6 === 0) {
+          recit.garde();
+        }
+
+        if (Array.isArray(suite)) {
+          ou = suite;
+        }
+
+        suite = null;
+      }
+    } finally {
+      recit.geste = null;
+      this.occ = false;
+    }
+  }
+
   /** Le panier est plein : il attend qu'on le porte. */
-  ferme() { const p = this.pan, F = this.F; if (!p || !F.b) return; const o = this.pose1(new Plein(this.R.M, p.type, F.b), p.x, p.z, p.a); F.b = 0; p.ote(); this.pan = null; this.neuf = o; }
+  ferme() {
+    const pan = this.pan;
+    const F = this.F;
+    if (!pan || !F.b) {
+      return;
+    }
+
+    const neuf = this.pose1(new Plein(this.recit.monde, pan.type, F.b), pan.x, pan.z, pan.a);
+    F.b = 0;
+    pan.ote();
+    this.pan = null;
+    this.neuf = neuf;
+  }
+
   /** Quand il n'y a plus de terre à prendre, un panier à moitié plein part aussi. */
-  reste() { const R = this.R; if (this.F.b && this.t.f[0] >= this.N && !this.occ || this.F.b && !this.pan && !this.occ) { const pn = outil(R, 'panier'); if (!this.pan) { const m = R.Ma, z = this.surPlace ? [m.x + .8, m.z] : [41.3, 4.4]; this.pan = new Panier(R, pn.type, this.F.b / pn.n).pose(z[0], GND + R.terre.haut(...z), z[1], .4); } if (this.t.f[0] >= this.N) this.ferme(); } }
-  async saisit() { const R = this.R, o0 = this.frais; const o = o0 ? this.st[0].splice(this.st[0].indexOf(o0), 1)[0] : this.sors(0, R.Ma.x, R.Ma.z); if (!o) return; this.neuf = null; this.d[1] += o.q; R.tient(o); this.main = { j: 1, o }; }
-  async vide() { const R = this.R, { o } = this.main, q = o.q; this.main = null; await verser(R, o); this.F.v += q; this.acheve(1, 1, q); this.paye(1, q); }
+  reste() {
+    const recit = this.recit;
+    if ((this.F.b && this.t.f[0] >= this.N && !this.occ) || (this.F.b && !this.pan && !this.occ)) {
+      const pn = outil(recit, 'panier');
+      if (!this.pan) {
+        const joueur = recit.joueur;
+        const z = this.surPlace ? [joueur.x + 0.8, joueur.z] : [41.3, 4.4];
+        this.pan = new Panier(recit, pn.type, this.F.b / pn.n).pose(
+          z[0],
+          GND + recit.terre.haut(...z),
+          z[1],
+          0.4,
+        );
+      }
+
+      if (this.t.f[0] >= this.N) {
+        this.ferme();
+      }
+    }
+  }
+
+  async saisit() {
+    const recit = this.recit;
+    const frais = this.frais;
+    const o = frais
+      ? this.st[0].splice(this.st[0].indexOf(frais), 1)[0]
+      : this.sors(0, recit.joueur.x, recit.joueur.z);
+    if (!o) {
+      return;
+    }
+
+    this.neuf = null;
+    this.d[1] += o.q;
+    recit.tient(o);
+    this.main = { j: 1, o };
+  }
+
+  async vide() {
+    const recit = this.recit;
+    const { o } = this.main;
+    const q = o.q;
+    this.main = null;
+    await verser(recit, o);
+    this.F.v += q;
+    this.acheve(1, 1, q);
+    this.paye(1, q);
+  }
 
   // ── À chaque image ─────────────────────────────────────────────────────────
   tic(dt) {
-    super.tic(dt); const R = this.R, m = R.Ma, t = R.terre; if (!t || t.mort || this.fini) { this.B?.cache(); return; } this.suis(dt); this.reste(); const ot = outil(R, 'beche'); if (this.B?.type !== ot.type) { this.B?.ote(); this.B = new Beche(R, ot.type); }
-    const B = this.B, sert = this.occ || !this.main && !R.ui.occupe && this.surPlace && this.t.f[0] < this.N; if (!sert) { t.montre(null); if (R.mainsScene === this.mains) R.mainsScene = null; B.cache(); return; } if (!this.occ) t.montre(this.peut(0) && !this.frais && !m.chem ? this.vise() : null);
-    this.mains ||= dt => { const B = this.B; if (!B.sert) { const a = m.a, fx = -sin(a), fz = -cos(a), px = m.x + fx * .85, pz = m.z + fz * .85, g = GND + t.haut(px, pz), k = m.mu, y = max(g + .10, m.y + .08) + .22 * k, w = B.pret ? 1 - Math.exp(-14 * dt) : 1; B.met(lerp(B.x, px - fx * (.05 + .12 * k), w), lerp(B.y, y, w), lerp(B.z, pz - fz * (.05 + .12 * k), w), a + BIAIS, damp(B.rx, -.52 - .2 * k, 10, dt), damp(B.ro, 0, 10, dt)); B.l = damp(B.l, .25 * k, 8, dt); B.k = 0; } return B.pose(); }; if (!R.mainsScene) R.mainsScene = this.mains;
+    super.tic(dt);
+    const recit = this.recit;
+    const joueur = recit.joueur;
+    const t = recit.terre;
+    if (!t || t.mort || this.fini) {
+      this.B?.cache();
+      return;
+    }
+
+    this.suis(dt);
+    this.reste();
+    const ot = outil(recit, 'beche');
+    if (this.B?.type !== ot.type) {
+      this.B?.ote();
+      this.B = new Beche(recit, ot.type);
+    }
+
+    const B = this.B;
+    const sert =
+      this.occ || (!this.main && !recit.ui.occupe && this.surPlace && this.t.f[0] < this.N);
+    if (!sert) {
+      t.montre(null);
+      if (recit.mainsScene === this.mains) {
+        recit.mainsScene = null;
+      }
+
+      B.cache();
+      return;
+    }
+
+    if (!this.occ) {
+      t.montre(this.peut(0) && !this.frais && !joueur.chem ? this.vise() : null);
+    }
+
+    this.mains ||= (dt) => {
+      const B = this.B;
+      if (!B.sert) {
+        const angle = joueur.cap;
+        const fx = -sin(angle);
+        const fz = -cos(angle);
+        const px = joueur.x + fx * 0.85;
+        const pz = joueur.z + fz * 0.85;
+        const g = GND + t.haut(px, pz);
+        const k = joueur.mu;
+        const y = max(g + 0.1, joueur.y + 0.08) + 0.22 * k;
+        const w = B.pret ? 1 - Math.exp(-14 * dt) : 1;
+        B.met(
+          lerp(B.x, px - fx * (0.05 + 0.12 * k), w),
+          lerp(B.y, y, w),
+          lerp(B.z, pz - fz * (0.05 + 0.12 * k), w),
+          angle + BIAIS,
+          damp(B.rx, -0.52 - 0.2 * k, 10, dt),
+          damp(B.ro, 0, 10, dt),
+        );
+        B.l = damp(B.l, 0.25 * k, 8, dt);
+        B.k = 0;
+      }
+
+      return B.pose();
+    };
+
+    if (!recit.mainsScene) {
+      recit.mainsScene = this.mains;
+    }
   }
+
   conseil1() {
-    const R = this.R, m = R.Ma, A = this.acts, pris = this.porteur(); if (this.main) { const b = this.main.o.type === 'brouette'; return [A[0], b ? 'Videz la brouette sur le tas de terre.' : 'Videz le panier sur le tas de terre.']; }
-    const p = A.find(x => x.j === 1); if (this.peut(1) && !pris && (this.frais || !this.peut(0) || this.pleins >= this.cap)) return [p, (this.frais || this.proche(0))?.type === 'brouette' ? 'La brouette est pleine : poussez-la jusqu’au tas.' : 'Le panier est plein : portez-le au tas de terre.'];
-    if (this.peut(0)) return [this.surPlace ? 1 : A.find(x => x.j === 0), this.t.f[0] ? 'Creusez toute la fosse, entre les traits, jusqu’au gravier.' : 'Bêchez où vous voulez, entre les traits de chaux.']; if (this.peut(1)) return [p, 'Portez les derniers paniers au tas de terre.']; return null;
+    const recit = this.recit;
+    const joueur = recit.joueur;
+    const acts = this.acts;
+    const pris = this.porteur();
+    if (this.main) {
+      const b = this.main.o.type === 'brouette';
+      return [
+        acts[0],
+        b ? 'Videz la brouette sur le tas de terre.' : 'Videz le panier sur le tas de terre.',
+      ];
+    }
+
+    const trouve = acts.find((x) => x.j === 1);
+    if (this.peut(1) && !pris && (this.frais || !this.peut(0) || this.pleins >= this.cap)) {
+      return [
+        trouve,
+        (this.frais || this.proche(0))?.type === 'brouette'
+          ? 'La brouette est pleine : poussez-la jusqu’au tas.'
+          : 'Le panier est plein : portez-le au tas de terre.',
+      ];
+    }
+
+    if (this.peut(0)) {
+      return [
+        this.surPlace ? 1 : acts.find((x) => x.j === 0),
+        this.t.f[0]
+          ? 'Creusez toute la fosse, entre les traits, jusqu’au gravier.'
+          : 'Bêchez où vous voulez, entre les traits de chaux.',
+      ];
+    }
+
+    if (this.peut(1)) {
+      return [trouve, 'Portez les derniers paniers au tas de terre.'];
+    }
+
+    return null;
   }
 
   // ── Ceux qu'on engage ──────────────────────────────────────────────────────
-  async vie(q) { if (q.a.j) return this.porte(q); return this.creuse(q); }
+  async vie(q) {
+    if (q.a.j) {
+      return this.porte(q);
+    }
+
+    return this.creuse(q);
+  }
+
   /** Une place d'où creuser ce bloc : de plain-pied, à un bon mètre. */
-  poste(A, c) { const m = this.R.Ma, t = this.R.terre, h0 = t.haut(c[0], c[1]); let b = null, bs = 1e9; for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * PI, x = c[0] + sin(a) * .98, z = c[1] + cos(a) * .98, y = GND + t.pied(x, z); if (abs(y - GND - h0) > .42 || !m.libre(x, z, y)) continue; const s = hypot(x - A.x, z - A.z) + (hypot(x - m.x, z - m.z) < .8 ? 4 : 0) + this.eq.reduce((s, q) => s + (q.A !== A && hypot(x - q.A.x, z - q.A.z) < .9 ? 4 : 0), 0) + (auBord(x, z) < 0 ? 0 : .3); if (s < bs) { bs = s; b = [x, z]; } } return b; }
-  /** Un terrassier : il creuse le lit d'en haut avant de descendre, quelques mottes à chaque pelletée, et pose ses paniers pleins derrière lui. */
+  poste(point, c) {
+    const joueur = this.recit.joueur;
+    const t = this.recit.terre;
+    const h0 = t.haut(c[0], c[1]);
+    let b = null;
+    let bs = 1e9;
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * 2 * PI;
+      const x = c[0] + sin(angle) * 0.98;
+      const z = c[1] + cos(angle) * 0.98;
+      const y = GND + t.pied(x, z);
+      if (abs(y - GND - h0) > 0.42 || !joueur.libre(x, z, y)) {
+        continue;
+      }
+
+      const s =
+        hypot(x - point.x, z - point.z) +
+        (hypot(x - joueur.x, z - joueur.z) < 0.8 ? 4 : 0) +
+        this.eq.reduce(
+          (total, valeur) =>
+            total + (valeur.A !== point && hypot(x - valeur.A.x, z - valeur.A.z) < 0.9 ? 4 : 0),
+          0,
+        ) +
+        (auBord(x, z) < 0 ? 0 : 0.3);
+      if (s < bs) {
+        bs = s;
+        b = [x, z];
+      }
+    }
+
+    return b;
+  }
+
+  /**
+   * Un terrassier : il creuse le lit d'en haut avant de descendre, quelques mottes à chaque
+   * pelletée, et pose ses paniers pleins derrière lui.
+   */
   async creuse(q) {
-    const R = this.R, A = q.A, t = R.terre, fin = () => this.fini || R.travail !== this || t.mort || R.P[q.a.id] !== A; let n = 0, pan = null; const range = () => { if (!pan) return; const o = n && this.pose1(new Plein(R.M, 'panier', n), pan.x, pan.z, pan.a); if (o) o.y = pan.y; pan.ote(); pan = null; n = 0; };
+    const recit = this.recit;
+    const acteur = q.A;
+    const t = recit.terre;
+    const fin = () =>
+      this.fini || recit.travail !== this || t.mort || recit.personnages[q.a.id] !== acteur;
+    let n = 0;
+    let pan = null;
+    const range = () => {
+      if (!pan) {
+        return;
+      }
+
+      const o = n && this.pose1(new Plein(recit.monde, 'panier', n), pan.x, pan.z, pan.a);
+      if (o) {
+        o.y = pan.y;
+      }
+
+      pan.ote();
+      pan = null;
+      n = 0;
+    };
+
     try {
       while (!fin()) {
-        const m = R.Ma, sauf = [[m.x, m.z, .75], ...(this.pan ? [[this.pan.x, this.pan.z, .5]] : []), ...(pan ? [[pan.x, pan.z, .4]] : []), ...this.eq.filter(o => o !== q && o.c).map(o => [o.c[0], o.c[1], .8]), ...this.st[0].map(o => [o.x, o.z, .42])], ch = { sauf, prix: (c, i) => t.lit(i) * 5 + t.serre(i) * .30 + max(0, 1.1 - hypot(c[0] - A.x, c[1] - A.z)) * .6 }; let b = this.t.f[0] < this.N ? t.bloc(A.x, A.z, ch) : -1;
-        if (b < 0 && this.t.f[0] < this.N && this.t.f[0] > this.N - 56) b = t.bloc(A.x, A.z); if (b < 0 || this.pleins > 240) { q.c = null; if (n && t.bloc(TX, TZ) < 0) range(); if (this.t.f[0] >= this.N) { range(); if (hypot(A.x - 41, A.z - 5.6) > 2 && !A.route) await A.va(40.6, 5.6, { a: [45, 0] }); } A.allure = 1; A.fait('repos'); await R.attend(.6); continue; }
-        const c = q.c = t.centre(b); const d = hypot(c[0] - A.x, c[1] - A.z); if (d < .72 || d > 1.22 || abs(t.pied(A.x, A.z) - t.haut(c[0], c[1])) > .5) { const p = this.poste(A, c); if (!p) { q.c = null; await R.attend(.5); continue; } if (pan && hypot(p[0] - pan.x, p[1] - pan.z) > 2.2) range(); await A.va(p[0], p[1], { a: c }); if (fin()) return; if (!t.libre(b)) continue; }
-        A.tourne(c); A.allure = AIDE.vite; if (A.p.clip !== 'pelle') { A.fait('pelle', 'SHOVEL'); await R.attend(.25); } if (!pan) { const a = atan2(c[0] - A.x, c[1] - A.z), w = [[.85, 1.05], [.85, -1.05], [.95, 1.7], [.95, -1.7]].map(([r, u]) => [A.x + sin(a + u) * r, A.z + cos(a + u) * r]).sort((u, v) => abs(t.pied(...u) - t.pied(A.x, A.z)) - abs(t.pied(...v) - t.pied(A.x, A.z)))[0]; pan = new Panier(R, 'panier', n / AIDE.panier).pose(w[0], GND + t.haut(...w), w[1], a); }
+        const joueur = recit.joueur;
+        const sauf = [
+          [joueur.x, joueur.z, 0.75],
+          ...(this.pan ? [[this.pan.x, this.pan.z, 0.5]] : []),
+          ...(pan ? [[pan.x, pan.z, 0.4]] : []),
+          ...this.eq
+            .filter((element) => element !== q && element.c)
+            .map((element) => [element.c[0], element.c[1], 0.8]),
+          ...this.st[0].map((point) => [point.x, point.z, 0.42]),
+        ];
+        const ch = {
+          sauf,
+          prix: (c, i) =>
+            t.lit(i) * 5 +
+            t.serre(i) * 0.3 +
+            max(0, 1.1 - hypot(c[0] - acteur.x, c[1] - acteur.z)) * 0.6,
+        };
+        let b = this.t.f[0] < this.N ? t.bloc(acteur.x, acteur.z, ch) : -1;
+        if (b < 0 && this.t.f[0] < this.N && this.t.f[0] > this.N - 56) {
+          b = t.bloc(acteur.x, acteur.z);
+        }
+
+        if (b < 0 || this.pleins > 240) {
+          q.c = null;
+          if (n && t.bloc(TX, TZ) < 0) {
+            range();
+          }
+
+          if (this.t.f[0] >= this.N) {
+            range();
+            if (hypot(acteur.x - 41, acteur.z - 5.6) > 2 && !acteur.route) {
+              await acteur.va(40.6, 5.6, { a: [45, 0] });
+            }
+          }
+
+          acteur.allure = 1;
+          acteur.fait('repos');
+          await recit.attend(0.6);
+          continue;
+        }
+
+        const c = (q.c = t.centre(b));
+        const distance = hypot(c[0] - acteur.x, c[1] - acteur.z);
+        if (
+          distance < 0.72 ||
+          distance > 1.22 ||
+          abs(t.pied(acteur.x, acteur.z) - t.haut(c[0], c[1])) > 0.5
+        ) {
+          const p = this.poste(acteur, c);
+          if (!p) {
+            q.c = null;
+            await recit.attend(0.5);
+            continue;
+          }
+
+          if (pan && hypot(p[0] - pan.x, p[1] - pan.z) > 2.2) {
+            range();
+          }
+
+          await acteur.va(p[0], p[1], { a: c });
+          if (fin()) {
+            return;
+          }
+
+          if (!t.libre(b)) {
+            continue;
+          }
+        }
+
+        acteur.tourne(c);
+        acteur.allure = AIDE.vite;
+        if (acteur.p.clip !== 'pelle') {
+          acteur.fait('pelle', 'SHOVEL');
+          await recit.attend(0.25);
+        }
+
+        if (!pan) {
+          const angle = atan2(c[0] - acteur.x, c[1] - acteur.z);
+          const w = [[0.85, 1.05], [0.85, -1.05], [0.95, 1.7], [0.95, -1.7]]
+            .map(([rayon, u]) => [
+              acteur.x + sin(angle + u) * rayon, acteur.z + cos(angle + u) * rayon,
+            ])
+            .sort(
+              (u, v) =>
+                abs(t.pied(...u) - t.pied(acteur.x, acteur.z)) -
+                abs(t.pied(...v) - t.pied(acteur.x, acteur.z)),
+            )[0];
+          pan = new Panier(recit, 'panier', n / AIDE.panier).pose(
+            w[0],
+            GND + t.haut(...w),
+            w[1],
+            angle,
+          );
+        }
+
         // la pelle plonge, la motte part, la terre vole dans le panier
-        const u = () => A.p.clip === 'pelle' && A.p.c1 === 'pelle' ? A.p.t1 : 0, pres = () => hypot(R.Ma.x - A.x, R.Ma.z - A.z) < 14; await R.quand(() => fin() || u() < .17); await R.quand(() => fin() || u() >= .17); if (fin()) return; if (!t.libre(b)) continue; const L = t.groupe(b, min(AIDE.coup, AIDE.panier - n), A.x, A.z, sauf); this.d[0] += L.length; const op = t.enleve(L, atan2(A.x - c[0], A.z - c[1])); if (pres()) R.J.son('enfonce', [A.x, A.y, A.z]);
-        await R.quand(() => { const k = u(); op.va(clamp((k - .17) / .30)); return fin() || k > .60 || k < .17; }); op.fini(); this.F.l = t.texte; if (fin()) return; if (!pan) continue; for (let i = 0; i < 9; i++) t.jette(pan.x + (random() - .5) * .3, pan.haut + .42 + random() * .15, pan.z + (random() - .5) * .3, (random() - .5) * .3, -.3, (random() - .5) * .3, .010 + random() * .018, { x: pan.x, z: pan.z, r: .22, y: pan.haut }); pan.pose(pan.x, GND + t.haut(pan.x, pan.z), pan.z); pan.niveau((n += L.length) / AIDE.panier); this.acheve(0, 0, L.length); if (n >= AIDE.panier) range();
+        const u = () => (acteur.p.clip === 'pelle' && acteur.p.c1 === 'pelle' ? acteur.p.t1 : 0);
+        const pres = () => hypot(recit.joueur.x - acteur.x, recit.joueur.z - acteur.z) < 14;
+        await recit.quand(() => fin() || u() < 0.17);
+        await recit.quand(() => fin() || u() >= 0.17);
+        if (fin()) {
+          return;
+        }
+
+        if (!t.libre(b)) {
+          continue;
+        }
+
+        const L = t.groupe(b, min(AIDE.coup, AIDE.panier - n), acteur.x, acteur.z, sauf);
+        this.d[0] += L.length;
+        const op = t.enleve(L, atan2(acteur.x - c[0], acteur.z - c[1]));
+        if (pres()) {
+          recit.jeu.son('enfonce', [acteur.x, acteur.y, acteur.z]);
+        }
+
+        await recit.quand(() => {
+          const k = u();
+          op.va(clamp((k - 0.17) / 0.3));
+          return fin() || k > 0.6 || k < 0.17;
+        });
+        op.fini();
+        this.F.l = t.texte;
+        if (fin()) {
+          return;
+        }
+
+        if (!pan) {
+          continue;
+        }
+
+        for (let i = 0; i < 9; i++) {
+          t.jette(
+            pan.x + (random() - 0.5) * 0.3,
+            pan.haut + 0.42 + random() * 0.15,
+            pan.z + (random() - 0.5) * 0.3,
+            (random() - 0.5) * 0.3,
+            -0.3,
+            (random() - 0.5) * 0.3,
+            0.01 + random() * 0.018,
+            { x: pan.x, z: pan.z, r: 0.22, y: pan.haut },
+          );
+        }
+
+        pan.pose(pan.x, GND + t.haut(pan.x, pan.z), pan.z);
+        pan.niveau((n += L.length) / AIDE.panier);
+        this.acheve(0, 0, L.length);
+        if (n >= AIDE.panier) {
+          range();
+        }
       }
-    } catch (x) { if (!x?.fin) throw x; }
+    } catch (x) {
+      if (!x?.fin) {
+        throw x;
+      }
+    }
   }
+
   /** Quelqu'un qui porte : le panier plein le plus proche, jusqu'au tas, et retour. */
   async porte(q) {
-    const R = this.R, A = q.A, t = R.terre, fin = () => this.fini || R.travail !== this || t.mort || R.P[q.a.id] !== A;
+    const recit = this.recit;
+    const acteur = q.A;
+    const t = recit.terre;
+    const fin = () =>
+      this.fini || recit.travail !== this || t.mort || recit.personnages[q.a.id] !== acteur;
     try {
       while (!fin()) {
-        if (!this.st[0].length) { const [x, z] = [TX - 2.6, TZ - 2.9]; if (hypot(A.x - x, A.z - z) > 1.5) await A.va(x, z, { a: [45, 0], vite: 1 }); A.fait('repos'); await R.quand(() => fin() || this.st[0].length > 0); await R.attend(.3); continue; }
-        const it = this.sors(0, A.x, A.z); this.d[1] += it.q; if (it === this.neuf) this.neuf = null; const b = R.Ma.abord(it.x, it.z, .55, 2.4) || [it.x, it.z]; await A.va(b[0], b[1], { a: [it.x, it.z], vite: 1 }); if (fin()) return; const roue = it.type === 'brouette', [x, z] = t.flanc(A.x, A.z), a = atan2(x - TX, z - TZ), D = roue ? 1.9 : .85, P = R.Ma.abord(x + sin(a) * D, z + cos(a) * D) || [x, z], va = A.va(P[0], P[1], { a: [TX, TZ], porte: roue ? 'BROUETTE' : 'BEAM' }); hold(A.p, 0);
-        const suit = R.chaque(() => { const s = sin(A.p.a), c = cos(A.p.a); if (roue) it.pose(A.x + s * 1.5, A.y, A.z + c * 1.5, A.p.a - PI / 2, 0, 0); else it.pose(A.x + s * .38, A.y + .80 * A.p.s, A.z + c * .38, A.p.a); }); await va; suit(); if (fin()) return;
-        await this.renverse(A, it); if (fin()) return; this.F.v += it.q; this.acheve(1, 0, it.q);
+        if (!this.st[0].length) {
+          const [x, z] = [TX - 2.6, TZ - 2.9];
+          if (hypot(acteur.x - x, acteur.z - z) > 1.5) {
+            await acteur.va(x, z, { a: [45, 0], vite: 1 });
+          }
+
+          acteur.fait('repos');
+          await recit.quand(() => fin() || this.st[0].length > 0);
+          await recit.attend(0.3);
+          continue;
+        }
+
+        const it = this.sors(0, acteur.x, acteur.z);
+        this.d[1] += it.q;
+        if (it === this.neuf) {
+          this.neuf = null;
+        }
+
+        const b = recit.joueur.abord(it.x, it.z, 0.55, 2.4) || [it.x, it.z];
+        await acteur.va(b[0], b[1], { a: [it.x, it.z], vite: 1 });
+        if (fin()) {
+          return;
+        }
+
+        const roue = it.type === 'brouette';
+        const [x, z] = t.flanc(acteur.x, acteur.z);
+        const angle = atan2(x - TX, z - TZ);
+        const D = roue ? 1.9 : 0.85;
+        const P = recit.joueur.abord(x + sin(angle) * D, z + cos(angle) * D) || [x, z];
+        const va = acteur.va(P[0], P[1], { a: [TX, TZ], porte: roue ? 'BROUETTE' : 'BEAM' });
+        hold(acteur.p, 0);
+        const suit = recit.chaque(() => {
+          const sinus = sin(acteur.p.a);
+          const cosinus = cos(acteur.p.a);
+          if (roue) {
+            it.pose(
+              acteur.x + sinus * 1.5,
+              acteur.y,
+              acteur.z + cosinus * 1.5,
+              acteur.p.a - PI / 2,
+              0,
+              0,
+            );
+          } else {
+            it.pose(
+              acteur.x + sinus * 0.38,
+              acteur.y + 0.8 * acteur.p.s,
+              acteur.z + cosinus * 0.38,
+              acteur.p.a,
+            );
+          }
+        });
+        await va;
+        suit();
+        if (fin()) {
+          return;
+        }
+
+        await this.renverse(acteur, it);
+        if (fin()) {
+          return;
+        }
+
+        this.F.v += it.q;
+        this.acheve(1, 0, it.q);
       }
-    } catch (x) { if (!x?.fin) throw x; }
+    } catch (x) {
+      if (!x?.fin) {
+        throw x;
+      }
+    }
   }
-  async renverse(A, it) {
-    const R = this.R, t = R.terre, roue = it.type === 'brouette', gr = it.type === 'panier1' ? 1.32 : 1, n = it.q, type = it.type; R.jette(it); const pan = new Panier(R, type, 1), [hx, hz] = t.flanc(A.x, A.z), a = atan2(TX - A.x, TZ - A.z), s = sin(a), c = cos(a), op = t.verse(hx, hz, n); let nb = 0; A.tourne(a); if (!roue) A.fait('pose');
-    const mets = b => { const q = A.p.a, S = sin(q), C = cos(q); if (roue) pan.oriente(A.x + S * (1.5 + .1 * b), A.y + .30 * b, A.z + C * (1.5 + .1 * b), quat(0, q - PI / 2, -.42 * b), b); else pan.oriente(A.x + S * .44, A.y + .74 * A.p.s, A.z + C * .44, quat(2.15 * b, q, 0)); }; mets(0); await R.anime(.25, k => mets(.4 * k)); if (hypot(R.Ma.x - A.x, R.Ma.z - A.z) < 14) R.J.son('versee', [A.x, A.y, A.z]);
-    await R.anime(.60, u => { const b = .4 + .6 * u, v = clamp(u * 1.15 - .1); pan.e = 1 - v; mets(b); op.va(v); const e = roue ? [A.x + s * 2.3, A.y + .8, A.z + c * 2.3] : [lerp(A.x, hx, .75), A.y + .74 * gr, lerp(A.z, hz, .75)]; for (const m = v * 34; nb < m; nb++) t.jette(e[0] + (random() - .5) * .22, e[1], e[2] + (random() - .5) * .22, s * .5, -.4, c * .5, .009 + .024 * random() ** 2); }, false); op.fini(); pan.ote();
+
+  async renverse(acteur, it) {
+    const recit = this.recit;
+    const t = recit.terre;
+    const roue = it.type === 'brouette';
+    const gr = it.type === 'panier1' ? 1.32 : 1;
+    const n = it.q;
+    const type = it.type;
+    recit.jette(it);
+    const pan = new Panier(recit, type, 1);
+    const [hx, hz] = t.flanc(acteur.x, acteur.z);
+    const angle = atan2(TX - acteur.x, TZ - acteur.z);
+    const sinus = sin(angle);
+    const cosinus = cos(angle);
+    const op = t.verse(hx, hz, n);
+    let avancee = 0;
+    acteur.tourne(angle);
+    if (!roue) {
+      acteur.fait('pose');
+    }
+
+    const mets = (b) => {
+      const q = acteur.p.a;
+      const S = sin(q);
+      const C = cos(q);
+      if (roue) {
+        pan.oriente(
+          acteur.x + S * (1.5 + 0.1 * b),
+          acteur.y + 0.3 * b,
+          acteur.z + C * (1.5 + 0.1 * b),
+          quat(0, q - PI / 2, -0.42 * b),
+          b,
+        );
+      } else {
+        pan.oriente(
+          acteur.x + S * 0.44,
+          acteur.y + 0.74 * acteur.p.s,
+          acteur.z + C * 0.44,
+          quat(2.15 * b, q, 0),
+        );
+      }
+    };
+
+    mets(0);
+    await recit.anime(0.25, (avancee2) => mets(0.4 * avancee2));
+    if (hypot(recit.joueur.x - acteur.x, recit.joueur.z - acteur.z) < 14) {
+      recit.jeu.son('versee', [acteur.x, acteur.y, acteur.z]);
+    }
+
+    await recit.anime(
+      0.6,
+      (u) => {
+        const b = 0.4 + 0.6 * u;
+        const v = clamp(u * 1.15 - 0.1);
+        pan.e = 1 - v;
+        mets(b);
+        op.va(v);
+        const e = roue
+          ? [acteur.x + sinus * 2.3, acteur.y + 0.8, acteur.z + cosinus * 2.3]
+          : [lerp(acteur.x, hx, 0.75), acteur.y + 0.74 * gr, lerp(acteur.z, hz, 0.75)];
+        for (const m = v * 34; avancee < m; avancee++) {
+          t.jette(
+            e[0] + (random() - 0.5) * 0.22,
+            e[1],
+            e[2] + (random() - 0.5) * 0.22,
+            sinus * 0.5,
+            -0.4,
+            cosinus * 0.5,
+            0.009 + 0.024 * random() ** 2,
+          );
+        }
+      },
+      false,
+    );
+    op.fini();
+    pan.ote();
   }
 }

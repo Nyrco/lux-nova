@@ -130,7 +130,7 @@ Pourquoi pas le panorama entier : une seule heure, un seul temps, et plus de 60 
 
 ## Technique
 `js/recit/etat.js` état du chantier lu par `Monde.chantier` ; `marche.js` marche, collisions, chemins, corps du joueur ; `acteurs.js` personnages ;
-`objets.js` choses à porter ; `moteur.js` scènes (fonctions asynchrones, reprise au début de la scène) ; `gestes.js` gestes à la première personne ; `chap*.js` textes et scènes.
+`objets.js` choses à porter ; `moteur.js` scènes (fonctions asynchrones, reprise au début de la scène) ; `gestes.js` gestes à la première personne ; `ch/ch*.js` textes et scènes.
 `js/ui/parchemin.js` interface. Zones de l'édifice bâties à la demande, au changement de chapitre. Téléphone : moins de 150 Mo de mémoire graphique.
 Sauvegarde à part (`luxnova.recit`), à chaque début de scène. Les anciennes parties restent intactes mais ne se reprennent pas ici.
 Chargement (`js/core/reseau.js`) : chaque fichier est redemandé s'il manque ou s'il se tait ; quand le réseau est tombé, le jeu le dit, attend son retour et propose « Réessayer ». Sans une matière, sans les polices ou sans les nuages photographiés, il s'ouvre quand même.

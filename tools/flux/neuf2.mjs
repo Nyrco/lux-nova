@@ -1,6 +1,0 @@
-export default async ({ p, ev, dors, joue, snap, stop, bouton, T }) => {
-  const et = async () => T(await ev('jeu.etat+" b"+jeu.bloque+" t="+jeu.S.s.t.toFixed(2)+" "+document.body.className+" accueil="+!document.getElementById("accueil").hidden')); await stop(true);
-  await ev(`void jeu.commencer({nom:'Saint-Étienne',ville:'Aubeval',mode:'compagnon',par:{...jeu.M.par},mark:[[[.5,.16],[.5,.84]],[[.24,.42],[.76,.42]]],maitre:{nom:'Hugues de Noyon',age:38,trait:'geometre'}})`); await joue(3); await snap('defait', 2); await et(); await joue(4); await p.addStyleTag({ content: '.prologue p{opacity:1!important;animation:none!important}' }); await snap('prologue', 2);
-  await ev(`[...document.querySelectorAll('#accueil button')].pop().click()`); await dors(1200); await joue(5); await snap('axe', 5, .25); await joue(5.5); await snap('axe2', 6, .25); await joue(1.5); await snap('axe3', 5, .25); await et();
-  for (let i = 0; i < 9 && (await ev('jeu.etat')) !== 'jeu'; i++) { await ev(`[...document.querySelectorAll('#scene button')].pop()?.click()`); await joue(1.5); await dors(700); } await dors(700); await joue(1.5); await snap('jeu', 4, .2); await et(); T(await ev('JSON.stringify(jeu.S.s.flags)+" "+jeu.P.nom+" "+jeu.co?.txt'));
-};

@@ -1,164 +1,1469 @@
-// Gestes des bâtisseurs : cinématique inverse et cycles animés, calculés une fois puis rangés dans une texture d'os.
+// Gestes des bâtisseurs : cinématique inverse et cycles animés, calculés une fois puis rangés dans
+// une texture d'os.
 // Repère du personnage : +z devant lui, +x à sa gauche, sol à y=0.
-const { sin, cos, PI, abs, max, min, floor, hypot, sqrt } = Math; const TAU = PI * 2;
-const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => hypot(a[0], a[1], a[2]), nrm = a => { const l = len(a) || 1e-9; return [a[0] / l, a[1] / l, a[2] / l]; }, mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-// matrices 3×3 en colonnes
-const mm = (A, B) => { const o = new Array(9); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o[c * 3 + r] = A[r] * B[c * 3] + A[3 + r] * B[c * 3 + 1] + A[6 + r] * B[c * 3 + 2]; return o; }, mv = (A, v) => [A[0] * v[0] + A[3] * v[1] + A[6] * v[2], A[1] * v[0] + A[4] * v[1] + A[7] * v[2], A[2] * v[0] + A[5] * v[1] + A[8] * v[2]], tr = A => [A[0], A[3], A[6], A[1], A[4], A[7], A[2], A[5], A[8]];
-const rx = a => { const c = cos(a), s = sin(a); return [1, 0, 0, 0, c, s, 0, -s, c]; }, ry = a => { const c = cos(a), s = sin(a); return [c, 0, -s, 0, 1, 0, s, 0, c]; }, rz = a => { const c = cos(a), s = sin(a); return [c, s, 0, -s, c, 0, 0, 0, 1]; };
-/** tangage (penché en avant), lacet (tourné à gauche), roulis. */
-const eu = e => e ? mm(ry(e[1] || 0), mm(rx(e[0] || 0), rz(e[2] || 0))) : [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const fr = (d, n) => { const q = nrm(sub(n, mul(d, dot(n, d)))), r = cross(d, q); return [...d, ...q, ...r]; };
+const { sin, cos, PI, abs, max, min, floor, hypot, sqrt } = Math;
+const TAU = PI * 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
+const smooth = (a, b, x) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
 
-export const J = { pelvis: [0, .94, 0], spine: [0, 1.08, -.005], neck: [0, 1.465, -.015], sh: [.170, 1.378, -.012], el: [.2675, 1.110, -.018], wr: [.363, .874, .012], hd: [.396, .788, .024], hip: [.092, .905, 0], kn: [.102, .495, .012], an: [.108, .085, -.018], grip: [.3845, .780, .0246], toe: [.118, .03, .13] };
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0],
+];
+const len = (a) => hypot(a[0], a[1], a[2]);
+const nrm = (a) => {
+  const l = len(a) || 1e-9;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+
+const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+// matrices 3×3 en colonnes
+const mm = (A, B) => {
+  const liste = new Array(9);
+  for (let c = 0; c < 3; c++) {
+    for (let r = 0; r < 3; r++) {
+      liste[c * 3 + r] = A[r] * B[c * 3] + A[3 + r] * B[c * 3 + 1] + A[6 + r] * B[c * 3 + 2];
+    }
+  }
+
+  return liste;
+};
+
+const mv = (A, v) => [
+  A[0] * v[0] + A[3] * v[1] + A[6] * v[2], A[1] * v[0] + A[4] * v[1] + A[7] * v[2],
+  A[2] * v[0] + A[5] * v[1] + A[8] * v[2],
+];
+const tr = (A) => [A[0], A[3], A[6], A[1], A[4], A[7], A[2], A[5], A[8]];
+const rx = (angle) => {
+  const cosinus = cos(angle);
+  const sinus = sin(angle);
+  return [1, 0, 0, 0, cosinus, sinus, 0, -sinus, cosinus];
+};
+
+const ry = (angle) => {
+  const cosinus = cos(angle);
+  const sinus = sin(angle);
+  return [cosinus, 0, -sinus, 0, 1, 0, sinus, 0, cosinus];
+};
+
+const rz = (angle) => {
+  const cosinus = cos(angle);
+  const sinus = sin(angle);
+  return [cosinus, sinus, 0, -sinus, cosinus, 0, 0, 0, 1];
+};
+
+/** tangage (penché en avant), lacet (tourné à gauche), roulis. */
+const eu = (e) =>
+  e ? mm(ry(e[1] || 0), mm(rx(e[0] || 0), rz(e[2] || 0))) : [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const fr = (d, n) => {
+  const q = nrm(sub(n, mul(d, dot(n, d))));
+  const normale = cross(d, q);
+  return [...d, ...q, ...normale];
+};
+
+export const J = {
+  pelvis: [0, 0.94, 0],
+  spine: [0, 1.08, -0.005],
+  neck: [0, 1.465, -0.015],
+  sh: [0.17, 1.378, -0.012],
+  el: [0.2675, 1.11, -0.018],
+  wr: [0.363, 0.874, 0.012],
+  hd: [0.396, 0.788, 0.024],
+  hip: [0.092, 0.905, 0],
+  kn: [0.102, 0.495, 0.012],
+  an: [0.108, 0.085, -0.018],
+  grip: [0.3845, 0.78, 0.0246],
+  toe: [0.118, 0.03, 0.13],
+};
 const side = (p, s) => [p[0] * s, p[1], p[2]];
+
 /** Membre à deux os : position du coude ou du genou pour atteindre t. */
-function ik(a, t, L1, L2, pole) { let d = sub(t, a), D = len(d); const m = (L1 + L2) * .998, lo = abs(L1 - L2) * 1.05 + .02; const u = nrm(d); D = clamp(D, lo, m); const x = (L1 * L1 - L2 * L2 + D * D) / (2 * D), h = sqrt(max(0, L1 * L1 - x * x)); let b = sub(pole, mul(u, dot(pole, u))); b = len(b) < 1e-4 ? [0, 0, 1] : nrm(b); return { mid: add(a, add(mul(u, x), mul(b, h))), end: add(a, mul(u, D)), n: nrm(cross(u, b)) }; }
-const LA1 = len(sub(J.el, J.sh)), LA2 = len(sub(J.wr, J.el)), LL1 = len(sub(J.kn, J.hip)), LL2 = len(sub(J.an, J.kn));
+function ik(a, t, L1, L2, pole) {
+  let d = sub(t, a);
+  let D = len(d);
+  const m = (L1 + L2) * 0.998;
+  const lo = abs(L1 - L2) * 1.05 + 0.02;
+  const u = nrm(d);
+  D = clamp(D, lo, m);
+  const x = (L1 * L1 - L2 * L2 + D * D) / (2 * D);
+  const racine = sqrt(max(0, L1 * L1 - x * x));
+  let b = sub(pole, mul(u, dot(pole, u)));
+  b = len(b) < 1e-4 ? [0, 0, 1] : nrm(b);
+  return {
+    mid: add(a, add(mul(u, x), mul(b, racine))),
+    end: add(a, mul(u, D)),
+    n: nrm(cross(u, b)),
+  };
+}
+
+const LA1 = len(sub(J.el, J.sh));
+const LA2 = len(sub(J.wr, J.el));
+const LL1 = len(sub(J.kn, J.hip));
+const LL2 = len(sub(J.an, J.kn));
 /** Place de l'épaule (s : 1 gauche, -1 droite) d'un corps dans la pose o, avancée de d. */
-export const epaule = (o, s, d = [0, 0, 0]) => { const Rp = eu(o.pr), sp = add(o.p || J.pelvis, mv(Rp, sub(J.spine, J.pelvis))); return add(sp, mv(mm(Rp, eu(o.s)), sub(add(side(J.sh, s), d), J.spine))); };
+export const epaule = (o, s, d = [0, 0, 0]) => {
+  const Rp = eu(o.pr);
+  const sp = add(o.p || J.pelvis, mv(Rp, sub(J.spine, J.pelvis)));
+  return add(sp, mv(mm(Rp, eu(o.s)), sub(add(side(J.sh, s), d), J.spine)));
+};
+
 /** Longueur du bras, de l'épaule au poignet. */
 export const BRAS = LA1 + LA2;
-/** Où doit être le poignet pour que la main (s : 1 gauche, -1 droite) serre g, le manche allant vers ax et l'avant-bras venant à l'opposé de dn. */
-export const poignet = (g, ax, dn, s) => { const a = nrm(ax), y = mul(nrm(sub(dn, mul(a, dot(dn, a)))), -1); return sub(g, mv([...cross(y, a), ...y, ...a], sub(side(J.grip, s), side(J.wr, s)))); };
-const restN = (a, m, e, pole) => nrm(cross(nrm(sub(e, a)), nrm(sub(pole, mul(nrm(sub(e, a)), dot(pole, nrm(sub(e, a))))))));
+/**
+ * Où doit être le poignet pour que la main (s : 1 gauche, -1 droite) serre g, le manche allant vers
+ * ax et l'avant-bras venant à l'opposé de dn.
+ */
+export const poignet = (g, ax, dn, s) => {
+  const a = nrm(ax);
+  const y = mul(nrm(sub(dn, mul(a, dot(dn, a)))), -1);
+  return sub(g, mv([...cross(y, a), ...y, ...a], sub(side(J.grip, s), side(J.wr, s))));
+};
+
+const restN = (a, m, e, pole) =>
+  nrm(cross(nrm(sub(e, a)), nrm(sub(pole, mul(nrm(sub(e, a)), dot(pole, nrm(sub(e, a))))))));
 
 /** Résout une pose et écrit les 15 matrices (3 lignes × 4) dans out. */
 export function solve(o, out, off = 0) {
-  const put = (b, R, pos, rest) => { const t = sub(pos, mv(R, rest)), k = off + b * 12; for (let r = 0; r < 3; r++) { out[k + r * 4] = R[r]; out[k + r * 4 + 1] = R[3 + r]; out[k + r * 4 + 2] = R[6 + r]; out[k + r * 4 + 3] = t[r]; } };
-  const Rp = eu(o.pr), pp = o.p || J.pelvis; put(0, Rp, pp, J.pelvis); const sp = add(pp, mv(Rp, sub(J.spine, J.pelvis))), Rc = mm(Rp, eu(o.s)); put(1, Rc, sp, J.spine); const nk = add(sp, mv(Rc, sub(J.neck, J.spine))), Rh = mm(Rc, eu(o.h)); put(2, Rh, nk, J.neck); const toC = p => add(sp, mv(Rc, sub(p, J.spine)));
+  const put = (b, R, pos, rest) => {
+    const t = sub(pos, mv(R, rest));
+    const k = off + b * 12;
+    for (let r = 0; r < 3; r++) {
+      out[k + r * 4] = R[r];
+      out[k + r * 4 + 1] = R[3 + r];
+      out[k + r * 4 + 2] = R[6 + r];
+      out[k + r * 4 + 3] = t[r];
+    }
+  };
+
+  const Rp = eu(o.pr);
+  const pp = o.p || J.pelvis;
+  put(0, Rp, pp, J.pelvis);
+  const sp = add(pp, mv(Rp, sub(J.spine, J.pelvis)));
+  const Rc = mm(Rp, eu(o.s));
+  put(1, Rc, sp, J.spine);
+  const nk = add(sp, mv(Rc, sub(J.neck, J.spine)));
+  const Rh = mm(Rc, eu(o.h));
+  put(2, Rh, nk, J.neck);
+  const toC = (p) => add(sp, mv(Rc, sub(p, J.spine)));
   for (const [s, a, b0] of [[1, o.hl, 3], [-1, o.hr, 6]]) {
-    const rs = side(J.sh, s), re = side(J.el, s), rw = side(J.wr, s), rg = side(J.grip, s), rn = restN(rs, re, rw, [0, 0, -1]); const S = a.S || toC(add(rs, a.sh || [0, 0, 0])); let mid, end, n, Rhand = null;
-    if (a.sw !== undefined) { const Ru = mm(Rc, mm(rz(s * (a.ab || .1)), mm(ry(s * (a.tw || 0)), rx(-a.sw)))); const u = mv(Ru, [0, -1, 0]), f = mv(mm(Ru, rx(-(a.fx || .2))), [0, -1, 0]); mid = add(S, mul(u, LA1)); end = add(mid, mul(f, LA2)); n = mv(Ru, [1, 0, 0]); }
-    else { let pole = a.pole || [s * .5, -.55, -.7]; const X = p => a.c ? toC(p) : p; if (a.c) pole = mv(Rc, pole); if (a.w) ({ mid, end, n } = ik(S, X(a.w), LA1, LA2, pole)); else { const g = X(a.g), ax = nrm(a.c ? mv(Rc, a.ax) : a.ax); let dn = a.dn ? (a.c ? mv(Rc, a.dn) : a.dn) : sub(g, S); for (let k = 0; k < 4; k++) { const y = mul(nrm(sub(dn, mul(ax, dot(dn, ax)))), -1), x = cross(y, ax); Rhand = [...x, ...y, ...ax]; const w = sub(g, mv(Rhand, sub(rg, rw))); ({ mid, end, n } = ik(S, w, LA1, LA2, pole)); if (a.dn) break; dn = sub(end, mid); } } }
-    const F = nrm(sub(end, mid)), U = nrm(sub(mid, S)); put(b0, mm(fr(U, n), tr(fr(nrm(sub(re, rs)), rn))), S, rs); const Rf = mm(fr(F, n), tr(fr(nrm(sub(rw, re)), rn))); put(b0 + 1, Rf, mid, re); put(b0 + 2, Rhand || mm(Rf, eu(a.wr)), end, rw);
+    const rs = side(J.sh, s);
+    const re = side(J.el, s);
+    const rw = side(J.wr, s);
+    const rg = side(J.grip, s);
+    const rn = restN(rs, re, rw, [0, 0, -1]);
+    const S = a.S || toC(add(rs, a.sh || [0, 0, 0]));
+    let mid;
+    let end;
+    let n;
+    let Rhand = null;
+    if (a.sw !== undefined) {
+      const Ru = mm(Rc, mm(rz(s * (a.ab || 0.1)), mm(ry(s * (a.tw || 0)), rx(-a.sw))));
+      const u = mv(Ru, [0, -1, 0]);
+      const f = mv(mm(Ru, rx(-(a.fx || 0.2))), [0, -1, 0]);
+      mid = add(S, mul(u, LA1));
+      end = add(mid, mul(f, LA2));
+      n = mv(Ru, [1, 0, 0]);
+    } else {
+      let pole = a.pole || [s * 0.5, -0.55, -0.7];
+      const X = (p) => (a.c ? toC(p) : p);
+      if (a.c) {
+        pole = mv(Rc, pole);
+      }
+
+      if (a.w) {
+        ({ mid, end, n } = ik(S, X(a.w), LA1, LA2, pole));
+      } else {
+        const g = X(a.g);
+        const ax = nrm(a.c ? mv(Rc, a.ax) : a.ax);
+        let dn = a.dn ? (a.c ? mv(Rc, a.dn) : a.dn) : sub(g, S);
+        for (let k = 0; k < 4; k++) {
+          const y = mul(nrm(sub(dn, mul(ax, dot(dn, ax)))), -1);
+          const x = cross(y, ax);
+          Rhand = [...x, ...y, ...ax];
+          const w = sub(g, mv(Rhand, sub(rg, rw)));
+          ({ mid, end, n } = ik(S, w, LA1, LA2, pole));
+          if (a.dn) {
+            break;
+          }
+
+          dn = sub(end, mid);
+        }
+      }
+    }
+
+    const F = nrm(sub(end, mid));
+    const U = nrm(sub(mid, S));
+    put(b0, mm(fr(U, n), tr(fr(nrm(sub(re, rs)), rn))), S, rs);
+    const Rf = mm(fr(F, n), tr(fr(nrm(sub(rw, re)), rn)));
+    put(b0 + 1, Rf, mid, re);
+    put(b0 + 2, Rhand || mm(Rf, eu(a.wr)), end, rw);
   }
-  for (const [s, f, b0] of [[1, o.fl, 9], [-1, o.fr, 12]]) { const rh = side(J.hip, s), rk = side(J.kn, s), ra = side(J.an, s), H = add(pp, mv(Rp, sub(rh, J.pelvis))), t = s * (f.t ?? .18), pole = f.pole || [sin(t + (o.pr?.[1] || 0) * .5) + s * .06, 0, cos(t)], rn = restN(rh, rk, ra, [0, 0, 1]); const q = ik(H, f.p, LL1, LL2, pole); put(b0, mm(fr(nrm(sub(q.mid, H)), q.n), tr(fr(nrm(sub(rk, rh)), rn))), H, rh); put(b0 + 1, mm(fr(nrm(sub(q.end, q.mid)), q.n), tr(fr(nrm(sub(ra, rk)), rn))), q.mid, rk); put(b0 + 2, mm(ry(t), rx(f.a || 0)), q.end, ra); }
+
+  for (const [s, f, b0] of [[1, o.fl, 9], [-1, o.fr, 12]]) {
+    const rh = side(J.hip, s);
+    const rk = side(J.kn, s);
+    const ra = side(J.an, s);
+    const H = add(pp, mv(Rp, sub(rh, J.pelvis)));
+    const t = s * (f.t ?? 0.18);
+    const pole = f.pole || [sin(t + (o.pr?.[1] || 0) * 0.5) + s * 0.06, 0, cos(t)];
+    const rn = restN(rh, rk, ra, [0, 0, 1]);
+    const q = ik(H, f.p, LL1, LL2, pole);
+    put(b0, mm(fr(nrm(sub(q.mid, H)), q.n), tr(fr(nrm(sub(rk, rh)), rn))), H, rh);
+    put(b0 + 1, mm(fr(nrm(sub(q.end, q.mid)), q.n), tr(fr(nrm(sub(ra, rk)), rn))), q.mid, rk);
+    put(b0 + 2, mm(ry(t), rx(f.a || 0)), q.end, ra);
+  }
 }
 
-/** Piste d'animation cyclique : [[instant, valeur, courbe]...] ; courbe i = accéléré (frappe), o = amorti, l = linéaire. */
-const K = (u, P) => { u -= floor(u); let i = P.length - 1; for (let k = 0; k < P.length; k++) if (u >= P[k][0]) i = k; const a = P[i], b = P[(i + 1) % P.length]; if (u < P[0][0]) { i = P.length - 1; } let t0 = a[0], t1 = b[0], x = u; if (t1 <= t0) t1 += 1; if (x < t0) x += 1; let t = clamp((x - t0) / (t1 - t0)); const e = b[2]; t = e === 'i' ? t * t : e === 'o' ? 1 - (1 - t) * (1 - t) : e === 'l' ? t : t * t * (3 - 2 * t); return typeof a[1] === 'number' ? lerp(a[1], b[1], t) : a[1].map((q, k) => lerp(q, b[1][k], t)); };
-const s1 = (u, p = 0) => sin((u + p) * TAU), c1 = (u, p = 0) => cos((u + p) * TAU);
-const FL = (x = .115, z = .03, t = .2) => ({ p: [x, .085, z], t }), FR = (x = .125, z = -.05, t = .25) => ({ p: [-x, .085, z], t });
-const hang = (sw = .03, fx = .28, ab = .10) => ({ sw, fx, ab });
+/**
+ * Piste d'animation cyclique : [[instant, valeur, courbe]...] ; courbe i = accéléré (frappe), o =
+ * amorti, l = linéaire.
+ */
+const K = (u, liste) => {
+  u -= floor(u);
+  let i = liste.length - 1;
+  for (let k = 0; k < liste.length; k++) {
+    if (u >= liste[k][0]) {
+      i = k;
+    }
+  }
 
-/** Le pied incliné de a, la pointe restant où elle est posée : hauteur et avancée de la cheville. */
-const TALON = .085, POINTE = .148, leve = a => [TALON * cos(a) + POINTE * sin(a), POINTE * (1 - cos(a)) + TALON * sin(a)];
+  const a = liste[i];
+  const b = liste[(i + 1) % liste.length];
+  if (u < liste[0][0]) {
+    i = liste.length - 1;
+  }
+
+  let t0 = a[0];
+  let t1 = b[0];
+  let x = u;
+  if (t1 <= t0) {
+    t1 += 1;
+  }
+
+  if (x < t0) {
+    x += 1;
+  }
+
+  let t = clamp((x - t0) / (t1 - t0));
+  const e = b[2];
+  t = e === 'i' ? t * t : e === 'o' ? 1 - (1 - t) * (1 - t) : e === 'l' ? t : t * t * (3 - 2 * t);
+  return typeof a[1] === 'number'
+    ? lerp(a[1], b[1], t)
+    : a[1].map((q, rang) => lerp(q, b[1][rang], t));
+};
+
+const s1 = (u, p = 0) => sin((u + p) * TAU);
+const c1 = (u, p = 0) => cos((u + p) * TAU);
+const FL = (x = 0.115, z = 0.03, t = 0.2) => ({ p: [x, 0.085, z], t });
+const FR = (x = 0.125, z = -0.05, t = 0.25) => ({ p: [-x, 0.085, z], t });
+const hang = (sw = 0.03, fx = 0.28, ab = 0.1) => ({ sw, fx, ab });
+
+/**
+ * Le pied incliné de a, la pointe restant où elle est posée : hauteur et avancée de la cheville.
+ */
+const TALON = 0.085;
+const POINTE = 0.148;
+const leve = (angle) => [
+  TALON * cos(angle) + POINTE * sin(angle), POINTE * (1 - cos(angle)) + TALON * sin(angle),
+];
 /** Jambes de marche : pied au sol sans glissement, déroulé du talon à l'orteil. */
-export function legs(u, { S = 1.2, st = .62, back = .58, lift = .10, w = .088, t = .12, up = 0 } = {}) { const foot = (ph, s) => { ph -= floor(ph); const L = S * st, zf = L * (1 - back), zb = -L * back, k = clamp(S / 1.2, .35, 1.2), [y1, z1] = leve(.72 * k); let z, y, a; if (ph < st) { const q = ph / st, ho = smooth(.6, 1, q), hs = 1 - smooth(0, .16, q); const [yl, zl] = leve(.72 * ho * k); z = lerp(zf, zb, q) + zl; y = yl + .012 * hs * k; a = (.72 * ho - .24 * hs) * k; } else { const q = (ph - st) / (1 - st), e = q * q * (3 - 2 * q); z = lerp(zb + z1, zf, e); y = TALON + (y1 - TALON) * (1 - smooth(0, .7, q)) + lift * sin(PI * min(1, q * 1.05)) + .012 * k * smooth(.8, 1, q); a = lerp(.72, -.24, smooth(0, .8, q)) * k; } return { p: [s * w, y + up, z], a, t }; }; return { fl: foot(u, 1), fr: foot(u + .5, -1) }; }
-function gait(u, o = {}) { const { lean = .05, arms = .42, bob = .017, sway = .020, yaw = .11, S = 1.2 } = o, c = c1(u), k = clamp(S / 1.2, .3, 1.2); const y = .905 - .020 * k + bob * cos((u - .31) * 2 * TAU); return { p: [sway * c1(u, -.31), y - (o.drop || 0), -.01], pr: [lean * .4, -yaw * c * k, .025 * c1(u, -.31)], s: [lean * .6, yaw * 1.9 * c * k, -.03 * c1(u, -.31)], h: [-.03, -yaw * .9 * c * k, 0], hl: { sw: .05 - arms * c * k, fx: .32 + .16 * (1 - c) * k, ab: .10 }, hr: { sw: .05 + arms * c * k, fx: .32 + .16 * (1 + c) * k, ab: .10 }, ...legs(u, o) }; }
+export function legs(
+  u,
+  { S = 1.2, st = 0.62, back = 0.58, lift = 0.1, w = 0.088, t = 0.12, up = 0 } = {},
+) {
+  const foot = (ph, s) => {
+    ph -= floor(ph);
+    const L = S * st;
+    const zf = L * (1 - back);
+    const zb = -L * back;
+    const k = clamp(S / 1.2, 0.35, 1.2);
+    const [y1, z1] = leve(0.72 * k);
+    let z;
+    let y;
+    let a;
+    if (ph < st) {
+      const q = ph / st;
+      const progres = smooth(0.6, 1, q);
+      const hs = 1 - smooth(0, 0.16, q);
+      const [yl, zl] = leve(0.72 * progres * k);
+      z = lerp(zf, zb, q) + zl;
+      y = yl + 0.012 * hs * k;
+      a = (0.72 * progres - 0.24 * hs) * k;
+    } else {
+      const q = (ph - st) / (1 - st);
+      const e = q * q * (3 - 2 * q);
+      z = lerp(zb + z1, zf, e);
+      y =
+        TALON +
+        (y1 - TALON) * (1 - smooth(0, 0.7, q)) +
+        lift * sin(PI * min(1, q * 1.05)) +
+        0.012 * k * smooth(0.8, 1, q);
+      a = lerp(0.72, -0.24, smooth(0, 0.8, q)) * k;
+    }
+
+    return { p: [s * w, y + up, z], a, t };
+  };
+
+  return { fl: foot(u, 1), fr: foot(u + 0.5, -1) };
+}
+
+function gait(u, options = {}) {
+  const { lean = 0.05, arms = 0.42, bob = 0.017, sway = 0.02, yaw = 0.11, S = 1.2 } = options;
+  const c = c1(u);
+  const k = clamp(S / 1.2, 0.3, 1.2);
+  const y = 0.905 - 0.02 * k + bob * cos((u - 0.31) * 2 * TAU);
+  return {
+    p: [sway * c1(u, -0.31), y - (options.drop || 0), -0.01],
+    pr: [lean * 0.4, -yaw * c * k, 0.025 * c1(u, -0.31)],
+    s: [lean * 0.6, yaw * 1.9 * c * k, -0.03 * c1(u, -0.31)],
+    h: [-0.03, -yaw * 0.9 * c * k, 0],
+    hl: { sw: 0.05 - arms * c * k, fx: 0.32 + 0.16 * (1 - c) * k, ab: 0.1 },
+    hr: { sw: 0.05 + arms * c * k, fx: 0.32 + 0.16 * (1 + c) * k, ab: 0.1 },
+    ...legs(u, options),
+  };
+}
+
 /** Deux paumes ouvertes, droit devant, doigts en l'air. */
-const paumes = (y, z) => ({ hl: { g: [.165, y, z], ax: [-1, 0, 0], dn: [0, 1, .18], pole: [.8, -.6, -.1] }, hr: { g: [-.165, y, z], ax: [1, 0, 0], dn: [0, 1, .18], pole: [-.8, -.6, -.1] } });
-/** Outil tenu à deux mains : g = prise de la main droite, ax = direction du manche, d2 = écart de la main gauche. */
-const two = (g, ax, d2, dn, o = {}) => { const a = nrm(ax); return { hr: { g, ax: a, dn, pole: o.pr || [-.7, -.6, -.3] }, hl: { g: add(g, mul(a, d2)), ax: a, pole: o.pl || [.7, -.6, -.3] } }; };
+const paumes = (y, z) => ({
+  hl: { g: [0.165, y, z], ax: [-1, 0, 0], dn: [0, 1, 0.18], pole: [0.8, -0.6, -0.1] },
+  hr: { g: [-0.165, y, z], ax: [1, 0, 0], dn: [0, 1, 0.18], pole: [-0.8, -0.6, -0.1] },
+});
+/**
+ * Outil tenu à deux mains : g = prise de la main droite, ax = direction du manche, d2 = écart de la
+ * main gauche.
+ */
+const two = (g, ax, d2, dn, options = {}) => {
+  const a = nrm(ax);
+  return {
+    hr: { g, ax: a, dn, pole: options.pr || [-0.7, -0.6, -0.3] },
+    hl: { g: add(g, mul(a, d2)), ax: a, pole: options.pl || [0.7, -0.6, -0.3] },
+  };
+};
 
 // nom : [durée d'un cycle (s), pose(u), vitesse de déplacement (m/s)]
 export const CLIPS = {
-  joueur: [1, () => ({ p: [0, .915, 0], pr: [0, 0, 0], s: [.03, 0, 0], h: [0, 0, 0], hl: hang(), hr: hang(), fl: FL(), fr: FR() })], // réécrit à chaque image par la marche (js/recit/marche.js)
-  repos: [6.4, u => ({ p: [.022 * s1(u), .928 + .003 * c1(u * 2), -.005], pr: [0, .04 * s1(u, .1), .02 * s1(u)], s: [.03 + .010 * s1(u * 3), .03 * s1(u, .3), -.03 * s1(u)], h: [.03 + .04 * s1(u * 2, .2), .34 * K(u, [[0, -.2], [.18, .7], [.42, .6], [.55, -.8], [.8, -.7]]), 0], hl: hang(.04 + .02 * s1(u), .30, .12), hr: hang(.02 - .02 * s1(u), .36, .11), fl: FL(), fr: FR() })],
-  parle: [5.2, u => ({ p: [-.02 * s1(u), .926, 0], pr: [0, .06 * s1(u), -.015 * s1(u)], s: [.05, .10 * s1(u, .2), 0], h: [.06 * s1(u * 3), .12 * s1(u * 2), .05 * s1(u)], hr: { sw: K(u, [[0, .35], [.15, .75], [.28, .55], [.42, .9], [.6, .5], [.8, .4]]), fx: K(u, [[0, 1.2], [.15, 1.0], [.28, 1.45], [.42, .9], [.6, 1.5], [.8, 1.3]]), ab: .22, tw: .3, wr: [0, 0, .3 * s1(u * 2)] }, hl: hang(.12 + .1 * s1(u), .75 + .2 * s1(u, .3), .14), fl: FL(.12, .05), fr: FR(.12, -.03) })],
-  montre: [6, u => { const e = K(u, [[0, 0], [.16, 1], [.55, 1], [.72, .1], [.9, 0]]); return { p: [.015, .926, 0], pr: [0, -.1 * e, 0], s: [.02, -.18 * e, 0], h: [-.16 * e, -.12 * e + .2 * s1(u) * (1 - e), 0], hr: { sw: lerp(.12, 1.95 + .08 * s1(u * 3), e), fx: lerp(.5, .14, e), ab: lerp(.12, .22, e) }, hl: { sw: .1, fx: 1.7, ab: .5, tw: .75 }, fl: FL(.13, .06), fr: FR(.12, -.05) }; }],
-  marche: [1.08, u => gait(u), 1.11],
-  flane: [1.3, u => gait(u, { S: .88, arms: .3, lean: .02, lift: .07, back: .55 }), .68],
+  joueur: [
+    1,
+    () => ({
+      p: [0, 0.915, 0],
+      pr: [0, 0, 0],
+      s: [0.03, 0, 0],
+      h: [0, 0, 0],
+      hl: hang(),
+      hr: hang(),
+      fl: FL(),
+      fr: FR(),
+    }),
+  ], // réécrit à chaque image par la marche (js/recit/marche.js)
+  repos: [
+    6.4,
+    (u) => ({
+      p: [0.022 * s1(u), 0.928 + 0.003 * c1(u * 2), -0.005],
+      pr: [0, 0.04 * s1(u, 0.1), 0.02 * s1(u)],
+      s: [0.03 + 0.01 * s1(u * 3), 0.03 * s1(u, 0.3), -0.03 * s1(u)],
+      h: [
+        0.03 + 0.04 * s1(u * 2, 0.2),
+        0.34 * K(u, [ [0, -0.2], [0.18, 0.7], [0.42, 0.6], [0.55, -0.8], [0.8, -0.7], ]), 0,
+      ],
+      hl: hang(0.04 + 0.02 * s1(u), 0.3, 0.12),
+      hr: hang(0.02 - 0.02 * s1(u), 0.36, 0.11),
+      fl: FL(),
+      fr: FR(),
+    }),
+  ],
+  parle: [
+    5.2,
+    (u) => ({
+      p: [-0.02 * s1(u), 0.926, 0],
+      pr: [0, 0.06 * s1(u), -0.015 * s1(u)],
+      s: [0.05, 0.1 * s1(u, 0.2), 0],
+      h: [0.06 * s1(u * 3), 0.12 * s1(u * 2), 0.05 * s1(u)],
+      hr: {
+        sw: K(u, [[0, 0.35], [0.15, 0.75], [0.28, 0.55], [0.42, 0.9], [0.6, 0.5], [0.8, 0.4]]),
+        fx: K(u, [[0, 1.2], [0.15, 1.0], [0.28, 1.45], [0.42, 0.9], [0.6, 1.5], [0.8, 1.3]]),
+        ab: 0.22,
+        tw: 0.3,
+        wr: [0, 0, 0.3 * s1(u * 2)],
+      },
+      hl: hang(0.12 + 0.1 * s1(u), 0.75 + 0.2 * s1(u, 0.3), 0.14),
+      fl: FL(0.12, 0.05),
+      fr: FR(0.12, -0.03),
+    }),
+  ],
+  montre: [
+    6,
+    (u) => {
+      const e = K(u, [[0, 0], [0.16, 1], [0.55, 1], [0.72, 0.1], [0.9, 0]]);
+      return {
+        p: [0.015, 0.926, 0],
+        pr: [0, -0.1 * e, 0],
+        s: [0.02, -0.18 * e, 0],
+        h: [-0.16 * e, -0.12 * e + 0.2 * s1(u) * (1 - e), 0],
+        hr: {
+          sw: lerp(0.12, 1.95 + 0.08 * s1(u * 3), e),
+          fx: lerp(0.5, 0.14, e),
+          ab: lerp(0.12, 0.22, e),
+        },
+        hl: { sw: 0.1, fx: 1.7, ab: 0.5, tw: 0.75 },
+        fl: FL(0.13, 0.06),
+        fr: FR(0.12, -0.05),
+      };
+    },
+  ],
+  marche: [1.08, (u) => gait(u), 1.11],
+  flane: [1.3, (u) => gait(u, { S: 0.88, arms: 0.3, lean: 0.02, lift: 0.07, back: 0.55 }), 0.68],
   /** D'un bon pas, pour aller d'un endroit à l'autre. */
-  va: [.98, u => gait(u, { S: 1.44, arms: .46, lift: .11, bob: .020, st: .60 }), 1.469],
+  va: [0.98, (u) => gait(u, { S: 1.44, arms: 0.46, lift: 0.11, bob: 0.02, st: 0.6 }), 1.469],
   /** Au petit trot : les deux pieds quittent le sol entre deux appuis. */
-  court: [.70, u => { const g = gait(u, { S: 2.16, st: .36, back: .56, arms: .62, lean: .26, lift: .20, yaw: .13, drop: .03, bob: 0 }); g.p[1] -= .028 * cos((u - .18) * 2 * TAU); g.hl.fx = 1.25; g.hr.fx = 1.25; g.hl.sw *= .8; g.hr.sw *= .8; return g; }, 3.086],
+  court: [
+    0.7,
+    (u) => {
+      const g = gait(u, {
+        S: 2.16,
+        st: 0.36,
+        back: 0.56,
+        arms: 0.62,
+        lean: 0.26,
+        lift: 0.2,
+        yaw: 0.13,
+        drop: 0.03,
+        bob: 0,
+      });
+      g.p[1] -= 0.028 * cos((u - 0.18) * 2 * TAU);
+      g.hl.fx = 1.25;
+      g.hr.fx = 1.25;
+      g.hl.sw *= 0.8;
+      g.hr.sw *= 0.8;
+      return g;
+    },
+    3.086,
+  ],
   /** Des petits pas sur place, pour se tourner. */
-  pietine: [.92, u => gait(u, { S: .05, st: .66, arms: .10, yaw: .03, sway: .024, bob: .006, lean: .02, lift: .055 }), .054],
-  presse: [.86, u => gait(u, { S: 1.32, arms: .6, lean: .16, lift: .13, drop: .015 }), 1.53],
-  porte: [1.16, u => { const g = gait(u, { S: 1.02, lean: .10, arms: .3, drop: .012 }); g.s = [.05, .05 * c1(u), .06]; g.h = [.02, .05, .10]; g.hr = { c: 1, w: [-.30, 1.565, .10], pole: [-.8, -.6, .15] }; return g; }, .88],
-  seau: [1.12, u => { const g = gait(u, { S: 1.02, lean: .05, arms: .3 }); g.s[2] = .10; g.h[2] = -.05; g.hr = { sw: .02 + .06 * c1(u), fx: .10, ab: .16 }; g.hl = { sw: -.25 * c1(u), fx: .3, ab: .42 }; return g; }, .91],
-  brouette: [1.14, u => { const g = gait(u, { S: 1.05, lean: .30, drop: .02, sway: .015, yaw: .06 }), y = .64 + .008 * s1(u * 2); g.hl = { g: [.30, y, .20], ax: [0, -.12, 1], pole: [.4, .1, -1] }; g.hr = { g: [-.30, y, .20], ax: [0, -.12, 1], pole: [-.4, .1, -1] }; g.h = [-.22, 0, 0]; return g; }, .92],
-  bayart: [1.18, u => { const g = gait(u, { S: .96, lean: .07, drop: .012, sway: .014, yaw: .05 }), y = .70 + .008 * s1(u * 2); g.hl = { g: [.29, y, .05], ax: [0, 0, 1], pole: [.5, 0, -1] }; g.hr = { g: [-.29, y, .05], ax: [0, 0, 1], pole: [-.5, 0, -1] }; g.h = [-.05, 0, 0]; return g; }, .81],
+  pietine: [
+    0.92,
+    (u) =>
+      gait(u, {
+        S: 0.05,
+        st: 0.66,
+        arms: 0.1,
+        yaw: 0.03,
+        sway: 0.024,
+        bob: 0.006,
+        lean: 0.02,
+        lift: 0.055,
+      }),
+    0.054,
+  ],
+  presse: [0.86, (u) => gait(u, { S: 1.32, arms: 0.6, lean: 0.16, lift: 0.13, drop: 0.015 }), 1.53],
+  porte: [
+    1.16,
+    (u) => {
+      const g = gait(u, { S: 1.02, lean: 0.1, arms: 0.3, drop: 0.012 });
+      g.s = [0.05, 0.05 * c1(u), 0.06];
+      g.h = [0.02, 0.05, 0.1];
+      g.hr = { c: 1, w: [-0.3, 1.565, 0.1], pole: [-0.8, -0.6, 0.15] };
+      return g;
+    },
+    0.88,
+  ],
+  seau: [
+    1.12,
+    (u) => {
+      const g = gait(u, { S: 1.02, lean: 0.05, arms: 0.3 });
+      g.s[2] = 0.1;
+      g.h[2] = -0.05;
+      g.hr = { sw: 0.02 + 0.06 * c1(u), fx: 0.1, ab: 0.16 };
+      g.hl = { sw: -0.25 * c1(u), fx: 0.3, ab: 0.42 };
+      return g;
+    },
+    0.91,
+  ],
+  brouette: [
+    1.14,
+    (u) => {
+      const g = gait(u, { S: 1.05, lean: 0.3, drop: 0.02, sway: 0.015, yaw: 0.06 });
+      const y = 0.64 + 0.008 * s1(u * 2);
+      g.hl = { g: [0.3, y, 0.2], ax: [0, -0.12, 1], pole: [0.4, 0.1, -1] };
+      g.hr = { g: [-0.3, y, 0.2], ax: [0, -0.12, 1], pole: [-0.4, 0.1, -1] };
+      g.h = [-0.22, 0, 0];
+      return g;
+    },
+    0.92,
+  ],
+  bayart: [
+    1.18,
+    (u) => {
+      const g = gait(u, { S: 0.96, lean: 0.07, drop: 0.012, sway: 0.014, yaw: 0.05 });
+      const y = 0.7 + 0.008 * s1(u * 2);
+      g.hl = { g: [0.29, y, 0.05], ax: [0, 0, 1], pole: [0.5, 0, -1] };
+      g.hr = { g: [-0.29, y, 0.05], ax: [0, 0, 1], pole: [-0.5, 0, -1] };
+      g.h = [-0.05, 0, 0];
+      return g;
+    },
+    0.81,
+  ],
   // Taille de pierre : maillet et ciseau, quatre coups puis un regard
-  taille: [3.4, u => { const n = u * 5, i = floor(n), f = n - i, hit = i < 4; const r = hit ? K(f, [[0, 0], [.52, 1, 'o'], [.80, 0, 'i']]) : .12, ax = nrm([-.15, -.75, .62]), g0 = [.10 + .012 * i, 1.085, .335]; const head = add(sub(g0, mul(ax, .09)), mul(ax, -.075 - .30 * r)), hx = nrm([lerp(.92, .55, r), lerp(.05, .72, r), lerp(.32, .20, r)]); const k = hit ? 0 : sin(PI * f); return { p: [0, .895, -.13], pr: [.17, .05, 0], s: [.30 - .03 * r + .06 * k, .08 - .12 * r, 0], h: [.22, .10, .03], hl: { g: g0, ax, pole: [.9, -.45, -.2] }, hr: { g: sub(head, mul(hx, .22)), ax: hx, dn: ax, pole: [-.9, -.4, -.3] }, fl: FL(.17, .10, .3), fr: FR(.16, -.12, .4) }; }],
+  taille: [
+    3.4,
+    (u) => {
+      const n = u * 5;
+      const i = floor(n);
+      const f = n - i;
+      const hit = i < 4;
+      const r = hit
+        ? K(f, [[0, 0], [0.52, 1, 'o'], [0.8, 0, 'i']])
+        : 0.12;
+      const ax = nrm([-0.15, -0.75, 0.62]);
+      const g0 = [0.1 + 0.012 * i, 1.085, 0.335];
+      const head = add(sub(g0, mul(ax, 0.09)), mul(ax, -0.075 - 0.3 * r));
+      const hx = nrm([lerp(0.92, 0.55, r), lerp(0.05, 0.72, r), lerp(0.32, 0.2, r)]);
+      const k = hit ? 0 : sin(PI * f);
+      return {
+        p: [0, 0.895, -0.13],
+        pr: [0.17, 0.05, 0],
+        s: [0.3 - 0.03 * r + 0.06 * k, 0.08 - 0.12 * r, 0],
+        h: [0.22, 0.1, 0.03],
+        hl: { g: g0, ax, pole: [0.9, -0.45, -0.2] },
+        hr: { g: sub(head, mul(hx, 0.22)), ax: hx, dn: ax, pole: [-0.9, -0.4, -0.3] },
+        fl: FL(0.17, 0.1, 0.3),
+        fr: FR(0.16, -0.12, 0.4),
+      };
+    },
+  ],
   // Terrassement à la pelle
-  pelle: [3.2, u => { const g = K(u, [[0, [-.17, 1.00, .22]], [.16, [-.13, .80, .40], 'i'], [.30, [-.15, .60, .22]], [.46, [-.20, .92, .12]], [.62, [-.05, 1.10, .26], 'o'], [.74, [-.12, 1.06, .24]]]), a = K(u, [[0, [.12, -.76, .62]], [.16, [.08, -.74, .68], 'i'], [.30, [.10, -.36, .92]], [.46, [.22, -.12, .96]], [.62, [.80, .14, .58], 'o'], [.74, [.55, -.30, .72]]]), b = K(u, [[0, .42], [.16, .62], [.30, .78], [.46, .42], [.62, .26], [.74, .30]]), y = K(u, [[0, 0], [.16, 0], [.46, -.05], [.62, .55], [.74, .4]]); return { p: [0, .90 - .09 * smooth(.35, .8, b), -.10], pr: [b * .45, y * .4, 0], s: [b * .60, y * .6, 0], h: [-b * .25, -y * .2, 0], ...two(g, a, .44, [0, -1, -.3], {}), fl: FL(.17, .22, .25), fr: FR(.17, -.20, .45) }; }],
+  pelle: [
+    3.2,
+    (u) => {
+      const g = K(u, [
+        [0, [-0.17, 1.0, 0.22]], [0.16, [-0.13, 0.8, 0.4], 'i'], [0.3, [-0.15, 0.6, 0.22]],
+        [0.46, [-0.2, 0.92, 0.12]], [0.62, [-0.05, 1.1, 0.26], 'o'], [0.74, [-0.12, 1.06, 0.24]],
+      ]);
+      const a = K(u, [
+        [0, [0.12, -0.76, 0.62]], [0.16, [0.08, -0.74, 0.68], 'i'], [0.3, [0.1, -0.36, 0.92]],
+        [0.46, [0.22, -0.12, 0.96]], [0.62, [0.8, 0.14, 0.58], 'o'], [0.74, [0.55, -0.3, 0.72]],
+      ]);
+      const b = K(u, [
+        [0, 0.42], [0.16, 0.62], [0.3, 0.78], [0.46, 0.42], [0.62, 0.26], [0.74, 0.3],
+      ]);
+      const y = K(u, [[0, 0], [0.16, 0], [0.46, -0.05], [0.62, 0.55], [0.74, 0.4]]);
+      return {
+        p: [0, 0.9 - 0.09 * smooth(0.35, 0.8, b), -0.1],
+        pr: [b * 0.45, y * 0.4, 0],
+        s: [b * 0.6, y * 0.6, 0],
+        h: [-b * 0.25, -y * 0.2, 0],
+        ...two(g, a, 0.44, [0, -1, -0.3], {}),
+        fl: FL(0.17, 0.22, 0.25),
+        fr: FR(0.17, -0.2, 0.45),
+      };
+    },
+  ],
   // Pioche levée haut puis abattue
-  pioche: [2.3, u => { const g = K(u, [[0, [-.06, .60, .46]], [.12, [-.08, .66, .40]], [.42, [-.12, 1.52, .14]], [.52, [-.12, 1.55, .10]], [.72, [-.06, .60, .46], 'i'], [.8, [-.06, .60, .46]]]), a = K(u, [[0, [.05, -.84, .54]], [.12, [.05, -.7, .7]], [.42, [.02, .82, -.40]], [.52, [.02, .80, -.52]], [.62, [.03, .5, .75], 'i'], [.72, [.05, -.84, .54], 'l'], [.8, [.05, -.84, .54]]]), b = K(u, [[0, .82], [.12, .75], [.42, .0], [.52, -.08], [.72, .82, 'i'], [.8, .82]]); return { p: [0, .90 - .10 * max(0, b), -.10 * max(0, b)], pr: [b * .42, 0, 0], s: [b * .62, 0, 0], h: [-b * .30, 0, 0], ...two(g, a, .20, [0, -1, .2]), fl: FL(.19, .16, .3), fr: FR(.19, -.10, .3) }; }],
+  pioche: [
+    2.3,
+    (u) => {
+      const g = K(u, [
+        [0, [-0.06, 0.6, 0.46]], [0.12, [-0.08, 0.66, 0.4]], [0.42, [-0.12, 1.52, 0.14]],
+        [0.52, [-0.12, 1.55, 0.1]], [0.72, [-0.06, 0.6, 0.46], 'i'], [0.8, [-0.06, 0.6, 0.46]],
+      ]);
+      const a = K(u, [
+        [0, [0.05, -0.84, 0.54]], [0.12, [0.05, -0.7, 0.7]], [0.42, [0.02, 0.82, -0.4]],
+        [0.52, [0.02, 0.8, -0.52]], [0.62, [0.03, 0.5, 0.75], 'i'],
+        [0.72, [0.05, -0.84, 0.54], 'l'], [0.8, [0.05, -0.84, 0.54]],
+      ]);
+      const b = K(u, [
+        [0, 0.82], [0.12, 0.75], [0.42, 0.0], [0.52, -0.08], [0.72, 0.82, 'i'], [0.8, 0.82],
+      ]);
+      return {
+        p: [0, 0.9 - 0.1 * max(0, b), -0.1 * max(0, b)],
+        pr: [b * 0.42, 0, 0],
+        s: [b * 0.62, 0, 0],
+        h: [-b * 0.3, 0, 0],
+        ...two(g, a, 0.2, [0, -1, 0.2]),
+        fl: FL(0.19, 0.16, 0.3),
+        fr: FR(0.19, -0.1, 0.3),
+      };
+    },
+  ],
   // Gâchage du mortier à la houe
-  gache: [1.9, u => { const t = .5 - .5 * c1(u), g = [-.12, lerp(.88, 1.02, t), lerp(.46, .12, t)], a = [.05, lerp(-.62, -.70, t), .74]; return { p: [0, .90, -.08 - .05 * t], pr: [.16 + .10 * (1 - t), 0, 0], s: [.20 + .18 * (1 - t), .05, 0], h: [.12, 0, 0], ...two(g, a, .44, [0, -1, -.4]), fl: FL(.15, .20, .2), fr: FR(.15, -.18, .4) }; }],
+  gache: [
+    1.9,
+    (u) => {
+      const t = 0.5 - 0.5 * c1(u);
+      const g = [-0.12, lerp(0.88, 1.02, t), lerp(0.46, 0.12, t)];
+      const a = [0.05, lerp(-0.62, -0.7, t), 0.74];
+      return {
+        p: [0, 0.9, -0.08 - 0.05 * t],
+        pr: [0.16 + 0.1 * (1 - t), 0, 0],
+        s: [0.2 + 0.18 * (1 - t), 0.05, 0],
+        h: [0.12, 0, 0],
+        ...two(g, a, 0.44, [0, -1, -0.4]),
+        fl: FL(0.15, 0.2, 0.2),
+        fr: FR(0.15, -0.18, 0.4),
+      };
+    },
+  ],
   // Pose au mortier : étaler, puis taper la pierre du manche
-  pose: [5.6, u => { const g = K(u, [[0, [-.34, .80, .34]], [.10, [-.36, .70, .38]], [.20, [-.16, .82, .48]], [.30, [.10, .80, .54]], [.38, [-.14, .80, .52]], [.46, [.12, .80, .55]], [.56, [-.10, 1.02, .42]], [.62, [-.08, .86, .50], 'i'], [.67, [-.10, 1.02, .42], 'o'], [.73, [-.08, .86, .50], 'i'], [.78, [-.10, 1.02, .42], 'o'], [.84, [-.08, .86, .50], 'i'], [.92, [-.24, .92, .40]]]), a = K(u, [[0, [-.3, -.4, .86]], [.10, [-.25, -.62, .74]], [.20, [.3, -.2, .93]], [.30, [.6, -.12, .79]], [.38, [.2, -.12, .97]], [.46, [.6, -.12, .79]], [.56, [.35, .75, .56]], [.84, [.35, .75, .56]], [.92, [0, 0, 1]]]); const b = .74 + .05 * s1(u); return { p: [0, .83, -.17], pr: [b * .50, 0, 0], s: [b * .62, .05 * s1(u), 0], h: [-.10, .05 * s1(u), 0], hr: { g, ax: a, pole: [-.9, -.1, -.4] }, hl: { w: K(u, [[0, [.24, .84, .46]], [.5, [.22, .86, .48]], [.8, [.24, .84, .50]]]), pole: [.9, .2, -.4], wr: [-.5, 0, 0] }, fl: FL(.17, .12, .25), fr: FR(.17, -.12, .35) }; }],
+  pose: [
+    5.6,
+    (u) => {
+      const g = K(u, [
+        [0, [-0.34, 0.8, 0.34]], [0.1, [-0.36, 0.7, 0.38]], [0.2, [-0.16, 0.82, 0.48]],
+        [0.3, [0.1, 0.8, 0.54]], [0.38, [-0.14, 0.8, 0.52]], [0.46, [0.12, 0.8, 0.55]],
+        [0.56, [-0.1, 1.02, 0.42]], [0.62, [-0.08, 0.86, 0.5], 'i'],
+        [0.67, [-0.1, 1.02, 0.42], 'o'], [0.73, [-0.08, 0.86, 0.5], 'i'],
+        [0.78, [-0.1, 1.02, 0.42], 'o'], [0.84, [-0.08, 0.86, 0.5], 'i'],
+        [0.92, [-0.24, 0.92, 0.4]],
+      ]);
+      const a = K(u, [
+        [0, [-0.3, -0.4, 0.86]], [0.1, [-0.25, -0.62, 0.74]], [0.2, [0.3, -0.2, 0.93]],
+        [0.3, [0.6, -0.12, 0.79]], [0.38, [0.2, -0.12, 0.97]], [0.46, [0.6, -0.12, 0.79]],
+        [0.56, [0.35, 0.75, 0.56]], [0.84, [0.35, 0.75, 0.56]], [0.92, [0, 0, 1]],
+      ]);
+      const b = 0.74 + 0.05 * s1(u);
+      return {
+        p: [0, 0.83, -0.17],
+        pr: [b * 0.5, 0, 0],
+        s: [b * 0.62, 0.05 * s1(u), 0],
+        h: [-0.1, 0.05 * s1(u), 0],
+        hr: { g, ax: a, pole: [-0.9, -0.1, -0.4] },
+        hl: {
+          w: K(u, [[0, [0.24, 0.84, 0.46]], [0.5, [0.22, 0.86, 0.48]], [0.8, [0.24, 0.84, 0.5]]]),
+          pole: [0.9, 0.2, -0.4],
+          wr: [-0.5, 0, 0],
+        },
+        fl: FL(0.17, 0.12, 0.25),
+        fr: FR(0.17, -0.12, 0.35),
+      };
+    },
+  ],
   // Guider une charge suspendue
-  guide: [4.2, u => { const x = .05 * s1(u), z = .04 * s1(u, .3), y = 1.28 + .05 * s1(u * 2); return { p: [x * .4, .915, .02], pr: [.02, x, 0], s: [-.02, x * 1.6, 0], h: [-.22, 0, 0], hl: { w: [.26 + x, y, .42 + z], pole: [.8, -.6, 0], wr: [-.9, 0, 0] }, hr: { w: [-.26 + x, y, .42 + z], pole: [-.8, -.6, 0], wr: [-.9, 0, 0] }, fl: FL(.14, .16), fr: FR(.14, -.18, .4) }; }],
+  guide: [
+    4.2,
+    (u) => {
+      const x = 0.05 * s1(u);
+      const z = 0.04 * s1(u, 0.3);
+      const y = 1.28 + 0.05 * s1(u * 2);
+      return {
+        p: [x * 0.4, 0.915, 0.02],
+        pr: [0.02, x, 0],
+        s: [-0.02, x * 1.6, 0],
+        h: [-0.22, 0, 0],
+        hl: { w: [0.26 + x, y, 0.42 + z], pole: [0.8, -0.6, 0], wr: [-0.9, 0, 0] },
+        hr: { w: [-0.26 + x, y, 0.42 + z], pole: [-0.8, -0.6, 0], wr: [-0.9, 0, 0] },
+        fl: FL(0.14, 0.16),
+        fr: FR(0.14, -0.18, 0.4),
+      };
+    },
+  ],
   // Scie à refendre : l'homme du dessus, puis celui du dessous
-  sciehaut: [1.7, u => { const t = .5 + .5 * c1(u), y = lerp(.62, 1.18, t); return { p: [0, .895 - .03 * (1 - t), -.10 - .05 * (1 - t)], pr: [.42 * (1 - t) + .05, 0, 0], s: [.55 * (1 - t) + .05, 0, 0], h: [.10, 0, 0], hl: { g: [.17, y, .34], ax: [-1, 0, 0], pole: [.9, -.2, -.4] }, hr: { g: [-.17, y, .34], ax: [1, 0, 0], pole: [-.9, -.2, -.4] }, fl: FL(.17, .04), fr: FR(.17, -.06) }; }],
-  sciebas: [1.7, u => { const t = .5 + .5 * c1(u), y = lerp(1.05, 1.72, t); return { p: [0, .91 - .05 * (1 - t), -.03], pr: [.05 * (1 - t), 0, 0], s: [.18 * (1 - t) - .06, 0, 0], h: [-.35 * t, 0, 0], hl: { g: [.17, y, .33], ax: [-1, 0, 0], pole: [.9, -.4, 0] }, hr: { g: [-.17, y, .33], ax: [1, 0, 0], pole: [-.9, -.4, 0] }, fl: FL(.16, .08), fr: FR(.16, -.10) }; }],
+  sciehaut: [
+    1.7,
+    (u) => {
+      const t = 0.5 + 0.5 * c1(u);
+      const y = lerp(0.62, 1.18, t);
+      return {
+        p: [0, 0.895 - 0.03 * (1 - t), -0.1 - 0.05 * (1 - t)],
+        pr: [0.42 * (1 - t) + 0.05, 0, 0],
+        s: [0.55 * (1 - t) + 0.05, 0, 0],
+        h: [0.1, 0, 0],
+        hl: { g: [0.17, y, 0.34], ax: [-1, 0, 0], pole: [0.9, -0.2, -0.4] },
+        hr: { g: [-0.17, y, 0.34], ax: [1, 0, 0], pole: [-0.9, -0.2, -0.4] },
+        fl: FL(0.17, 0.04),
+        fr: FR(0.17, -0.06),
+      };
+    },
+  ],
+  sciebas: [
+    1.7,
+    (u) => {
+      const t = 0.5 + 0.5 * c1(u);
+      const y = lerp(1.05, 1.72, t);
+      return {
+        p: [0, 0.91 - 0.05 * (1 - t), -0.03],
+        pr: [0.05 * (1 - t), 0, 0],
+        s: [0.18 * (1 - t) - 0.06, 0, 0],
+        h: [-0.35 * t, 0, 0],
+        hl: { g: [0.17, y, 0.33], ax: [-1, 0, 0], pole: [0.9, -0.4, 0] },
+        hr: { g: [-0.17, y, 0.33], ax: [1, 0, 0], pole: [-0.9, -0.4, 0] },
+        fl: FL(0.16, 0.08),
+        fr: FR(0.16, -0.1),
+      };
+    },
+  ],
   // Équarrissage à la doloire
-  equarrit: [1.75, u => { const g = K(u, [[0, [-.10, .80, .36]], [.10, [-.12, .84, .34]], [.46, [-.24, 1.38, .12]], [.54, [-.24, 1.40, .10]], [.78, [-.10, .80, .36], 'i'], [.86, [-.10, .80, .36]]]), a = K(u, [[0, [.12, -.42, .90]], [.10, [.12, -.36, .93]], [.46, [-.10, .92, -.10]], [.54, [-.10, .92, -.25]], [.78, [.12, -.42, .90], 'i'], [.86, [.12, -.42, .90]]]), b = K(u, [[0, .62], [.10, .58], [.46, .06], [.54, .04], [.78, .62, 'i'], [.86, .62]]); return { p: [0, .90 - .05 * b, -.09 * b - .04], pr: [b * .42, 0, 0], s: [b * .62, -.10 * (1 - b), 0], h: [0, 0, 0], ...two(g, a, .17, [0, -1, 0]), fl: FL(.19, .20, .3), fr: FR(.19, -.12, .4) }; }],
+  equarrit: [
+    1.75,
+    (u) => {
+      const g = K(u, [
+        [0, [-0.1, 0.8, 0.36]], [0.1, [-0.12, 0.84, 0.34]], [0.46, [-0.24, 1.38, 0.12]],
+        [0.54, [-0.24, 1.4, 0.1]], [0.78, [-0.1, 0.8, 0.36], 'i'], [0.86, [-0.1, 0.8, 0.36]],
+      ]);
+      const a = K(u, [
+        [0, [0.12, -0.42, 0.9]], [0.1, [0.12, -0.36, 0.93]], [0.46, [-0.1, 0.92, -0.1]],
+        [0.54, [-0.1, 0.92, -0.25]], [0.78, [0.12, -0.42, 0.9], 'i'], [0.86, [0.12, -0.42, 0.9]],
+      ]);
+      const b = K(u, [
+        [0, 0.62], [0.1, 0.58], [0.46, 0.06], [0.54, 0.04], [0.78, 0.62, 'i'], [0.86, 0.62],
+      ]);
+      return {
+        p: [0, 0.9 - 0.05 * b, -0.09 * b - 0.04],
+        pr: [b * 0.42, 0, 0],
+        s: [b * 0.62, -0.1 * (1 - b), 0],
+        h: [0, 0, 0],
+        ...two(g, a, 0.17, [0, -1, 0]),
+        fl: FL(0.19, 0.2, 0.3),
+        fr: FR(0.19, -0.12, 0.4),
+      };
+    },
+  ],
   // Forge
-  forge: [2.0, u => { const f = u * 2 % 1, r = K(f, [[0, 0], [.45, 1, 'o'], [.78, 0, 'i']]), ax = nrm([lerp(.42, .1, r), lerp(-.08, .95, r), lerp(.90, .05, r)]); return { p: [0, .905, -.05], pr: [.10, .06, 0], s: [.24 - .10 * r, -.16 * r, 0], h: [.18, .08, 0], hr: { g: [lerp(-.14, -.28, r), lerp(.94, 1.42, r), lerp(.40, .18, r)], ax, dn: [lerp(0, .1, r), lerp(-1, -.1, r), lerp(-.1, .9, r)], pole: [-.8, -.4, -.4] }, hl: { w: [.18, .93, .38], pole: [.8, -.4, -.4] }, fl: FL(.15, .16), fr: FR(.17, -.14, .4) }; }],
+  forge: [
+    2.0,
+    (u) => {
+      const f = (u * 2) % 1;
+      const r = K(f, [[0, 0], [0.45, 1, 'o'], [0.78, 0, 'i']]);
+      const ax = nrm([lerp(0.42, 0.1, r), lerp(-0.08, 0.95, r), lerp(0.9, 0.05, r)]);
+      return {
+        p: [0, 0.905, -0.05],
+        pr: [0.1, 0.06, 0],
+        s: [0.24 - 0.1 * r, -0.16 * r, 0],
+        h: [0.18, 0.08, 0],
+        hr: {
+          g: [lerp(-0.14, -0.28, r), lerp(0.94, 1.42, r), lerp(0.4, 0.18, r)],
+          ax,
+          dn: [lerp(0, 0.1, r), lerp(-1, -0.1, r), lerp(-0.1, 0.9, r)],
+          pole: [-0.8, -0.4, -0.4],
+        },
+        hl: { w: [0.18, 0.93, 0.38], pole: [0.8, -0.4, -0.4] },
+        fl: FL(0.15, 0.16),
+        fr: FR(0.17, -0.14, 0.4),
+      };
+    },
+  ],
   // Marche dans la grande roue
-  roue: [1.3, u => { const g = gait(u, { S: .82, lean: .30, arms: 0, lift: .17, back: .45, bob: .012 }); g.hl = { w: [.24, 1.22, .40], pole: [.8, -.6, -.2] }; g.hr = { w: [-.24, 1.22, .40], pole: [-.8, -.6, -.2] }; g.h = [-.14, 0, 0]; return g; }, .63],
+  roue: [
+    1.3,
+    (u) => {
+      const g = gait(u, { S: 0.82, lean: 0.3, arms: 0, lift: 0.17, back: 0.45, bob: 0.012 });
+      g.hl = { w: [0.24, 1.22, 0.4], pole: [0.8, -0.6, -0.2] };
+      g.hr = { w: [-0.24, 1.22, 0.4], pole: [-0.8, -0.6, -0.2] };
+      g.h = [-0.14, 0, 0];
+      return g;
+    },
+    0.63,
+  ],
   // Treuil à bras
-  treuil: [2.0, u => { const a = u * TAU, y = 1.02 + .33 * sin(a), z = .44 + .33 * cos(a); return { p: [0, .885 + .03 * sin(a), -.04 + .06 * cos(a)], pr: [.12 - .10 * sin(a), 0, 0], s: [.26 - .22 * sin(a), 0, 0], h: [.02, 0, 0], hl: { g: [.20, y, z], ax: [-1, 0, 0], pole: [.9, -.4, -.2] }, hr: { g: [-.20, 2.04 - y, .88 - z], ax: [1, 0, 0], pole: [-.9, -.4, -.2] }, fl: FL(.15, .20), fr: FR(.16, -.20, .4) }; }],
+  treuil: [
+    2.0,
+    (u) => {
+      const angle = u * TAU;
+      const y = 1.02 + 0.33 * sin(angle);
+      const z = 0.44 + 0.33 * cos(angle);
+      return {
+        p: [0, 0.885 + 0.03 * sin(angle), -0.04 + 0.06 * cos(angle)],
+        pr: [0.12 - 0.1 * sin(angle), 0, 0],
+        s: [0.26 - 0.22 * sin(angle), 0, 0],
+        h: [0.02, 0, 0],
+        hl: { g: [0.2, y, z], ax: [-1, 0, 0], pole: [0.9, -0.4, -0.2] },
+        hr: { g: [-0.2, 2.04 - y, 0.88 - z], ax: [1, 0, 0], pole: [-0.9, -0.4, -0.2] },
+        fl: FL(0.15, 0.2),
+        fr: FR(0.16, -0.2, 0.4),
+      };
+    },
+  ],
   // Corde de cloche, halage
-  corde: [2.6, u => { const t = K(u, [[0, 1], [.40, 0, 'i'], [.52, 0], [.95, 1, 'o']]), y = lerp(.92, 1.84, t); return { p: [0, .925 - .12 * (1 - t), -.02 - .04 * (1 - t)], pr: [.10 * (1 - t), 0, 0], s: [.26 * (1 - t) - .05 * t, 0, 0], h: [-.30 * t, 0, 0], hl: { g: [.03, y + .13, .27], ax: [0, 1, 0], pole: [.9, -.4, 0] }, hr: { g: [-.03, y, .27], ax: [0, 1, 0], pole: [-.9, -.4, 0] }, fl: FL(.13, .06), fr: FR(.13, -.08) }; }],
+  corde: [
+    2.6,
+    (u) => {
+      const t = K(u, [[0, 1], [0.4, 0, 'i'], [0.52, 0], [0.95, 1, 'o']]);
+      const y = lerp(0.92, 1.84, t);
+      return {
+        p: [0, 0.925 - 0.12 * (1 - t), -0.02 - 0.04 * (1 - t)],
+        pr: [0.1 * (1 - t), 0, 0],
+        s: [0.26 * (1 - t) - 0.05 * t, 0, 0],
+        h: [-0.3 * t, 0, 0],
+        hl: { g: [0.03, y + 0.13, 0.27], ax: [0, 1, 0], pole: [0.9, -0.4, 0] },
+        hr: { g: [-0.03, y, 0.27], ax: [0, 1, 0], pole: [-0.9, -0.4, 0] },
+        fl: FL(0.13, 0.06),
+        fr: FR(0.13, -0.08),
+      };
+    },
+  ],
   // Halage : arc-bouté en arrière, une main après l'autre le long de la corde
-  // deux hommes font la voûte, mains contre mains : butte (il tient), cede (il recule), casse (tenu trop bas), nuque (tenu trop haut)
-  butte: [2.6, u => ({ p: [.006 * s1(u), .872 + .005 * s1(u * 2), -.15], pr: [.30, .015 * s1(u), 0], s: [.09 + .015 * s1(u * 2), 0, 0], h: [-.30, .05 * s1(u), 0], ...paumes(1.405, .60), fl: { p: [.12, .085, -.30], t: .15 }, fr: { p: [-.13, .11, -.62], t: .3, a: .42 } })],
-  cede: [.92, u => { const g = q => { q -= floor(q); return q < .7 ? -.10 - .26 * q / .7 : lerp(-.36, -.10, smooth(0, 1, (q - .7) / .3)); }, l = q => { q -= floor(q); return q < .7 ? 0 : .05 * sin(PI * (q - .7) / .3); }; return { p: [.012 * s1(u), .884 + .008 * s1(u * 2), -.12], pr: [.12, .05 * s1(u), .02 * s1(u)], s: [.02 + .03 * s1(u * 2), -.04 * s1(u), 0], h: [-.16, .12 * s1(u), 0], ...paumes(1.42, .50 + .02 * s1(u * 2)), fl: { p: [.12, .085 + l(u), g(u) + .05], t: .15, a: .12 }, fr: { p: [-.13, .085 + l(u + .5), g(u + .5) - .05], t: .25, a: .16 } }; }],
-  casse: [1.3, u => ({ p: [.01 * s1(u), .865, .06], pr: [-.16, .03 * s1(u), 0], s: [-.46 + .04 * s1(u * 2), .05 * s1(u), .03 * s1(u)], h: [.40 + .05 * s1(u * 2), .1 * s1(u), 0], ...paumes(1.36, .34), fl: { p: [.13, .085, .02], t: .2 }, fr: { p: [-.14, .10, -.22], t: .3, a: .2 } })],
-  nuque: [1.1, u => ({ p: [.01 * s1(u), .876, -.12], pr: [.08, .04 * s1(u), 0], s: [-.10 + .03 * s1(u * 2), .06 * s1(u), .04 * s1(u)], h: [.86 + .05 * s1(u * 2), .10 * s1(u), .12], ...paumes(1.40, .46), fl: { p: [.12, .085, -.16], t: .15 }, fr: { p: [-.13, .10, -.44], t: .3, a: .3 } })],
-  pend: [1.5, u => ({ p: [.03 * s1(u), .94, .02 * c1(u)], pr: [.03 * c1(u), .06 * s1(u), .05 * s1(u)], s: [.10, .05 * s1(u), .04 * s1(u)], h: [-.80, .05 * s1(u), 0], hr: { g: [-.13, 1.80 + .01 * s1(u * 2), .42], ax: [.9, 0, -.4], dn: [.1, 1, .35], pole: [-.9, -.3, -.1] }, hl: { g: [.24, 1.43, .43], ax: [-1, 0, 0], dn: [-.3, .02, 1], pole: [.9, -.35, -.2] }, fl: { p: [.13, .16 + .06 * s1(u), .04 + .10 * s1(u, .2)], t: .1, a: .85 }, fr: { p: [-.12, .13 - .06 * s1(u), .02 - .10 * s1(u, .1)], t: .15, a: .9 } })],
-  hale: [1.7, u => { const P = q => { q -= floor(q); return q < .55 ? 1 - smooth(0, 1, q / .55) : smooth(0, 1, (q - .55) / .45); }, o = q => { q -= floor(q); return q < .55 ? 0 : .05 * sin(PI * (q - .55) / .45); }, a = P(u), b = P(u + .5), y = k => 1.03 + .24 * k, z = k => .24 + .36 * k, ax = [0, .55, .835]; return { p: [.012 * s1(u), .872 + .012 * s1(u * 2), -.10], pr: [-.15 + .04 * s1(u * 2), .10 * (a - b), 0], s: [.07 + .05 * s1(u * 2, .2), .22 * (a - b), 0], h: [-.06, -.22 * (a - b), 0], hl: { g: [.03, y(a) + o(u), z(a)], ax, pole: [.9, -.5, -.2] }, hr: { g: [-.03, y(b) + o(u + .5), z(b)], ax, pole: [-.9, -.5, -.2] }, fl: FL(.13, .30, .15), fr: FR(.15, -.20, .5) }; }],
+  // deux hommes font la voûte, mains contre mains : butte (il tient), cede (il recule), casse (tenu
+  // trop bas), nuque (tenu trop haut)
+  butte: [
+    2.6,
+    (u) => ({
+      p: [0.006 * s1(u), 0.872 + 0.005 * s1(u * 2), -0.15],
+      pr: [0.3, 0.015 * s1(u), 0],
+      s: [0.09 + 0.015 * s1(u * 2), 0, 0],
+      h: [-0.3, 0.05 * s1(u), 0],
+      ...paumes(1.405, 0.6),
+      fl: { p: [0.12, 0.085, -0.3], t: 0.15 },
+      fr: { p: [-0.13, 0.11, -0.62], t: 0.3, a: 0.42 },
+    }),
+  ],
+  cede: [
+    0.92,
+    (u) => {
+      const g = (q) => {
+        q -= floor(q);
+        return q < 0.7 ? -0.1 - (0.26 * q) / 0.7 : lerp(-0.36, -0.1, smooth(0, 1, (q - 0.7) / 0.3));
+      };
+
+      const l = (q) => {
+        q -= floor(q);
+        return q < 0.7 ? 0 : 0.05 * sin((PI * (q - 0.7)) / 0.3);
+      };
+
+      return {
+        p: [0.012 * s1(u), 0.884 + 0.008 * s1(u * 2), -0.12],
+        pr: [0.12, 0.05 * s1(u), 0.02 * s1(u)],
+        s: [0.02 + 0.03 * s1(u * 2), -0.04 * s1(u), 0],
+        h: [-0.16, 0.12 * s1(u), 0],
+        ...paumes(1.42, 0.5 + 0.02 * s1(u * 2)),
+        fl: { p: [0.12, 0.085 + l(u), g(u) + 0.05], t: 0.15, a: 0.12 },
+        fr: { p: [-0.13, 0.085 + l(u + 0.5), g(u + 0.5) - 0.05], t: 0.25, a: 0.16 },
+      };
+    },
+  ],
+  casse: [
+    1.3,
+    (u) => ({
+      p: [0.01 * s1(u), 0.865, 0.06],
+      pr: [-0.16, 0.03 * s1(u), 0],
+      s: [-0.46 + 0.04 * s1(u * 2), 0.05 * s1(u), 0.03 * s1(u)],
+      h: [0.4 + 0.05 * s1(u * 2), 0.1 * s1(u), 0],
+      ...paumes(1.36, 0.34),
+      fl: { p: [0.13, 0.085, 0.02], t: 0.2 },
+      fr: { p: [-0.14, 0.1, -0.22], t: 0.3, a: 0.2 },
+    }),
+  ],
+  nuque: [
+    1.1,
+    (u) => ({
+      p: [0.01 * s1(u), 0.876, -0.12],
+      pr: [0.08, 0.04 * s1(u), 0],
+      s: [-0.1 + 0.03 * s1(u * 2), 0.06 * s1(u), 0.04 * s1(u)],
+      h: [0.86 + 0.05 * s1(u * 2), 0.1 * s1(u), 0.12],
+      ...paumes(1.4, 0.46),
+      fl: { p: [0.12, 0.085, -0.16], t: 0.15 },
+      fr: { p: [-0.13, 0.1, -0.44], t: 0.3, a: 0.3 },
+    }),
+  ],
+  pend: [
+    1.5,
+    (u) => ({
+      p: [0.03 * s1(u), 0.94, 0.02 * c1(u)],
+      pr: [0.03 * c1(u), 0.06 * s1(u), 0.05 * s1(u)],
+      s: [0.1, 0.05 * s1(u), 0.04 * s1(u)],
+      h: [-0.8, 0.05 * s1(u), 0],
+      hr: {
+        g: [-0.13, 1.8 + 0.01 * s1(u * 2), 0.42],
+        ax: [0.9, 0, -0.4],
+        dn: [0.1, 1, 0.35],
+        pole: [-0.9, -0.3, -0.1],
+      },
+      hl: { g: [0.24, 1.43, 0.43], ax: [-1, 0, 0], dn: [-0.3, 0.02, 1], pole: [0.9, -0.35, -0.2] },
+      fl: { p: [0.13, 0.16 + 0.06 * s1(u), 0.04 + 0.1 * s1(u, 0.2)], t: 0.1, a: 0.85 },
+      fr: { p: [-0.12, 0.13 - 0.06 * s1(u), 0.02 - 0.1 * s1(u, 0.1)], t: 0.15, a: 0.9 },
+    }),
+  ],
+  hale: [
+    1.7,
+    (u) => {
+      const P = (q) => {
+        q -= floor(q);
+        return q < 0.55 ? 1 - smooth(0, 1, q / 0.55) : smooth(0, 1, (q - 0.55) / 0.45);
+      };
+
+      const o = (q) => {
+        q -= floor(q);
+        return q < 0.55 ? 0 : 0.05 * sin((PI * (q - 0.55)) / 0.45);
+      };
+
+      const a = P(u);
+      const b = P(u + 0.5);
+      const y = (k) => 1.03 + 0.24 * k;
+      const z = (k) => 0.24 + 0.36 * k;
+      const ax = [0, 0.55, 0.835];
+      return {
+        p: [0.012 * s1(u), 0.872 + 0.012 * s1(u * 2), -0.1],
+        pr: [-0.15 + 0.04 * s1(u * 2), 0.1 * (a - b), 0],
+        s: [0.07 + 0.05 * s1(u * 2, 0.2), 0.22 * (a - b), 0],
+        h: [-0.06, -0.22 * (a - b), 0],
+        hl: { g: [0.03, y(a) + o(u), z(a)], ax, pole: [0.9, -0.5, -0.2] },
+        hr: { g: [-0.03, y(b) + o(u + 0.5), z(b)], ax, pole: [-0.9, -0.5, -0.2] },
+        fl: FL(0.13, 0.3, 0.15),
+        fr: FR(0.15, -0.2, 0.5),
+      };
+    },
+  ],
   // Échelle : 1 cycle = deux barreaux
-  grimpe: [1.5, u => { const h = p => { p -= floor(p); return p < .62 ? lerp(.29, -.07, p / .62) : lerp(-.07, .29, smooth(.62, 1, p)); }, lf = h(u), rf = h(u + .5), o = p => .08 * sin(PI * clamp(((p - floor(p)) - .62) / .38)); return { p: [.025 * s1(u), .90, -.14], pr: [.10, .06 * s1(u), .04 * s1(u)], s: [.08, -.06 * s1(u), 0], h: [-.30, 0, 0], hl: { g: [.17, 1.50 + rf, .20 - o(u + .5)], ax: [-1, 0, 0], pole: [.9, -.5, -.3] }, hr: { g: [-.17, 1.50 + lf, .20 - o(u)], ax: [1, 0, 0], pole: [-.9, -.5, -.3] }, fl: { p: [.10, .20 + lf, .09 - o(u) * .8], a: .12, t: .1 }, fr: { p: [-.10, .20 + rf, .09 - o(u + .5) * .8], a: .12, t: .1 } }; }, .36],
+  grimpe: [
+    1.5,
+    (u) => {
+      const h = (p) => {
+        p -= floor(p);
+        return p < 0.62 ? lerp(0.29, -0.07, p / 0.62) : lerp(-0.07, 0.29, smooth(0.62, 1, p));
+      };
+
+      const lf = h(u);
+      const rf = h(u + 0.5);
+      const o = (p) => 0.08 * sin(PI * clamp((p - floor(p) - 0.62) / 0.38));
+      return {
+        p: [0.025 * s1(u), 0.9, -0.14],
+        pr: [0.1, 0.06 * s1(u), 0.04 * s1(u)],
+        s: [0.08, -0.06 * s1(u), 0],
+        h: [-0.3, 0, 0],
+        hl: { g: [0.17, 1.5 + rf, 0.2 - o(u + 0.5)], ax: [-1, 0, 0], pole: [0.9, -0.5, -0.3] },
+        hr: { g: [-0.17, 1.5 + lf, 0.2 - o(u)], ax: [1, 0, 0], pole: [-0.9, -0.5, -0.3] },
+        fl: { p: [0.1, 0.2 + lf, 0.09 - o(u) * 0.8], a: 0.12, t: 0.1 },
+        fr: { p: [-0.1, 0.2 + rf, 0.09 - o(u + 0.5) * 0.8], a: 0.12, t: 0.1 },
+      };
+    },
+    0.36,
+  ],
   // À genoux, mains jointes
-  prie: [7, u => ({ p: [0, .485 + .004 * s1(u), -.06], pr: [.04, 0, 0], s: [.10 + .03 * s1(u), 0, 0], h: [.26 + .10 * K(u, [[0, 0], [.4, 1], [.7, 1], [.9, 0]]), 0, 0], hl: { c: 1, w: [.035, 1.17, .235], pole: [.85, -.5, -.2], wr: [-1.15, .2, .55] }, hr: { c: 1, w: [-.035, 1.17, .235], pole: [-.85, -.5, -.2], wr: [-1.15, -.2, -.55] }, fl: { p: [.11, .075, -.44], a: 1.35, t: .05, pole: [.1, -.3, 1] }, fr: { p: [-.11, .075, -.44], a: 1.35, t: .05, pole: [-.1, -.3, 1] } })],
+  prie: [
+    7,
+    (u) => ({
+      p: [0, 0.485 + 0.004 * s1(u), -0.06],
+      pr: [0.04, 0, 0],
+      s: [0.1 + 0.03 * s1(u), 0, 0],
+      h: [0.26 + 0.1 * K(u, [ [0, 0], [0.4, 1], [0.7, 1], [0.9, 0], ]), 0, 0],
+      hl: { c: 1, w: [0.035, 1.17, 0.235], pole: [0.85, -0.5, -0.2], wr: [-1.15, 0.2, 0.55] },
+      hr: { c: 1, w: [-0.035, 1.17, 0.235], pole: [-0.85, -0.5, -0.2], wr: [-1.15, -0.2, -0.55] },
+      fl: { p: [0.11, 0.075, -0.44], a: 1.35, t: 0.05, pole: [0.1, -0.3, 1] },
+      fr: { p: [-0.11, 0.075, -0.44], a: 1.35, t: 0.05, pole: [-0.1, -0.3, 1] },
+    }),
+  ],
   // La même en robe longue : les jambes passent sous le sol, l'étoffe tombe droit jusqu'au dallage
-  prieR: [7, u => ({ p: [0, .485 + .004 * s1(u), -.06], pr: [.04, 0, 0], s: [.10 + .03 * s1(u), 0, 0], h: [.26 + .10 * K(u, [[0, 0], [.4, 1], [.7, 1], [.9, 0]]), 0, 0], hl: { c: 1, w: [.035, 1.17, .235], pole: [.85, -.5, -.2], wr: [-1.15, .2, .55] }, hr: { c: 1, w: [-.035, 1.17, .235], pole: [-.85, -.5, -.2], wr: [-1.15, -.2, -.55] }, fl: { p: [.10, -.31, -.17], a: .3, t: .05 }, fr: { p: [-.10, -.31, -.17], a: .3, t: .05 } })],
+  prieR: [
+    7,
+    (u) => ({
+      p: [0, 0.485 + 0.004 * s1(u), -0.06],
+      pr: [0.04, 0, 0],
+      s: [0.1 + 0.03 * s1(u), 0, 0],
+      h: [0.26 + 0.1 * K(u, [ [0, 0], [0.4, 1], [0.7, 1], [0.9, 0], ]), 0, 0],
+      hl: { c: 1, w: [0.035, 1.17, 0.235], pole: [0.85, -0.5, -0.2], wr: [-1.15, 0.2, 0.55] },
+      hr: { c: 1, w: [-0.035, 1.17, 0.235], pole: [-0.85, -0.5, -0.2], wr: [-1.15, -0.2, -0.55] },
+      fl: { p: [0.1, -0.31, -0.17], a: 0.3, t: 0.05 },
+      fr: { p: [-0.1, -0.31, -0.17], a: 0.3, t: 0.05 },
+    }),
+  ],
   // À genoux, au marteau (charpentiers et couvreurs)
-  cheville: [2.2, u => { const f = u * 3 % 1, on = u < .67, r = on ? K(f, [[0, 0], [.5, 1, 'o'], [.8, 0, 'i']]) : .3; return { p: [0, .50, -.10], pr: [.20, 0, 0], s: [.40 - .08 * r, .05 - .1 * r, 0], h: [.10, 0, 0], hr: { g: [lerp(-.10, -.24, r), lerp(.36, .78, r), lerp(.40, .26, r)], ax: nrm([lerp(.3, .1, r), lerp(-.05, .93, r), lerp(.9, .1, r)]), dn: [0, lerp(-1, -.1, r), lerp(-.1, .9, r)], pole: [-.8, -.3, -.4] }, hl: { w: [.20, .30, .38], pole: [.8, 0, -.4], wr: [-.4, 0, 0] }, fl: { p: [.16, .085, .22], t: .3 }, fr: { p: [-.12, .075, -.48], a: 1.35, t: .05, pole: [-.1, -.3, 1] } }; }],
+  cheville: [
+    2.2,
+    (u) => {
+      const f = (u * 3) % 1;
+      const on = u < 0.67;
+      const r = on
+        ? K(f, [[0, 0], [0.5, 1, 'o'], [0.8, 0, 'i']])
+        : 0.3;
+      return {
+        p: [0, 0.5, -0.1],
+        pr: [0.2, 0, 0],
+        s: [0.4 - 0.08 * r, 0.05 - 0.1 * r, 0],
+        h: [0.1, 0, 0],
+        hr: {
+          g: [lerp(-0.1, -0.24, r), lerp(0.36, 0.78, r), lerp(0.4, 0.26, r)],
+          ax: nrm([lerp(0.3, 0.1, r), lerp(-0.05, 0.93, r), lerp(0.9, 0.1, r)]),
+          dn: [0, lerp(-1, -0.1, r), lerp(-0.1, 0.9, r)],
+          pole: [-0.8, -0.3, -0.4],
+        },
+        hl: { w: [0.2, 0.3, 0.38], pole: [0.8, 0, -0.4], wr: [-0.4, 0, 0] },
+        fl: { p: [0.16, 0.085, 0.22], t: 0.3 },
+        fr: { p: [-0.12, 0.075, -0.48], a: 1.35, t: 0.05, pole: [-0.1, -0.3, 1] },
+      };
+    },
+  ],
   // Assis : manger, veiller
-  assis: [6, u => { const m = K(u, [[0, 0], [.12, 1], [.22, 1], [.36, 0], [.62, 0], [.72, 1], [.80, 1], [.94, 0]]); return { p: [0, .53, -.12], pr: [-.10, 0, 0], s: [.24, .06 * s1(u), 0], h: [.10 - .06 * m, .20 * s1(u) * (1 - m), 0], hr: { w: mix3([-.14, .72, .24], [-.05, 1.12, .20], m), pole: [-.8, -.6, 0], wr: [-.6 * m, 0, 0] }, hl: { w: [.15, .70, .24], pole: [.8, -.5, -.2] }, fl: { p: [.14, .085, .36], t: .2 }, fr: { p: [-.15, .085, .30], t: .25 } }; }],
+  assis: [
+    6,
+    (u) => {
+      const m = K(u, [
+        [0, 0], [0.12, 1], [0.22, 1], [0.36, 0], [0.62, 0], [0.72, 1], [0.8, 1], [0.94, 0],
+      ]);
+      return {
+        p: [0, 0.53, -0.12],
+        pr: [-0.1, 0, 0],
+        s: [0.24, 0.06 * s1(u), 0],
+        h: [0.1 - 0.06 * m, 0.2 * s1(u) * (1 - m), 0],
+        hr: {
+          w: mix3([-0.14, 0.72, 0.24], [-0.05, 1.12, 0.2], m),
+          pole: [-0.8, -0.6, 0],
+          wr: [-0.6 * m, 0, 0],
+        },
+        hl: { w: [0.15, 0.7, 0.24], pole: [0.8, -0.5, -0.2] },
+        fl: { p: [0.14, 0.085, 0.36], t: 0.2 },
+        fr: { p: [-0.15, 0.085, 0.3], t: 0.25 },
+      };
+    },
+  ],
   // Assis, les deux mains tendues à qui vous lève ; puis à demi levé, les genoux encore pliés
-  tend: [5, u => ({ p: [0, .53, -.10], pr: [-.02, 0, 0], s: [.30 + .02 * s1(u), .03 * s1(u), 0], h: [-.16, .05 * s1(u), 0], hr: { g: [-.13, .98 + .012 * s1(u), .50], ax: [-.35, .93, .10], dn: [.05, .10, 1], pole: [-.8, -.6, -.1] }, hl: { g: [.13, .97 + .012 * s1(u, .2), .50], ax: [.35, .93, .10], dn: [-.05, .10, 1], pole: [.8, -.6, -.1] }, fl: { p: [.14, .085, .30], t: .2 }, fr: { p: [-.15, .085, .24], t: .25 } })],
-  hisse: [1.6, u => ({ p: [.012 * s1(u), .70 + .015 * s1(u), .08], pr: [.10, 0, 0], s: [.52, .05 * s1(u), 0], h: [-.40, 0, 0], hr: { g: [-.13, 1.05, .62], ax: [-.35, .93, .10], dn: [.05, .10, 1], pole: [-.8, -.6, -.1] }, hl: { g: [.13, 1.04, .62], ax: [.35, .93, .10], dn: [-.05, .10, 1], pole: [.8, -.6, -.1] }, fl: { p: [.14, .085, .30], t: .2 }, fr: { p: [-.15, .085, .24], t: .25 } })],
+  tend: [
+    5,
+    (u) => ({
+      p: [0, 0.53, -0.1],
+      pr: [-0.02, 0, 0],
+      s: [0.3 + 0.02 * s1(u), 0.03 * s1(u), 0],
+      h: [-0.16, 0.05 * s1(u), 0],
+      hr: {
+        g: [-0.13, 0.98 + 0.012 * s1(u), 0.5],
+        ax: [-0.35, 0.93, 0.1],
+        dn: [0.05, 0.1, 1],
+        pole: [-0.8, -0.6, -0.1],
+      },
+      hl: {
+        g: [0.13, 0.97 + 0.012 * s1(u, 0.2), 0.5],
+        ax: [0.35, 0.93, 0.1],
+        dn: [-0.05, 0.1, 1],
+        pole: [0.8, -0.6, -0.1],
+      },
+      fl: { p: [0.14, 0.085, 0.3], t: 0.2 },
+      fr: { p: [-0.15, 0.085, 0.24], t: 0.25 },
+    }),
+  ],
+  hisse: [
+    1.6,
+    (u) => ({
+      p: [0.012 * s1(u), 0.7 + 0.015 * s1(u), 0.08],
+      pr: [0.1, 0, 0],
+      s: [0.52, 0.05 * s1(u), 0],
+      h: [-0.4, 0, 0],
+      hr: {
+        g: [-0.13, 1.05, 0.62],
+        ax: [-0.35, 0.93, 0.1],
+        dn: [0.05, 0.1, 1],
+        pole: [-0.8, -0.6, -0.1],
+      },
+      hl: {
+        g: [0.13, 1.04, 0.62],
+        ax: [0.35, 0.93, 0.1],
+        dn: [-0.05, 0.1, 1],
+        pole: [0.8, -0.6, -0.1],
+      },
+      fl: { p: [0.14, 0.085, 0.3], t: 0.2 },
+      fr: { p: [-0.15, 0.085, 0.24], t: 0.25 },
+    }),
+  ],
   // L'évêque écrit dans la cendre du bout de sa crosse, en avançant
-  ecrit: [1.35, u => { const g = gait(u, { S: .74, arms: 0, lean: .16, lift: .05, back: .52, bob: .006 }), x = .035 * s1(u * 2), z = .03 * s1(u * 2, .25), ax = nrm([-.10 + x, .93, -.36 - z]); g.hl = { g: [.11 + x, 1.00, .36 + z], ax, pole: [.8, -.6, -.2] }; g.hr = { g: [.11 + x + ax[0] * .30, 1.00 + ax[1] * .30, .36 + z + ax[2] * .30], ax, pole: [-.9, -.5, -.1] }; g.h = [.30, .05 * s1(u), 0]; return g; }, .548],
+  ecrit: [
+    1.35,
+    (u) => {
+      const g = gait(u, { S: 0.74, arms: 0, lean: 0.16, lift: 0.05, back: 0.52, bob: 0.006 });
+      const x = 0.035 * s1(u * 2);
+      const z = 0.03 * s1(u * 2, 0.25);
+      const ax = nrm([-0.1 + x, 0.93, -0.36 - z]);
+      g.hl = { g: [0.11 + x, 1.0, 0.36 + z], ax, pole: [0.8, -0.6, -0.2] };
+      g.hr = {
+        g: [0.11 + x + ax[0] * 0.3, 1.0 + ax[1] * 0.3, 0.36 + z + ax[2] * 0.3],
+        ax,
+        pole: [-0.9, -0.5, -0.1],
+      };
+      g.h = [0.3, 0.05 * s1(u), 0];
+      return g;
+    },
+    0.548,
+  ],
   // Debout, un cierge à la main
-  veille: [6, u => ({ p: [.008 * s1(u), .932, 0], pr: [0, .03 * s1(u), 0], s: [.02 + .01 * s1(u), .02 * s1(u), 0], h: [.05, .06 * s1(u, .2), 0], hr: { c: 1, g: [-.07, 1.20 + .006 * s1(u), .28], ax: [0, 1, .08], pole: [-.9, -.6, -.1] }, hl: { c: 1, w: [.06, 1.06, .22], pole: [.9, -.6, -.1], wr: [-.3, 0, .5] }, fl: FL(.11, .04), fr: FR(.12, -.04) })],
+  veille: [
+    6,
+    (u) => ({
+      p: [0.008 * s1(u), 0.932, 0],
+      pr: [0, 0.03 * s1(u), 0],
+      s: [0.02 + 0.01 * s1(u), 0.02 * s1(u), 0],
+      h: [0.05, 0.06 * s1(u, 0.2), 0],
+      hr: {
+        c: 1,
+        g: [-0.07, 1.2 + 0.006 * s1(u), 0.28],
+        ax: [0, 1, 0.08],
+        pole: [-0.9, -0.6, -0.1],
+      },
+      hl: { c: 1, w: [0.06, 1.06, 0.22], pole: [0.9, -0.6, -0.1], wr: [-0.3, 0, 0.5] },
+      fl: FL(0.11, 0.04),
+      fr: FR(0.12, -0.04),
+    }),
+  ],
   // Debout, la main droite ouverte dans la lumière, paume en haut
-  paume: [7, u => ({ p: [.006 * s1(u), .930, 0], pr: [0, .04 * s1(u), 0], s: [.06, -.06 + .03 * s1(u), 0], h: [.16 + .05 * s1(u, .3), -.10 + .05 * s1(u), 0], hr: { g: [-.15 + .012 * s1(u), 1.07 + .014 * s1(u, .15), .47 + .012 * s1(u, .4)], ax: [-1, .16, .10], dn: [.06, .22, 1], pole: [-.7, -.8, -.2] }, hl: { w: [.12, .98, .20], pole: [.9, -.5, -.3], wr: [-.3, 0, .4] }, fl: FL(.11, .04), fr: FR(.12, -.04) })],
+  paume: [
+    7,
+    (u) => ({
+      p: [0.006 * s1(u), 0.93, 0],
+      pr: [0, 0.04 * s1(u), 0],
+      s: [0.06, -0.06 + 0.03 * s1(u), 0],
+      h: [0.16 + 0.05 * s1(u, 0.3), -0.1 + 0.05 * s1(u), 0],
+      hr: {
+        g: [-0.15 + 0.012 * s1(u), 1.07 + 0.014 * s1(u, 0.15), 0.47 + 0.012 * s1(u, 0.4)],
+        ax: [-1, 0.16, 0.1],
+        dn: [0.06, 0.22, 1],
+        pole: [-0.7, -0.8, -0.2],
+      },
+      hl: { w: [0.12, 0.98, 0.2], pole: [0.9, -0.5, -0.3], wr: [-0.3, 0, 0.4] },
+      fl: FL(0.11, 0.04),
+      fr: FR(0.12, -0.04),
+    }),
+  ],
   // Procession : cierge ou bâton tenu droit
-  procession: [1.55, u => { const g = gait(u, { S: .74, arms: 0, lean: .0, lift: .05, back: .52, bob: .008, sway: .024 }); g.hr = { c: 1, g: [-.07, 1.20, .27], ax: [0, 1, .08], pole: [-.9, -.6, -.1] }; g.hl = { c: 1, w: [.05, 1.08, .22], pole: [.9, -.6, -.1], wr: [-.3, 0, .5] }; g.h = [.05, 0, 0]; return g; }, .48],
+  procession: [
+    1.55,
+    (u) => {
+      const g = gait(u, {
+        S: 0.74,
+        arms: 0,
+        lean: 0.0,
+        lift: 0.05,
+        back: 0.52,
+        bob: 0.008,
+        sway: 0.024,
+      });
+      g.hr = { c: 1, g: [-0.07, 1.2, 0.27], ax: [0, 1, 0.08], pole: [-0.9, -0.6, -0.1] };
+      g.hl = { c: 1, w: [0.05, 1.08, 0.22], pole: [0.9, -0.6, -0.1], wr: [-0.3, 0, 0.5] };
+      g.h = [0.05, 0, 0];
+      return g;
+    },
+    0.48,
+  ],
   // Attelé à la corde d'un chariot, penché en avant
-  tire: [1.3, u => { const g = gait(u, { S: .84, lean: .34, arms: 0, drop: .03, lift: .06, back: .62 }); g.hr = { w: [-.13, 1.02, .40], pole: [-.8, -.6, -.2], wr: [-.4, 0, .3] }; g.hl = { w: [.10, .98, .30], pole: [.8, -.6, -.3], wr: [-.4, 0, -.3] }; g.h = [-.16, .06 * s1(u), 0]; return g; }, .65],
-  crosse: [1.6, u => { const g = gait(u, { S: .74, arms: .1, lean: .0, lift: .05, back: .52, bob: .008 }); g.hl = { c: 1, g: [.34, 1.10, .26], ax: [0, 1, .03], pole: [.8, -.7, -.2] }; g.hr = { c: 1, w: [-.12, 1.16, .30], pole: [-.8, -.7, -.1], wr: [-.8, 0, 0] }; return g; }, .46],
-  benit: [4.6, u => { const e = K(u, [[0, 0], [.12, 1], [.88, 1]]); return { p: [0, .928, 0], pr: [0, .10 * s1(u), 0], s: [.02, .12 * s1(u), 0], h: [.05, .10 * s1(u), 0], hl: { g: [.36, 1.10, .20], ax: [0, 1, 0], pole: [.8, -.7, -.2] }, hr: { c: 1, w: [-.18 + .10 * s1(u * 2, .25) * e, 1.38 + .10 * s1(u * 2) * e, .36], pole: [-.8, -.7, 0], wr: [-.5, 0, 0] }, fl: FL(.11, .03), fr: FR(.12, -.04) }; }],
-  acclame: [1.5, u => { const b = abs(s1(u)); return { p: [0, .925 - .03 * (1 - b), 0], pr: [0, .08 * s1(u), 0], s: [-.08, .1 * s1(u), 0], h: [-.22, 0, .05 * s1(u)], hl: { sw: 2.6 + .22 * s1(u), fx: .45 + .3 * s1(u, .2), ab: .35 }, hr: { sw: 2.7 - .22 * s1(u), fx: .40 - .3 * s1(u, .2), ab: .35 }, fl: FL(.13, .02), fr: FR(.13, -.02) }; }],
+  tire: [
+    1.3,
+    (u) => {
+      const g = gait(u, { S: 0.84, lean: 0.34, arms: 0, drop: 0.03, lift: 0.06, back: 0.62 });
+      g.hr = { w: [-0.13, 1.02, 0.4], pole: [-0.8, -0.6, -0.2], wr: [-0.4, 0, 0.3] };
+      g.hl = { w: [0.1, 0.98, 0.3], pole: [0.8, -0.6, -0.3], wr: [-0.4, 0, -0.3] };
+      g.h = [-0.16, 0.06 * s1(u), 0];
+      return g;
+    },
+    0.65,
+  ],
+  crosse: [
+    1.6,
+    (u) => {
+      const g = gait(u, { S: 0.74, arms: 0.1, lean: 0.0, lift: 0.05, back: 0.52, bob: 0.008 });
+      g.hl = { c: 1, g: [0.34, 1.1, 0.26], ax: [0, 1, 0.03], pole: [0.8, -0.7, -0.2] };
+      g.hr = { c: 1, w: [-0.12, 1.16, 0.3], pole: [-0.8, -0.7, -0.1], wr: [-0.8, 0, 0] };
+      return g;
+    },
+    0.46,
+  ],
+  benit: [
+    4.6,
+    (u) => {
+      const e = K(u, [[0, 0], [0.12, 1], [0.88, 1]]);
+      return {
+        p: [0, 0.928, 0],
+        pr: [0, 0.1 * s1(u), 0],
+        s: [0.02, 0.12 * s1(u), 0],
+        h: [0.05, 0.1 * s1(u), 0],
+        hl: { g: [0.36, 1.1, 0.2], ax: [0, 1, 0], pole: [0.8, -0.7, -0.2] },
+        hr: {
+          c: 1,
+          w: [-0.18 + 0.1 * s1(u * 2, 0.25) * e, 1.38 + 0.1 * s1(u * 2) * e, 0.36],
+          pole: [-0.8, -0.7, 0],
+          wr: [-0.5, 0, 0],
+        },
+        fl: FL(0.11, 0.03),
+        fr: FR(0.12, -0.04),
+      };
+    },
+  ],
+  acclame: [
+    1.5,
+    (u) => {
+      const b = abs(s1(u));
+      return {
+        p: [0, 0.925 - 0.03 * (1 - b), 0],
+        pr: [0, 0.08 * s1(u), 0],
+        s: [-0.08, 0.1 * s1(u), 0],
+        h: [-0.22, 0, 0.05 * s1(u)],
+        hl: { sw: 2.6 + 0.22 * s1(u), fx: 0.45 + 0.3 * s1(u, 0.2), ab: 0.35 },
+        hr: { sw: 2.7 - 0.22 * s1(u), fx: 0.4 - 0.3 * s1(u, 0.2), ab: 0.35 },
+        fl: FL(0.13, 0.02),
+        fr: FR(0.13, -0.02),
+      };
+    },
+  ],
   // Carole : ronde chantée, on se tient par la main et l'on va de côté, vers sa gauche
-  carole: [.99, u => { const D = .5, pied = (a, x0, z) => { let q = u - a; q -= floor(q); if (q < .32) { const h = sin(PI * q / .32); return { p: [x0 + lerp(-D * .34, D * .34, smooth(0, 1, q / .32)), .085 + .10 * h, z], t: .12, a: .4 * h }; } return { p: [x0 + D * (.34 + .32 - q), .085, z], t: .12 }; }, b = abs(s1(u, .09)); const m = s => ({ w: [s * .50, 1.0 + .05 * b, .07], pole: [s * .3, -1, -.25] }); return { p: [.025 * s1(u), .900 + .024 * b, 0], pr: [0, .05 * s1(u), .03 * s1(u)], s: [-.02, 0, -.05 * s1(u)], h: [-.05 + .03 * s1(u * 2), .22 + .10 * s1(u), 0], hl: m(1), hr: m(-1), fl: pied(0, .115, .02), fr: pied(.5, -.125, -.05) }; }, .505],
-  frappe: [.99, u => { const f = .5 + .5 * c1(u * 2); return { p: [.018 * s1(u), .922, -.01], pr: [0, .05 * s1(u), .02 * s1(u)], s: [.03, 0, -.03 * s1(u)], h: [-.02, .14 * s1(u), .03 * s1(u)], hl: { w: [.045 + .15 * f, 1.13, .33], pole: [.8, -.65, -.15], wr: [-.75, 0, .35] }, hr: { w: [-.045 - .15 * f, 1.13, .33], pole: [-.8, -.65, -.15], wr: [-.75, 0, -.35] }, fl: FL(.12, .04), fr: FR(.12, -.03) }; }],
-  chauffe: [3, u => ({ p: [.01 * s1(u), .92, -.03], pr: [.05, 0, 0], s: [.16, .03 * s1(u), 0], h: [.18, .1 * s1(u), 0], hl: { w: [.09 + .015 * s1(u * 4), 1.05, .34], pole: [.8, -.7, -.2], wr: [-.7, 0, .4] }, hr: { w: [-.09 - .015 * s1(u * 4), 1.05, .34], pole: [-.8, -.7, -.2], wr: [-.7, 0, -.4] }, fl: FL(.12, .03), fr: FR(.12, -.03) })],
+  carole: [
+    0.99,
+    (u) => {
+      const D = 0.5;
+      const pied = (a, x0, z) => {
+        let q = u - a;
+        q -= floor(q);
+        if (q < 0.32) {
+          const h = sin((PI * q) / 0.32);
+          return {
+            p: [x0 + lerp(-D * 0.34, D * 0.34, smooth(0, 1, q / 0.32)), 0.085 + 0.1 * h, z],
+            t: 0.12,
+            a: 0.4 * h,
+          };
+        }
+
+        return { p: [x0 + D * (0.34 + 0.32 - q), 0.085, z], t: 0.12 };
+      };
+
+      const b = abs(s1(u, 0.09));
+      const m = (s) => ({ w: [s * 0.5, 1.0 + 0.05 * b, 0.07], pole: [s * 0.3, -1, -0.25] });
+      return {
+        p: [0.025 * s1(u), 0.9 + 0.024 * b, 0],
+        pr: [0, 0.05 * s1(u), 0.03 * s1(u)],
+        s: [-0.02, 0, -0.05 * s1(u)],
+        h: [-0.05 + 0.03 * s1(u * 2), 0.22 + 0.1 * s1(u), 0],
+        hl: m(1),
+        hr: m(-1),
+        fl: pied(0, 0.115, 0.02),
+        fr: pied(0.5, -0.125, -0.05),
+      };
+    },
+    0.505,
+  ],
+  frappe: [
+    0.99,
+    (u) => {
+      const f = 0.5 + 0.5 * c1(u * 2);
+      return {
+        p: [0.018 * s1(u), 0.922, -0.01],
+        pr: [0, 0.05 * s1(u), 0.02 * s1(u)],
+        s: [0.03, 0, -0.03 * s1(u)],
+        h: [-0.02, 0.14 * s1(u), 0.03 * s1(u)],
+        hl: { w: [0.045 + 0.15 * f, 1.13, 0.33], pole: [0.8, -0.65, -0.15], wr: [-0.75, 0, 0.35] },
+        hr: {
+          w: [-0.045 - 0.15 * f, 1.13, 0.33],
+          pole: [-0.8, -0.65, -0.15],
+          wr: [-0.75, 0, -0.35],
+        },
+        fl: FL(0.12, 0.04),
+        fr: FR(0.12, -0.03),
+      };
+    },
+  ],
+  chauffe: [
+    3,
+    (u) => ({
+      p: [0.01 * s1(u), 0.92, -0.03],
+      pr: [0.05, 0, 0],
+      s: [0.16, 0.03 * s1(u), 0],
+      h: [0.18, 0.1 * s1(u), 0],
+      hl: {
+        w: [0.09 + 0.015 * s1(u * 4), 1.05, 0.34],
+        pole: [0.8, -0.7, -0.2],
+        wr: [-0.7, 0, 0.4],
+      },
+      hr: {
+        w: [-0.09 - 0.015 * s1(u * 4), 1.05, 0.34],
+        pole: [-0.8, -0.7, -0.2],
+        wr: [-0.7, 0, -0.4],
+      },
+      fl: FL(0.12, 0.03),
+      fr: FR(0.12, -0.03),
+    }),
+  ],
   // Table de verrier, planche à tracer
-  table: [4.4, u => ({ p: [0, .885, -.14], pr: [.22, 0, 0], s: [.40, .06 * s1(u), .02 * s1(u)], h: [.18, .06 * s1(u), 0], hr: { w: [-.10 + .12 * s1(u) + .02 * s1(u * 5), .905, .36 + .06 * c1(u * 2)], pole: [-.9, -.1, -.3], wr: [-.2, 0, 0] }, hl: { w: [.22, .90, .34], pole: [.9, .0, -.3], wr: [-.6, 0, 0] }, fl: FL(.15, .12), fr: FR(.15, -.12) })],
+  table: [
+    4.4,
+    (u) => ({
+      p: [0, 0.885, -0.14],
+      pr: [0.22, 0, 0],
+      s: [0.4, 0.06 * s1(u), 0.02 * s1(u)],
+      h: [0.18, 0.06 * s1(u), 0],
+      hr: {
+        w: [-0.1 + 0.12 * s1(u) + 0.02 * s1(u * 5), 0.905, 0.36 + 0.06 * c1(u * 2)],
+        pole: [-0.9, -0.1, -0.3],
+        wr: [-0.2, 0, 0],
+      },
+      hl: { w: [0.22, 0.9, 0.34], pole: [0.9, 0.0, -0.3], wr: [-0.6, 0, 0] },
+      fl: FL(0.15, 0.12),
+      fr: FR(0.15, -0.12),
+    }),
+  ],
   // Conduite d'un attelage, bâton pointé
-  toucheur: [1.25, u => { const g = gait(u, { S: .92, arms: .3, lean: .04 }); g.hr = { c: 1, g: [-.24, 1.14, .30 + .02 * c1(u)], ax: [-.35, .55, .75], pole: [-.7, -.7, -.2] }; return g; }, .73],
-  baton: [1.22, u => { const g = gait(u, { S: .95, arms: .3, lean: .05 }), z = K(u + .5, [[0, .34], [.62, -.12, 'l'], [.80, .10], [1, .34]]), l = .06 * sin(PI * clamp(((u + .5) % 1 - .62) / .38)); g.hr = { g: [-.30, 1.0 + l, z * .7 + .12], ax: [0, 1, -z * .35], pole: [-.7, -.7, -.3] }; return g; }, .78],
-  gisant: [4, u => ({ p: [0, .16, 0], pr: [-1.45, 0, 0], s: [.08 + .02 * s1(u), .1, 0], h: [.05, .3, 0], hl: { w: [.45, .08, -.35], pole: [.5, 1, 0] }, hr: { w: [-.10, .34, -.22], pole: [-1, .3, 0] }, fl: { p: [.16, .09, .80], a: -1.2, t: .4, pole: [.3, 1, 0] }, fr: { p: [-.18, .09, .62], a: -1.1, t: .5, pole: [-.3, 1, 0] } })]
+  toucheur: [
+    1.25,
+    (u) => {
+      const g = gait(u, { S: 0.92, arms: 0.3, lean: 0.04 });
+      g.hr = {
+        c: 1,
+        g: [-0.24, 1.14, 0.3 + 0.02 * c1(u)],
+        ax: [-0.35, 0.55, 0.75],
+        pole: [-0.7, -0.7, -0.2],
+      };
+      return g;
+    },
+    0.73,
+  ],
+  baton: [
+    1.22,
+    (u) => {
+      const g = gait(u, { S: 0.95, arms: 0.3, lean: 0.05 });
+      const z = K(u + 0.5, [[0, 0.34], [0.62, -0.12, 'l'], [0.8, 0.1], [1, 0.34]]);
+      const l = 0.06 * sin(PI * clamp((((u + 0.5) % 1) - 0.62) / 0.38));
+      g.hr = {
+        g: [-0.3, 1.0 + l, z * 0.7 + 0.12],
+        ax: [0, 1, -z * 0.35],
+        pole: [-0.7, -0.7, -0.3],
+      };
+      return g;
+    },
+    0.78,
+  ],
+  gisant: [
+    4,
+    (u) => ({
+      p: [0, 0.16, 0],
+      pr: [-1.45, 0, 0],
+      s: [0.08 + 0.02 * s1(u), 0.1, 0],
+      h: [0.05, 0.3, 0],
+      hl: { w: [0.45, 0.08, -0.35], pole: [0.5, 1, 0] },
+      hr: { w: [-0.1, 0.34, -0.22], pole: [-1, 0.3, 0] },
+      fl: { p: [0.16, 0.09, 0.8], a: -1.2, t: 0.4, pole: [0.3, 1, 0] },
+      fr: { p: [-0.18, 0.09, 0.62], a: -1.1, t: 0.5, pole: [-0.3, 1, 0] },
+    }),
+  ],
 };
 
 // ── Animaux : 12 os (corps, encolure, tête, 4 × (haut, bas), queue) ──────────
 const AN = {
-  boeuf: { neck: [0, 1.18, .62], head: [0, 1.27, 1.06], fl: [.19, .86, .50], fk: [.20, .47, .52], hl: [.19, .92, -.56], hk: [.20, .52, -.66], tail: [0, 1.22, -.80] },
-  cheval: { neck: [0, 1.28, .52], head: [0, 1.74, .86], fl: [.15, .98, .46], fk: [.16, .55, .50], hl: [.15, 1.02, -.52], hk: [.16, .58, -.64], tail: [0, 1.28, -.74] }
+  boeuf: {
+    neck: [0, 1.18, 0.62],
+    head: [0, 1.27, 1.06],
+    fl: [0.19, 0.86, 0.5],
+    fk: [0.2, 0.47, 0.52],
+    hl: [0.19, 0.92, -0.56],
+    hk: [0.2, 0.52, -0.66],
+    tail: [0, 1.22, -0.8],
+  },
+  cheval: {
+    neck: [0, 1.28, 0.52],
+    head: [0, 1.74, 0.86],
+    fl: [0.15, 0.98, 0.46],
+    fk: [0.16, 0.55, 0.5],
+    hl: [0.15, 1.02, -0.52],
+    hk: [0.16, 0.58, -0.64],
+    tail: [0, 1.28, -0.74],
+  },
 };
-function beast(A, o, out, off) { const put = (b, R, pos, rest) => { const t = sub(pos, mv(R, rest)), k = off + b * 12; for (let r = 0; r < 3; r++) { out[k + r * 4] = R[r]; out[k + r * 4 + 1] = R[3 + r]; out[k + r * 4 + 2] = R[6 + r]; out[k + r * 4 + 3] = t[r]; } }; const R0 = eu(o.b), p0 = [o.x || 0, 1 + (o.y || 0), 0], c0 = [0, 1, 0], at = q => add(p0, mv(R0, sub(q, c0))); put(0, R0, p0, c0); const Rn = mm(R0, eu(o.n)), n = at(A.neck); put(1, Rn, n, A.neck); const h = add(n, mv(Rn, sub(A.head, A.neck))); put(2, mm(Rn, eu(o.h)), h, A.head);
-  [[1, 0, 3], [-1, 0, 5], [1, 1, 7], [-1, 1, 9]].forEach(([s, hind, b], i) => { const U = side(hind ? A.hl : A.fl, s), L = side(hind ? A.hk : A.fk, s), l = o.l[i], Ru = rx(-l[0]), pu = at(U); put(b, Ru, pu, U); const pl = add(pu, mv(Ru, sub(L, U))); put(b + 1, rx(-l[0] + l[1]), pl, L); }); put(11, mm(R0, eu(o.t)), at(A.tail), A.tail); }
+
+function beast(A, o, out, off) {
+  const put = (b, R, pos, rest) => {
+    const t = sub(pos, mv(R, rest));
+    const k = off + b * 12;
+    for (let r = 0; r < 3; r++) {
+      out[k + r * 4] = R[r];
+      out[k + r * 4 + 1] = R[3 + r];
+      out[k + r * 4 + 2] = R[6 + r];
+      out[k + r * 4 + 3] = t[r];
+    }
+  };
+
+  const R0 = eu(o.b);
+  const p0 = [o.x || 0, 1 + (o.y || 0), 0];
+  const c0 = [0, 1, 0];
+  const at = (q) => add(p0, mv(R0, sub(q, c0)));
+  put(0, R0, p0, c0);
+  const Rn = mm(R0, eu(o.n));
+  const n = at(A.neck);
+  put(1, Rn, n, A.neck);
+  const h = add(n, mv(Rn, sub(A.head, A.neck)));
+  put(2, mm(Rn, eu(o.h)), h, A.head);
+  [[1, 0, 3], [-1, 0, 5], [1, 1, 7], [-1, 1, 9]].forEach(([s, hind, b], i) => {
+    const U = side(hind ? A.hl : A.fl, s);
+    const L = side(hind ? A.hk : A.fk, s);
+    const l = o.l[i];
+    const Ru = rx(-l[0]);
+    const pu = at(U);
+    put(b, Ru, pu, U);
+    const pl = add(pu, mv(Ru, sub(L, U)));
+    put(b + 1, rx(-l[0] + l[1]), pl, L);
+  });
+  put(11, mm(R0, eu(o.t)), at(A.tail), A.tail);
+}
+
 /** Membre d'un quadrupède au pas : appui rectiligne puis lever replié. */
-const pas = (u, amp, st = .64, flex = .75) => { u -= floor(u); if (u < st) return [lerp(amp, -amp, u / st), 0]; const q = (u - st) / (1 - st); return [lerp(-amp, amp, smooth(0, 1, q)), flex * sin(PI * q)]; };
-const quad = (A, amp, flex) => ({ marche: u => ({ y: -.012 + .012 * c1(u * 2), b: [.012 * s1(u * 2), .012 * s1(u), .012 * s1(u)], n: [.05 + .05 * s1(u * 2), .02 * s1(u), 0], h: [.02 * s1(u * 2, .2), 0, 0], l: [pas(u + .25, amp, .64, flex), pas(u + .75, amp, .64, flex), pas(u, amp, .64, flex), pas(u + .5, amp, .64, flex)], t: [.06, 0, .10 * s1(u)] }), arret: u => { const g = K(u, [[0, 0], [.2, 1], [.7, 1], [.88, 0]]); return { b: [.004 * s1(u * 3), 0, .006 * s1(u)], n: [.62 * g + .02 * s1(u * 2), .10 * s1(u), 0], h: [.30 * g + .04 * s1(u * 6) * g, .06 * s1(u), 0], l: [[.02, 0], [-.05, 0], [.04, 0], [-.02, .05]], t: [.05, 0, .30 * s1(u * 3) * K(u, [[0, 1], [.3, .2], [.6, 1], [.8, .1]])] }; }, attente: u => ({ b: [.004 * s1(u * 2), 0, .006 * s1(u)], n: [.08 + .05 * s1(u), .16 * s1(u), 0], h: [.05 * s1(u * 2), .1 * s1(u), 0], l: [[.02, 0], [-.04, 0], [.05, 0], [-.03, .05]], t: [.05, 0, .28 * s1(u * 4) * K(u, [[0, 1], [.3, .1], [.6, .9], [.8, .1]])] }) });
-export const BEASTS = { boeuf: { marche: [1.5, .62], arret: [7], attente: [6] }, cheval: { marche: [1.16, 1.18], arret: [7], attente: [6] } };
+const pas = (u, amp, st = 0.64, flex = 0.75) => {
+  u -= floor(u);
+  if (u < st) {
+    return [lerp(amp, -amp, u / st), 0];
+  }
+
+  const q = (u - st) / (1 - st);
+  return [lerp(-amp, amp, smooth(0, 1, q)), flex * sin(PI * q)];
+};
+
+const quad = (A, amp, flex) => ({
+  marche: (u) => ({
+    y: -0.012 + 0.012 * c1(u * 2),
+    b: [0.012 * s1(u * 2), 0.012 * s1(u), 0.012 * s1(u)],
+    n: [0.05 + 0.05 * s1(u * 2), 0.02 * s1(u), 0],
+    h: [0.02 * s1(u * 2, 0.2), 0, 0],
+    l: [
+      pas(u + 0.25, amp, 0.64, flex), pas(u + 0.75, amp, 0.64, flex), pas(u, amp, 0.64, flex),
+      pas(u + 0.5, amp, 0.64, flex),
+    ],
+    t: [0.06, 0, 0.1 * s1(u)],
+  }),
+  arret: (u) => {
+    const g = K(u, [[0, 0], [0.2, 1], [0.7, 1], [0.88, 0]]);
+    return {
+      b: [0.004 * s1(u * 3), 0, 0.006 * s1(u)],
+      n: [0.62 * g + 0.02 * s1(u * 2), 0.1 * s1(u), 0],
+      h: [0.3 * g + 0.04 * s1(u * 6) * g, 0.06 * s1(u), 0],
+      l: [[0.02, 0], [-0.05, 0], [0.04, 0], [-0.02, 0.05]],
+      t: [0.05, 0, 0.3 * s1(u * 3) * K(u, [ [0, 1], [0.3, 0.2], [0.6, 1], [0.8, 0.1], ])],
+    };
+  },
+  attente: (u) => ({
+    b: [0.004 * s1(u * 2), 0, 0.006 * s1(u)],
+    n: [0.08 + 0.05 * s1(u), 0.16 * s1(u), 0],
+    h: [0.05 * s1(u * 2), 0.1 * s1(u), 0],
+    l: [[0.02, 0], [-0.04, 0], [0.05, 0], [-0.03, 0.05]],
+    t: [0.05, 0, 0.28 * s1(u * 4) * K(u, [ [0, 1], [0.3, 0.1], [0.6, 0.9], [0.8, 0.1], ])],
+  }),
+});
+export const BEASTS = {
+  boeuf: { marche: [1.5, 0.62], arret: [7], attente: [6] },
+  cheval: { marche: [1.16, 1.18], arret: [7], attente: [6] },
+};
 
 export const FRAMES = 32;
 /** Calcule tous les gestes : données flottantes (45 × lignes), et table {ligne, durée, vitesse}. */
 export function bakeClips() {
-  const names = Object.keys(CLIPS), bn = Object.entries(BEASTS).flatMap(([k, v]) => Object.keys(v).map(c => [k, c])), rows = (names.length + bn.length) * (FRAMES + 1), W = 45, d = new Float32Array(W * rows * 4), idx = {}; let r = 0;
-  for (const n of names) { const [T, f, v] = CLIPS[n]; idx[n] = { r, T, v: v || 0 }; for (let i = 0; i <= FRAMES; i++) solve(f((i % FRAMES) / FRAMES), d, (r + i) * W * 4); r += FRAMES + 1; }
-  for (const [k, c] of bn) { const f = quad(AN[k], k === 'boeuf' ? .33 : .44, k === 'boeuf' ? .70 : .85)[c], [T, v] = BEASTS[k][c]; idx[k + ':' + c] = { r, T, v: v || 0 }; for (let i = 0; i <= FRAMES; i++) beast(AN[k], f((i % FRAMES) / FRAMES), d, (r + i) * W * 4); r += FRAMES + 1; }
-  return { data: d, w: W, h: rows, idx };
+  const names = Object.keys(CLIPS);
+  const liste = Object.entries(BEASTS).flatMap(([k, v]) => Object.keys(v).map((c) => [k, c]));
+  const rows = (names.length + liste.length) * (FRAMES + 1);
+  const W = 45;
+  const nombres = new Float32Array(W * rows * 4);
+  const idx = {};
+  let r = 0;
+  for (const name of names) {
+    const [T, f, v] = CLIPS[name];
+    idx[name] = { r, T, v: v || 0 };
+    for (let i = 0; i <= FRAMES; i++) {
+      solve(f((i % FRAMES) / FRAMES), nombres, (r + i) * W * 4);
+    }
+
+    r += FRAMES + 1;
+  }
+
+  for (const [k, c] of liste) {
+    const f = quad(AN[k], k === 'boeuf' ? 0.33 : 0.44, k === 'boeuf' ? 0.7 : 0.85)[c];
+    const [T, v] = BEASTS[k][c];
+    idx[k + ':' + c] = { r, T, v: v || 0 };
+    for (let i = 0; i <= FRAMES; i++) {
+      beast(AN[k], f((i % FRAMES) / FRAMES), nombres, (r + i) * W * 4);
+    }
+
+    r += FRAMES + 1;
+  }
+
+  return { data: nombres, w: W, h: rows, idx };
 }
