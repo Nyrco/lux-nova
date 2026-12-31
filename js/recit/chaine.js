@@ -131,7 +131,7 @@ export const marcherRoue = ({ type = 'bloc', s = 2.9, noms = ['Elle monte.', 'Do
   }); R.mainsScene = () => ({});
   try {
     for (; ;) {
-      const g = T.engage(j); if (!g) return; go = max(go, .3); await mets(R, T, g.L); c = charge(R, T, type, g.q);
+      const g = T.engage(j); if (!g) return; go = max(go, .3); await mets(R, T, g.L); c = charge(R, T, type, g.q, 1);
       while (c.k < 1) { go = .36; await R.attend(.30); if (c.k < 1) yield 0; } R.J.son('choc'); dit(2); n++; c.ote(1); c = null; yield g.q;
     }
   } finally { st(); R.mainsScene = null; c?.ote(); T.leve = 0; for (const q of la) q.A.p.ft = 1; await R.cligne(() => m.defige(x0, z0)); }

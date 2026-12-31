@@ -44,6 +44,8 @@ export class Building {
   }
   /** Refait la géométrie d'un élément (décor choisi en cours de partie). */
   remplace(it) { const old = it.part, part = it.part = this.taille(it.p), m = it.m, k = part.geo.boundingSphere.center, c = Math.cos(it.p.ang), s = Math.sin(it.p.ang); this.cache.set(it.p.key, part); it.base = null; m.geometry = m.userData.full = part.geo; m.userData.coarse = null; m.userData.far = 0; m.ws.center.set(c * k.x + s * k.z + it.p.x, k.y + it.p.y, -s * k.x + c * k.z + it.p.z); m.ws.radius = part.geo.boundingSphere.radius + .8; for (const k of NIV) if (old[k]) rends(old[k].lot); }
+  /** Prête à un élément une géométrie à lui seul, le temps que le joueur y bâtisse ; rien : il reprend celle qu'il partage avec les autres. */
+  prete(it, part = null) { const a = it.part; if (part) { it.commune ||= a; lot([part.geo]); it.part = part; } else if (it.commune) { it.part = it.commune; delete it.commune; rends(a.geo.lot); } else return; it.base = null; this.habille(it); }
   /** Avancement 0..1 d'un ouvrage ; dp = avancement par seconde (règle la chute des pierres). */
   set(id, p, dp = 0) {
     this.prog[id] = p; const L = this.by[id]; if (!L) return; for (const it of L) { const r = it.tenu ?? (p - it.p.a) / (it.p.b - it.p.a), q = it.tenu ?? (p >= 1 ? 2 : clamp(r, 0, 1)), e = it.m.matrixWorld.elements; it.prog = q; const vis = q > 0; if (it.m.visible !== vis) it.m.visible = vis; if (!vis) continue; const done = q >= 1.5; if (!done && it.part.serre) this.refais(it.part, it.p); const g = done ? it.part.done : it.part.geo; if (it.base !== g) this.habille(it); e[1] = done ? 2 : clamp(r, 0, 1.45); e[5] = 1 + (it.tenu != null ? it.pas || 1e-5 : Math.max(dp > 0 ? .0015 : 1e-5, dp / (it.p.b - it.p.a) * .55)); }

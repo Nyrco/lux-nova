@@ -133,4 +133,23 @@ export class Planches {
   }
   ote() { for (const o of [...this.L, ...this.P || []]) if (!o.mort) this.R.jette(o); this.L = []; this.P = []; }
 }
+/** Un échafaudage tout droit, devant un seul pan de mur (pans.js). q : son bout d'échafaudage ; sol(k) : la hauteur de l'étage k ; up : où est la potence ; acces : là où commencent les échelles, quand c'est trop haut pour une seule. */
+export class Passerelle {
+  constructor(R, { q, sol }, { up = 0, acces = null }) { this.R = R; this.q = q; this.niv = sol; this.s = up < 0 ? 1 : -1; this.acces = acces; this.k = 0; this.L = []; this.ue = this.s * (q.L / 2 - .42); this.dir = [sin(q.a), cos(q.a)]; }
+  haut(k = this.k) { return this.niv(k) + PLUS; }
+  tour(x, z, j = 0, m = 0) { const q = this.q, dx = x - q.x, dz = z - q.z, c = cos(q.a), s = sin(q.a), u = c * dx - s * dz, r = s * dx + c * dz; return abs(u) < q.L / 2 + .05 + m && r > .02 - m - j && r < BORD + m; }
+  sol(x, z) { return this.R.M.C.ground(x, z); }
+  /** L'échelle : sa hauteur, son pied, et là où l'on arrive. */
+  get monte() { return this.acces ? this.acces[2] : this.haut() - this.sol(...this.tete) + 1; }
+  get tete() { const p = en(this.q, this.acces ? this.acces[0] : this.ue, this.acces ? this.acces[1] : BORD + .05, 0); return [p[0], p[2]]; }
+  bas() { const [x, z] = this.tete, d = .224 * (this.acces ? this.monte : this.haut() - this.sol(x, z)); return [x + this.dir[0] * d, z + this.dir[1] * d]; }
+  get arrivee() { const p = en(this.q, this.ue, .72, 0); return [p[0], p[2]]; }
+  chemin(x, z, X, Z) { return [[X, Z]]; }
+  dresse(k) {
+    if (k === this.k && this.L.length) return; const R = this.R; this.ote(); this.k = k; if (!k) return; const t = atan2(-this.dir[0], -this.dir[1]), met = (x, y, z, l) => this.L.push(R.suit(new Chose(R.M, ladderGeo(l / cos(.22), .46).geo)).oriente(x, y, z, quat(.22, t, 0)));
+    const [x, z] = this.bas(); met(x, this.sol(x, z) - .04, z, this.monte); if (!this.acces) return; const p = en(this.q, this.ue, BORD + .05 + .224 * 2.6, this.haut() - 2.6); met(...p, 3.6); /* la dernière, celle par où l'on arrive */
+  }
+  niveau() { const y = this.haut(); return { y, bois: 1, etage: this.k, sol: (x, z, m = 0) => this.tour(x, z, 0, m) }; }
+  ote() { for (const o of this.L) if (!o.mort) this.R.jette(o); this.L = []; }
+}
 const X0 = 42.4, Z0 = -4.65, PAS = .15, NX = 37, NZ = 63, RAMPE = 44.32;

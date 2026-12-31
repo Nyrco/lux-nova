@@ -4,6 +4,7 @@ import { cheviller, claveler, daller, equarrir, sculpter } from './metiers.js';
 import { couper, morceau, sceller, sertir } from './metiers2.js';
 import { CULEE, acote, elever, finis, fonder, gacheur, interieur, leve, porteur, pose, surCintre, taille } from './chaine.js';
 import { famille, vitrer } from './vitrail.js';
+import { gestes, pan } from './pan.js';
 import { GND } from '../world/terrain.js';
 import { lerp } from '../core/util.js';
 const { PI, floor } = Math;
@@ -85,35 +86,36 @@ export const SUITE = {
   }),
 
   // ── Le transept ────────────────────────────────────────────────────────────
-  transept: elever({
-    n: 27, lot: 3, gages: 2, L: [['tr-murs', .15, 1]], loin: [['tr-haut', 0, .35, .6, 1]], ref: [1.5, 20], filtre: i => /transEnd/.test(i.p.key) && i.p.z > 0, col: q => q.z > 19, W: [8.6, 25.0], B: [-3.8, 26.4, .1], B2: [-7.4, 26.8, .1], ouvrages: [...NEUF, 'tr-fond', 'tr-murs', 'tr-haut'], date: an(1186, 1190),
-    avant: () => 'Les gens attendent sous la pluie. On ferme la porte du chœur, et on bâtit les deux bras de la croix. Colin a vingt ans de métier. Il court encore.',
+  transept: pan({
+    n: 97, gages: 2, plus: 28, la: [['tr-murs', .93]], ref: [1.5, 22], W: [8.8, 25.0], B: [.4, 25.6, .1], B2: [-3.6, 26.8, .1], ouvrages: [...NEUF, 'tr-fond', 'tr-murs'], date: an(1186, 1187, .3, .7),
+    avant: () => 'Les gens attendent sous la pluie. On ferme la porte du chœur, et on bâtit les deux bras de la croix. Au bout du bras, une rose. Colin l’a tracée. Il a vingt ans de métier, et il court encore.',
     monde(R) { const s = R.s; R.S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, [...NEUF, 'tr-fond']); s.flags.vieille = [0, 1]; s.flags.sacre = 2; delete s.flags.portes; R.S.reserve({ pierre: .2, bois: .3, chaux: .25, fer: .3, plomb: .1, verre: .1, taille: .3 }); },
-    place(R, T) { vitrer(R); R.chose('tasP').sol(-1.2, 27.6, .2); R.Ma.pose(1.2, 29.0, [1, 20]); R.qui('perrin').pose(3.4, 27.6, [1.2, 29.0]); R.qui('colin', 'colin3').pose(-.8, 25.6, [1.2, 29.0]); },
+    place(R, T) { vitrer(R); R.chose('tasP').sol(-.8, 28.4, .2); R.Ma.pose(2.4, 28.8, [1, 20]); R.qui('perrin').pose(4.8, 27.2, [2.4, 28.8]); R.qui('colin', 'colin3').pose(-1.6, 24.6, [2.4, 28.8]); },
     async debut(R) { await R.dits(['colin', 'J’ai compté les pierres du mur, maître. J’ai arrêté à midi.'], ['perrin', 'Moi, je compte les jours de paie. C’est plus court.']); },
-    mots: { 3: ['colin', 'On voit la rivière, d’ici ! Et ma mère qui fait signe !'], 6: ['perrin', 'Il monte plus vite que mes trous ne descendent.'] },
-    etapes: [taille(), leve({ roue: 1, qui: 'colin' }), pose()],
+    dits: { arc: [['colin', 'La rose se ferme par le haut. Le cintre est rond, comme une roue. J’ai mesuré deux fois.']], etage: [['perrin', 'Encore plus haut ? Moi, je vous aide d’ici. Je regarde.']], decintre: [['colin', 'On ôte le bois. C’est le moment où personne ne parle.']] },
+    mots: { 8: ['colin', 'On voit la rivière, d’ici ! Et ma mère qui fait signe !'], 17: ['perrin', 'Il monte plus vite que mes trous ne descendent.'] },
+    etapes: gestes({ roue: 1, qui: 'colin' }),
     aides: [
       { id: 'colas', j: 0, dit: 'Colas, fils de Thierry. Mon père taillait droit, sauf le lundi. Moi, c’est le mardi.', oui: 'Quel jour on est ?' },
       { id: 'pernelle', j: 1, dit: 'Pernelle. Ma fille marche avec moi, maintenant. À deux, on irait à Rome. On ira juste en haut.', oui: 'Allez, ma grande !' },
-      { id: 'martin', j: 2, eq: 8, dit: 'Martin. Je suis le petit cousin de Garin. Oui, celui-là. J’ai grandi. Et j’ai des cousins.', oui: 'Les cousins ! On monte !' },
+      { id: 'martin', j: 2, dit: 'Martin. Je suis le petit cousin de Garin. Oui, celui-là. J’ai grandi. Et j’ai des cousins.', oui: 'Les cousins ! On monte !' },
     ],
   }),
 
   // ── La nef ─────────────────────────────────────────────────────────────────
-  nef: elever({
-    n: 30, lot: 3, gages: 2, L: [['n1-murs', .345, .47, 3], ['n1-murs', .47, 1, 1], ['n1-haut', .16, .86, 5]], loin: [['tr-haut', .35, 1, 0, .4], ['tr-char', 0, 1, .4, .7], ['tr-vout', 0, 1, .6, 1], ['n2-fond', 0, 1, 0, .15], ['n2-murs', 0, 1, .15, .7], ['n1-vbas', 0, 1, .25, .5, { strike: 0 }], ['n1-trib', 0, 1, .3, .5], ['n2-vbas', 0, 1, .55, .85, { strike: 0 }], ['n2-trib', 0, 1, .7, .9], ['n2-haut', 0, .8, .8, 1]],
-    ref: [-15.6, 14.4], filtre: i => (/aisleWall|tri|cle/.test(i.p.key)) && i.p.z > 0, col: q => q.z > 12 || q.z < 10 /* le bas-côté se monte du dehors */, P: (T, q) => q.q.z > 12 ? null : CULEE(-12.5), W: [-8.2, 23.4], ouvrages: EGLISE, date: an(1190, 1196),
-    avant: () => 'Un bas-côté, puis l’autre. Une travée, puis la suivante. On ne compte plus les gens sur le chantier. Eux, ils se comptent tous les samedis, devant la bourse.',
+  nef: pan({
+    n: 127, gages: 2, plus: 28, la: [['tr-haut', 1], ['tr-char', 1], ['n2-fond', 1], ['n2-murs', .3], ['n1-murs', .72]], ref: [-15.6, 1], W: [-22.8, -1.4], B: [-14.4, -.2, .1], B2: [-10.8, -2.6, .1], gauche: 1, ouvrages: EGLISE, date: an(1190, 1191, .3, .7),
+    avant: () => 'Un bas-côté, puis l’autre. Une travée, puis la suivante. Dans chacune, une grande arcade. Celle-ci est pour vous, de la première pierre à la clef.',
     monde(R) { const s = R.s; R.S.atelier('puits', 'loge', 'forge', 'charpente'); finis(R, [...NEUF, 'tr-fond', 'tr-murs', 'n1-fond']); s.flags.sacre = 2; s.flags.maison = s.choix.long ? 0 : 1; s.flags.vieille = [0, 0]; s.flags.mur = 1; s.flags.bouche = 0; R.S.gens({ tailleurs: 4, charpentiers: 2, forgerons: 1, manoeuvres: 4 }); R.S.reserve({ pierre: .3, bois: .4, chaux: .35, fer: .3, plomb: .3, verre: .1, taille: .4 }); },
-    place(R, T) { vitrer(R); auge(R, T, -21.4, 23.2); R.Ma.pose(-15.4, 27.2, [-15, 14]); R.qui('perrin').pose(-13.2, 25.8, [-15.4, 27.2]); R.qui('colin', 'colin3').pose(-17.6, 25.2, [-15.4, 27.2]); },
+    place(R, T) { vitrer(R); R.chose('tasP').sol(-8.8, .4, .2); R.Ma.pose(-15.6, -3.8, [-15.6, 5]); R.qui('perrin').pose(-12.8, -4.0, [-15.6, -3.8]); R.qui('colin', 'colin3').pose(-18.6, -3.0, [-15.6, -3.8]); },
     async debut(R) { await R.dits(['colin', 'Le plus long, c’est la nef. Après, il ne restera que la porte.'], ['perrin', 'Et le trou devant la porte. C’est toujours moi, le trou.']); },
-    mots: { 3: ['colin', 'On ne porte plus rien : tout monte par la roue !'], 5: ['perrin', 'Je vois le chœur, par-dessus le petit mur. Il nous attend.'], 8: ['colin', 'De près, c’est un mur. De loin, c’est une église.'] },
-    etapes: [gacheur(cote(1.4)), leve({ roue: 1, type: 'mixte', but: 'Levez les pierres et le mortier, avec la roue.' }), pose()],
+    dits: { arc: [['colin', 'Le cintre d’abord. Les pierres ensuite, des deux côtés à la fois. La clef en dernier.']], etage: [['perrin', 'Montez les planches, maître. Moi, je tiens la terre.']], decintre: [['colin', 'Si l’arc descend d’un doigt, c’est normal. De deux doigts, courez.']] },
+    mots: { 8: ['colin', 'On ne porte plus rien jusqu’en haut : tout monte par la roue !'], 16: ['perrin', 'Je vois le chœur, par-dessus le petit mur. Il nous attend.'], 24: ['colin', 'De près, c’est un mur. De loin, c’est une église.'] },
+    etapes: gestes({ roue: 1, qui: 'colin' }),
     aides: [
-      { id: 'bastien', j: 0, dit: 'Bastien, fils de Baudouin. Je gâche, et je chante juste. On ne sait pas d’où ça vient.', oui: 'Trois de sable, un de chaux !' },
+      { id: 'bastien', j: 0, dit: 'Bastien, fils de Baudouin. Je taille, et je chante juste. On ne sait pas d’où ça vient.', oui: 'Une pierre par couplet !' },
       { id: 'agnes', j: 1, dit: 'Agnès, fille de Pernelle. J’ai appris à marcher dans une roue. Je ne sais toujours pas tourner.', oui: 'Tout droit, donc !' },
-      { id: 'martin', j: 2, eq: 8, dit: 'Martin. On est trente-deux, maintenant. Le dimanche, on fait la messe entre nous.', oui: 'Chacun son échelle !' },
+      { id: 'martin', j: 2, dit: 'Martin. On est trente-deux, maintenant. Le dimanche, on fait la messe entre nous.', oui: 'Chacun son échelle !' },
     ],
   }),
 
@@ -134,63 +136,67 @@ export const SUITE = {
   }),
 
   // ── Les portes ─────────────────────────────────────────────────────────────
-  portails: elever({
-    n: 21, lot: 3, gages: 2.5, L: [['fa-port', .09, .30]], ref: D => [D.xF - 5, 11.5], filtre: i => /front0s/.test(i.p.key) && i.p.z > 0, W: D => [D.xF - 13.6, 7.6], B: D => [D.xF - 9.4, 19.4, .1], B2: D => [D.xF - 13.0, 20.0, .1], ouvrages: [...EGLISE, 'fa-fond', 'fa-port'], date: an(1199, 1203, .35, .6),
-    avant: () => 'Trois portes, et autour de chacune, des arcs l’un dans l’autre. Chaque pierre a ses feuilles. Lambert veut que personne ne trouve deux fois la même.',
-    monde(R) { ouest(R); }, place(R, T) { const w = R.M.plan.D.xF; vitrer(R); R.chose('tasP').sol(w - 7.2, 21.0, .2); R.Ma.pose(w - 13.4, 15.4, [w, 9]); R.qui('lambert').pose(w - 10.6, 16.6, [w - 13.4, 15.4]); R.qui('jehanne', 'jehanne2').pose(w - 11.0, 13.4, [w - 13.4, 15.4]); },
+  portails: pan({
+    n: 199, gages: 2.5, plus: 36, la: [['fa-port', .30]], ref: D => [D.xF - 5, 11.5], W: D => [D.xF - 13.6, 7.6], B: D => [D.xF - 9.4, 19.0, .1], B2: D => [D.xF - 13.0, 20.0, .1], ouvrages: [...EGLISE, 'fa-fond', 'fa-port'], date: an(1199, 1200, .35, .6),
+    avant: () => 'Trois portes, et autour de chacune, des arcs l’un dans l’autre. Chaque pierre a ses feuilles. La porte du midi est pour vous. Lambert veut que personne ne trouve deux fois la même feuille.',
+    monde(R) { ouest(R); }, place(R, T) { const w = R.M.plan.D.xF; vitrer(R); R.chose('tasP').sol(w - 9.6, 21.6, .2); R.Ma.pose(w - 13.4, 15.4, [w, 9]); R.qui('lambert').pose(w - 10.6, 16.6, [w - 13.4, 15.4]); R.qui('jehanne', 'jehanne2').pose(w - 11.0, 13.4, [w - 13.4, 15.4]); },
     async debut(R) { await R.dits(['lambert', 'Quatre coups, et la feuille sort. Elle était dedans. Vous enlevez ce qui la gêne.'], ['jehanne', 'Il m’a dit la même chose. J’ai enlevé la feuille aussi.']); },
-    mots: { 2: ['lambert', 'Celle-là pousse vraiment. Arrosez-la.'], 5: ['jehanne', 'Maître ! On passe déjà dessous sans se baisser !'] },
-    etapes: [taille({ nom: 'Sculpter', but: 'Sculptez des pierres, au tréteau.', fait: sculpter, objet: 'claveau', paie: 4 }), leve({ roue: 1, type: 'claveau', qui: 'jehanne' }), pose({ type: 'claveau' })],
+    dits: { arc: [['lambert', 'Trois arcs l’un dans l’autre, et un seul bois pour les tenir. Le petit d’abord.']], etage: [['jehanne', 'On monte les planches. Lambert dit qu’il ne regarde pas. Il regarde.']], decintre: [['lambert', 'Doucement. Mes feuilles n’ont pas l’habitude du vide.']] },
+    mots: { 12: ['lambert', 'Celle-là pousse vraiment. Arrosez-la.'], 32: ['jehanne', 'Maître ! On passe déjà dessous sans se baisser !'] },
+    etapes: gestes({ roue: 1, qui: 'jehanne', taille: { nom: 'Sculpter', but: 'Sculptez une pierre, au tréteau.', paie: 3 } }),
     aides: [
       { id: 'colas', j: 0, dit: 'Colas. Le mardi, mes feuilles sont un peu molles. Lambert dit que c’est l’automne.', oui: 'On est jeudi, ça ira !' },
       { id: 'agnes', j: 1, dit: 'Agnès. J’ai mis des clous neufs sous mes sabots. Les vôtres glissent, je les ai entendus.', oui: 'Tout droit !' },
-      { id: 'martin', j: 2, eq: 8, dit: 'Martin. On a perdu un cousin, dans la nef. Il s’est marié. On est trente et un.', oui: 'À la mémoire du cousin !' },
+      { id: 'martin', j: 2, dit: 'Martin. On a perdu un cousin, dans la nef. Il s’est marié. On est trente et un.', oui: 'À la mémoire du cousin !' },
     ],
   }),
   /** Le reste du mur, jusqu'au pied de la rose. */
-  couchant: elever({
-    n: 24, lot: 3, gages: 2.5, L: [['fa-port', .31, .97]], ref: D => [D.xF + 5.4, 21], filtre: i => /towerSide/.test(i.p.key) && i.p.z > 0, col: q => q.z > 19, W: D => [D.xF + 14.0, 25.0], B: D => [D.xF + .6, 27.0, .1], B2: D => [D.xF - 3.0, 27.4, .1], ouvrages: [...EGLISE, 'fa-fond', 'fa-port'], date: an(1203, 1207, .3, .7),
-    avant: () => 'Au-dessus des portes, il y a encore cent pieds de mur. Et deux tours, une à chaque bout, qui commencent tout doucement, comme si de rien n’était.',
-    monde(R) { ouest(R); }, place(R, T) { const w = R.M.plan.D.xF; vitrer(R); R.chose('tasP').sol(w + 3.0, 28.2, .2); R.Ma.pose(w + 6.6, 29.4, [w + 6, 20]); R.qui('jehanne', 'jehanne2').pose(w + 4.4, 26.4, [w + 6.6, 29.4]); R.qui('lambert').pose(w + 8.8, 27.4, [w + 6.6, 29.4]); },
+  couchant: pan({
+    n: 95, gages: 2.5, plus: 24, la: [['fa-port', .60]], ref: D => [D.xF + 6.4, 22], W: D => [D.xF + 14.0, 25.4], B: D => [D.xF + 5.6, 25.8, .1], B2: D => [D.xF + 1.4, 27.0, .1], ouvrages: [...EGLISE, 'fa-fond', 'fa-port'], date: an(1203, 1204, .3, .7),
+    avant: () => 'Au-dessus des portes, il y a encore cent pieds de mur. Et deux tours, une à chaque bout, qui commencent tout doucement, comme si de rien n’était. À vous les deux premières fenêtres.',
+    monde(R) { ouest(R); }, place(R, T) { const w = R.M.plan.D.xF; vitrer(R); R.chose('tasP').sol(w + 4.4, 28.6, .2); R.Ma.pose(w + 7.6, 29.4, [w + 6, 20]); R.qui('jehanne', 'jehanne2').pose(w + 3.6, 24.4, [w + 7.6, 29.4]); R.qui('lambert').pose(w + 9.8, 27.6, [w + 7.6, 29.4]); },
     async debut(R) { await R.dits(['jehanne', 'Ici, pas de feuilles. Des pierres droites, et beaucoup.'], ['lambert', 'Quel dommage.'], ['jehanne', 'On ira plus vite.']); },
-    mots: { 3: ['jehanne', 'Le banc d’Oudart est à l’ombre, maintenant. Il râle.'], 6: ['lambert', 'D’en bas, on ne verra jamais mes feuilles. Dieu, si.'] },
-    etapes: [taille(), leve({ roue: 1, qui: 'jehanne' }), pose()],
+    dits: { baie: [['jehanne', 'Deux petites fenêtres, côte à côte. Un petit cintre pour chacune.']], etage: [['jehanne', 'Vous êtes trop bas, maître. On monte les planches.']], decintre: [['jehanne', 'On ôte le bois. Elles tiendront : c’est moi qui ai compté.']] },
+    mots: { 8: ['jehanne', 'Le banc d’Oudart est à l’ombre, maintenant. Il râle.'], 16: ['lambert', 'D’en bas, on ne verra jamais mes feuilles. Dieu, si.'] },
+    etapes: gestes({ roue: 1, qui: 'jehanne' }),
     aides: [
       { id: 'lucie', j: 0, dit: 'Lucie. Je taille des visages. Mais un mur, ça se paie au même prix, et ça ne se plaint pas.', oui: 'Je ferai une pierre qui sourit.' },
       { id: 'renart', j: 1, dit: 'Renart. J’ai marché dans la roue de Chartres et celle de Reims. La vôtre grince mieux.', oui: 'En route !' },
-      { id: 'martin', j: 2, eq: 8, dit: 'Martin. Trente-trois : le cousin est revenu, avec sa femme. Elle pose mieux que lui.', oui: 'Madame d’abord !' },
+      { id: 'martin', j: 2, dit: 'Martin. Trente-trois : le cousin est revenu, avec sa femme. Elle pose mieux que lui.', oui: 'Madame d’abord !' },
     ],
   }),
 
   // ── La rose ────────────────────────────────────────────────────────────────
-  rose: elever({
-    n: 21, lot: 3, nb: 3, gages: 2.5, L: [['fa-rose', .165, .57]], ref: D => [D.xF - 4, 5], creux: 5.6, filtre: i => /roseWall/.test(i.p.key), W: D => [D.xF - 13.8, -5.6], B: D => [D.xF - 9.6, 6.6, .1], B2: D => [D.xF - 13.2, 7.2, .1], ouvrages: [...EGLISE, 'fa-fond', 'fa-port', 'fa-rose'],
-    date: an(1208, 1210, .45, .85, 1),
+  rose: pan({
+    n: 146, gages: 2.5, plus: 56, la: [['fa-rose', .57]], ref: D => [D.xF - 4, 3], W: D => [D.xF - 13.8, -5.6], B: D => [D.xF - 8.4, 6.8, .1], B2: D => [D.xF - 12.6, 7.6, .1], ouvrages: [...EGLISE, 'fa-fond', 'fa-port', 'fa-rose'],
+    date: an(1208, 1209, .45, .7, 1),
     async fait(R) { const s = R.s, r = s.choix.rose === 0 ? .62 : 1; if ((s.par.rose ?? 1) !== r) await R.J.rebatit({ rose: r }); },
     avant: R => (R.s.choix.rose === 2 ? 'On redescend la roue, on la remonte, et cette fois on la monte juste. ' : 'La roue a tenu par terre. Il reste à la faire tenir debout. ') + 'Chaque pierre porte sa marque, et chaque marque a sa place sur le grand cintre rond.',
-    monde(R) { ouest(R); finis(R, ['fa-port']); }, place(R, T) { const w = R.M.plan.D.xF; vitrer(R); R.chose('tasP').sol(w - 6.4, 7.6, .2); R.Ma.pose(w - 15.0, 2.4, [w, 0]); R.qui('jehanne', 'jehanne3').pose(w - 12.4, .4, [w - 15, 2.4]); R.qui('lambert').pose(w - 12.0, 3.6, [w - 15, 2.4]); },
+    monde(R) { ouest(R); finis(R, ['fa-port']); }, place(R, T) { const w = R.M.plan.D.xF; vitrer(R); R.chose('tasP').sol(w - 10.4, 10.0, .2); R.Ma.pose(w - 15.0, 2.4, [w, 0]); R.qui('jehanne', 'jehanne3').pose(w - 12.4, .4, [w - 15, 2.4]); R.qui('lambert').pose(w - 12.0, 4.0, [w - 15, 2.4]); },
     async debut(R) { await R.dits(['jehanne', 'On commence par le bas, et on tourne des deux côtés. La dernière entre en haut, ou elle n’entre pas.'], ['lambert', 'Et si elle n’entre pas ?'], ['jehanne', 'On ne dit pas ces choses-là.']); },
-    mots: { 3: ['jehanne', 'La moitié ! On dirait un sourire !'], 5: ['lambert', 'Le soir passe déjà au travers. Regardez par terre.'] },
-    etapes: [taille({ nom: 'Sculpter', but: 'Taillez les pierres de la rose.', fait: sculpter, objet: 'claveau', paie: 4 }), leve({ roue: 1, type: 'claveau', qui: 'jehanne' }), pose({ but: 'Montez les poser sur le grand cintre.', geste: claveler, haut: 1 })],
+    dits: { arc: [['jehanne', 'Le bois d’abord, rond comme la roue. La pierre après. Toujours dans cet ordre.']], etage: [['lambert', 'Encore un étage. Je ne regarde plus en bas. Ni en haut.']], decintre: [['jehanne', 'On ôte le bois. Reculez tous. Non, pas vous, maître.']] },
+    mots: { 16: ['jehanne', 'La moitié ! On dirait un sourire !'], 26: ['lambert', 'Le soir passe déjà au travers. Regardez par terre.'] },
+    etapes: gestes({ roue: 1, qui: 'jehanne', taille: { nom: 'Sculpter', but: 'Taillez une pierre de la rose.', paie: 3 } }),
     aides: [
       { id: 'lucie', j: 0, dit: 'Lucie. Une roue de pierre avec des fleurs dedans ? J’aurais payé pour la faire. Trop tard.', oui: 'La plus belle, je la mets en haut.' },
       { id: 'renart', j: 1, dit: 'Renart. Une roue pour monter une roue. Je n’ai pas tout compris, mais je marche.', oui: 'Et ça tourne !' },
-      { id: 'martin', j: 2, eq: 8, dit: 'Martin. Pour la rose, les cousins viennent se peigner. Je ne les ai jamais vus comme ça.', oui: 'Pas touche, vos mains !' },
+      { id: 'martin', j: 2, dit: 'Martin. Pour la rose, les cousins viennent se peigner. Je ne les ai jamais vus comme ça.', oui: 'Pas touche, vos mains !' },
     ],
   }),
 
   // ── Les tours ──────────────────────────────────────────────────────────────
-  tours: elever({
-    n: 24, lot: 3, gages: 3, L: [['fa-tourS', .02, .85]], loin: [['fa-tourN', 0, .97]], ref: D => [D.xF + 5.4, 21], filtre: i => /belfry/.test(i.p.key), col: q => q.z > 19, W: D => [D.xF + 14.0, 25.0], ouvrages: [...EGLISE, 'fa-fond', 'fa-port', 'fa-rose', 'fa-ver', 'fa-sol', 'fa-tourN', 'fa-tourS'], date: an(1215, 1218, .5, .85, 1),
-    avant: () => 'Oudart disait qu’une église sans tours ressemble à un homme sans chapeau. Il n’en a jamais porté. On les monte quand même, une pour lui, une pour les cloches.',
-    monde(R) { ouest(R); finis(R, ['fa-port', 'fa-rose', 'fa-ver', 'fa-sol']); }, place(R, T) { const w = R.M.plan.D.xF; vitrer(R); T.tas = [w + 1.6, 26.8]; R.chose('tasP').sol(...T.tas, .2); R.chose('tasP').sol(w - .4, 28.2, 1.1); R.Ma.pose(w + 6.6, 29.4, [w + 6, 20]); R.qui('jehanne', 'jehanne3').pose(w + 8.8, 27.4, [w + 6.6, 29.4]); R.qui('perrin', 'perrin2').pose(w + 4.2, 28.0, [w + 6.6, 29.4]); },
+  tours: pan({
+    n: 71, gages: 3, plus: 39, la: [['fa-tourS', .80], ['fa-tourN', .90]], ref: D => [D.xF + 6.4, 22], W: D => [D.xF + 14.0, 25.4], B: D => [D.xF + 5.6, 25.8, .1], B2: D => [D.xF + 1.4, 27.0, .1], ouvrages: [...EGLISE, 'fa-fond', 'fa-port', 'fa-rose', 'fa-ver', 'fa-sol', 'fa-tourN', 'fa-tourS'], date: an(1215, 1216, .5, .7, 1),
+    avant: () => 'Oudart disait qu’une église sans tours ressemble à un homme sans chapeau. Il n’en a jamais porté. Il manque une ouverture, tout en haut, pour laisser sortir les cloches. Elle est pour vous.',
+    monde(R) { ouest(R); finis(R, ['fa-port', 'fa-rose', 'fa-ver', 'fa-sol']); }, place(R, T) { const w = R.M.plan.D.xF; vitrer(R); R.chose('tasP').sol(w + 4.4, 28.6, .2); R.chose('tasP').sol(w + 2.0, 29.6, 1.1); R.Ma.pose(w + 7.6, 29.4, [w + 6, 20]); R.qui('jehanne', 'jehanne3').pose(w + 9.8, 27.6, [w + 7.6, 29.4]); R.qui('perrin', 'perrin2').pose(w + 3.6, 24.4, [w + 7.6, 29.4]); },
     async debut(R) { await R.dits(['jehanne', 'Deux cents pieds. Le temps qu’une pierre arrive en haut, on a oublié pourquoi on l’a envoyée.'], ['perrin', 'Moi, je reste en bas. J’ai une réputation.']); },
-    mots: { 3: ['jehanne', 'Les corbeaux nous regardent de travers. On est chez eux.'], 6: ['perrin', 'On voit la tour depuis chez ma sœur ! Elle habite loin !'] },
-    etapes: [porteur(), leve({ roue: 1, qui: 'jehanne' }), pose()],
+    dits: { arc: [['jehanne', 'Même ici, il faut du bois sous l’arc. Le vent n’aide pas. Il pousse.']], etage: [['perrin', 'Encore plus haut ? Je vous garde de la soupe.']], decintre: [['jehanne', 'On ôte le bois, et on écoute. Si rien ne craque, c’est fini.']] },
+    mots: { 6: ['jehanne', 'Les corbeaux nous regardent de travers. On est chez eux.'], 12: ['perrin', 'On voit la tour depuis chez ma sœur ! Elle habite loin !'] },
+    etapes: gestes({ roue: 1, qui: 'jehanne' }),
     aides: [
-      { id: 'odette', j: 0, dit: 'Odette. Je porte jusqu’à la poulie, pas plus haut. Ma mère m’a parlé de vos escaliers.', oui: 'Jusqu’à la poulie, hein.' },
+      { id: 'odette', j: 0, dit: 'Odette. J’ai porté des pierres vingt ans. Un matin, j’ai pris le ciseau. C’est moins lourd.', oui: 'Je taille assise, hein.' },
       { id: 'agnes', j: 1, dit: 'Agnès. J’ai fait le compte avec ma mère : à nous deux, on a marché jusqu’à la lune.', oui: 'On n’y a vu personne !' },
-      { id: 'martin', j: 2, eq: 6, dit: 'Martin. Le plus petit cousin a dix ans. Il monte en premier, il n’a peur de rien. Moi, si.', oui: 'Attendez-moi, là-haut !' },
+      { id: 'martin', j: 2, dit: 'Martin. Le plus petit cousin a dix ans. Il monte en premier, il n’a peur de rien. Moi, si.', oui: 'Attendez-moi, là-haut !' },
     ],
   }),
   /** La cage de chêne où pendront les cloches. */

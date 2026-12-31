@@ -8,7 +8,7 @@ import { TR, litM } from './metiers.js';
 import { brandit, campe, elan, fil, mains } from './mouvement.js';
 import { Marque, Pierre, Planches, en, enBras, mene, souleve } from './trajet.js';
 import { brassee } from './gestes.js';
-import { Carriere, HAUT, TOIT, plancher, poste } from './pierres.js';
+import { Carriere, HAUT, TOIT, plancher } from './pierres.js';
 import { GND } from '../world/terrain.js';
 import { clamp, lerp } from '../core/util.js';
 const { PI, sin, cos, abs, min, max, hypot, floor, atan2 } = Math;
@@ -40,12 +40,22 @@ export class Murs extends Travail {
   constructor(R, id, D) { super(R, id, D); const t = this.t; if (t.v !== 2) { /* une partie d'avant : ses murs montaient tout seuls, on les reprend à la première pierre */ Object.assign(t, { v: 2, m: 0, mi: 0, md: -1, f: [0, 0, 0], moi: [0, 0, 0] }); this.d = [0, 0, 0]; } this.fini = false; this.M = []; this.haut = false; this.cordee = []; this.port = new Set(); this.finie = this.marque = null; }
   /** Prépare les pierres, les échafaudages, la potence en morceaux. */
   installe() {
-    const R = this.R, W = R.M.W, C = this.C = new Carriere(R.M, 'cx-murs'), t = this.t; this.N = C.N; for (const k of ['f', 'moi']) t[k] = t[k].map(v => min(v, C.N)); this.d = t.f.slice(); C.commence(t.f[2]); this.M = montages(C.U, C.F); t.m = min(t.m, this.M.length); this.fini = t.m >= this.M.length;
+    const R = this.R, W = R.M.W, C = this.C = new Carriere(R.M, 'cx-murs'), t = this.t; this.N = C.N; for (const k of ['f', 'moi']) t[k] = t[k].map(v => min(v, C.N)); this.d = t.f.slice(); C.commence(t.f[2]); this.M = montages(C.U, C.F); t.m = min(t.m, this.M.length); this.fini = this.complet;
     const [mur, chap] = [C.L.find(i => /^amb/.test(i.p.key)), C.L.find(i => !/^amb/.test(i.p.key))]; this.Q = [...W.byItem.get(chap), W.byItem.get(mur)[0]]; this.pl = new Planches(R, this.Q, C); this.B.b && R.jette(this.B.b); this.B.b = null; const lache = R.suit({ ote: () => { C.lache(); if (R.Ma.niv) R.Ma.change(null); this.marque = null; for (const q of this.Q) { q.main = null; q.h = q.tgt = 0; } W.dirty = true; R.M.solCx = null; W.baisse['cx-murs'] = 0; } }); this.lache = lache;
     this.piece = {}; const g = (x, z) => R.M.C.ground(x, z), [X, Z] = ETABLI, y = this.ye = g(X + 1.8, Z) + .555, P = this.piece; P.t1 = R.chose('treteau').pose(X + .25, y - .555, Z - .55, PI / 2); P.t2 = R.chose('treteau').pose(X + 1.42, y - .555, Z - .1, PI / 2); P.bras = R.chose('potenceN').oriente(X, y, Z, COUCHE); P.rea = R.chose('rea'); P.axe = R.chose('axe');
     P.mat = R.chose('matE'); P.rouleau = R.chose('corde').pose(X + 2.6, g(X + 2.6, Z + .5), Z + .5); P.plat = R.chose('plvide').pose(X + 3.5, g(X + 3.5, Z - .3) + .06, Z - .3, .3);
     P.bois = [[0, 0], [.16, 0], [.32, 0], [.08, .13], [.24, .13]].map(([u, h]) => R.chose('etai').pose(X + 4.6 + u, g(X + 4.6, Z - 2) + .07 + h, Z - 1.4 + u * .2, PI / 2 + .04 * u)); P.claies = [0, 1, 2, 3].map(i => R.chose('claie').pose(X + 5.9, g(X + 5.9, Z - 2) + .05 + i * .07, Z - 1.5, PI / 2 + .1 * (i % 2))); this.etat(0); C.montre();
   }
+  /** Tout est posé, et le dernier bois est ôté. */
+  get complet() { return this.t.m >= this.M.length && this.t.f[2] >= this.N; }
+  // ── Ce qui change d'un mur à l'autre (pan.js) ──────────────────────────────
+  /** Le bout d'échafaudage où se dresse la potence, et à quelle distance de son milieu ; la hauteur de l'étage k. */
+  get q0() { return this.Q[4]; }
+  get u0() { return 0; }
+  niv(k) { return plancher(k); }
+  /** Les gestes d'un montage, et ce qu'on en dit la première fois. */
+  geste_(X) { return SUITES[X.g]; }
+  dits_(X) { const t = this.t, L = DITS[X.g === 'etage' ? 'etage' + min(X.k, 2) : X.g === 'cintre' ? X.genre : X.g]; if (!L || X.genre === 'baie' && t.baie) return null; if (X.genre === 'baie') t.baie = 1; return L; }
   // ── Où en est le bois ──────────────────────────────────────────────────────
   /** L'étage où l'on travaille ; la poulie est-elle debout ? */
   get etage() { let k = 0; for (let i = 0; i < this.t.m; i++) if (this.M[i].g === 'etage') k = this.M[i].k; return k; }
@@ -66,7 +76,7 @@ export class Murs extends Travail {
     this.debout(levee, haut); if (!k) { this.pl.dresse(this.etage); this.deplace(); }
   }
   /** Où se dresse la potence, à l'étage k : la travée du midi, là où l'on arrive avec les pierres. */
-  place(k) { const q = this.Q[4], y = plancher(k), [x, , z] = en(q, 0, 2.91, 0), [bx, , bz] = en(q, 0, 1.05, 0); return { x, z, a: q.a, y: y + 2.45, g: this.R.M.C.ground(x, z), bx, bz, sol: y }; }
+  place(k) { const q = this.q0, u = this.u0, y = this.niv(k), [x, , z] = en(q, u, 2.91, 0), [bx, , bz] = en(q, u, 1.05, 0); return { x, z, a: q.a, y: y + 2.45, g: this.R.M.C.ground(x, z), bx, bz, sol: y }; }
   /** La potence, au a-ième geste de sa construction. */
   debout(a, k) {
     const R = this.R, P = this.piece, L = this.place(max(1, k)), fini = a >= 15, [X, Z] = ETABLI, y = this.ye;
@@ -76,7 +86,11 @@ export class Murs extends Travail {
     if (a >= 7 && !fini && this.tenu !== 'bras') { const b = a >= 8 ? L : null; if (b) this.bras(b.bx, b.y, b.bz, quat(0, b.a, 0)); }
     if (a >= 8) { P.ch ||= R.chose('cheville'); const h = lerp(.24, -.06, clamp((a - 8) / 3)), c = en(this.Q[4], 0, 1.05 + .17, L.y - 1.12 + h); P.ch.montre(true).pose(...c, L.a); } else P.ch?.montre(false);
     if (!fini) { this.L = null; return; }
-    if (this.L && abs(this.L.y - L.y) < .01) return; this.L = L; this.pot ||= R.chose('potence'); this.mat ||= R.chose('matE'); this.cd ||= R.corde(.016, 12); this.plv ||= R.chose('plvide'); this.pot.pose(L.bx, L.y, L.bz, L.a); this.mat.pose(L.bx, L.y, L.bz, L.a); repos(R, this);
+    this.plante(L);
+  }
+  /** La potence, toute montée, avec sa corde et son plateau. */
+  plante(L) {
+    const R = this.R; if (this.L && abs(this.L.y - L.y) < .01) return; this.L = L; this.pot ||= R.chose('potence'); this.mat ||= R.chose('matE'); this.cd ||= R.corde(.016, 12); this.plv ||= R.chose('plvide'); this.pot.pose(L.bx, L.y, L.bz, L.a); this.mat.pose(L.bx, L.y, L.bz, L.a); repos(R, this);
   }
   /** Le bras et sa poulie, tout montés, avec l'orientation q. */
   bras(x, y, z, q) { const P = this.piece; P.bras.oriente(x, y, z, q); v0.set(0, -.28, 1.86).applyQuaternion(q); P.rea.oriente(x + v0.x, y + v0.y, z + v0.z, q); P.axe.oriente(x + v0.x, y + v0.y, z + v0.z, q); return P.bras; }
@@ -119,7 +133,7 @@ export class Murs extends Travail {
   // ── La chaîne ──────────────────────────────────────────────────────────────
   dispo(j) { return j === 1 ? min(this.t.f[0], this.plein) - this.d[1] : j ? this.t.f[1] - this.d[2] : this.N - this.d[0]; }
   peut(j) {
-    const d = this.d; if (!this.M.length || this.fini) return false; if (j === 0) return this.levee ? d[0] < this.N && d[0] - d[1] < TAS : d[0] < this.M[0].r && d[0] - d[2] < TAS;
+    const d = this.d; if (!this.C || this.fini) return false; if (j === 0) return this.levee ? d[0] < this.N && d[0] - d[1] < TAS : d[0] < (this.M[0]?.r ?? this.N) && d[0] - d[2] < TAS;
     return this.dispo(j) > 0 && (j === 1 ? this.levee && !!this.L && d[1] - d[2] < LAHAUT : d[2] < this.borne);
   }
   passe(j, moi, q) {
@@ -127,15 +141,15 @@ export class Murs extends Travail {
     if (j === 0 && !this.levee) { /* au ras du sol : du tas, elle ira droit au mur */ if (moi) this.enj = null; for (let i = 0; i < q; i++) this.range(1); this.depuis = null; this.t.f[1] += q; this.d[1] += q; this.acheve(0, moi, q); if (moi) this.paye(0, q); return; }
     if (j === 1) { const c = this.cordee.find(c => c.moi === moi); this.cordee = this.cordee.filter(x => x !== c); this.montees = c?.L.slice(); } super.passe(j, moi, q);
   }
-  acheve(j, moi, q) { super.acheve(j, moi, q); this.fini = this.t.m >= this.M.length; if (this.decide && this.mt !== this.mtVu && !this.main) this.decide(async () => { }); /* vos gens ont posé la dernière pierre qu'on pouvait : au bois, maintenant */ }
+  acheve(j, moi, q) { super.acheve(j, moi, q); this.fini = this.complet; if (this.decide && this.mt !== this.mtVu && !this.main) this.decide(async () => { }); /* vos gens ont posé la dernière pierre qu'on pouvait : au bois, maintenant */ }
   monte() { super.monte(); this.C?.montre(); }
 
   // ── Ce qu'on peut faire ────────────────────────────────────────────────────
-  async choisit() { const X = this.mt, t = this.t; if (X && !this.main && t.md !== t.m) { t.md = t.m; const L = DITS[X.g === 'etage' ? 'etage' + min(X.k, 2) : X.g === 'cintre' ? X.genre : X.g]; if (L && (X.genre !== 'baie' || !t.baie)) { if (X.genre === 'baie') t.baie = 1; await this.R.dits(...L.filter(d => this.R.P[d[0]])); this.R.garde(); } } this.mtVu = this.mt; return super.choisit(); }
+  async choisit() { const X = this.mt, t = this.t; if (X && !this.main && t.md !== t.m) { t.md = t.m; const L = this.dits_(X); if (L) { await this.R.dits(...L.filter(d => this.R.P[d[0]])); this.R.garde(); } } this.mtVu = this.mt; return super.choisit(); }
   actions(met) {
     const E = this.E, X = this.mt, M = this.marque; if (this.main) { met({ ou: () => M.c, nom: 'Poser la pierre', ic: 'pose', r: M.r }, 2, () => this.maconne()); return; }
     let la = [0, -99, 0]; const prends = () => { const o = this.bonne(); return la = o ? [o.x, o.y, o.z] : la; /* quelqu'un vient de la prendre : le doigt ne file pas ailleurs */ };
-    if (X && (!this.haut || X.g !== 'decintre')) { const S = SUITES[X.g]; met({ ou: () => this.haut ? en(this.Q[4], .1, .45, this.pl.haut() + 1.2) : S.ou(this, X), nom: S.nom(X), ic: S.ic || 'frappe', r: this.haut ? 1.6 : 2.6 }, 9, () => this.bati(X, S)); }
+    if (X && (!this.haut || X.g !== 'decintre')) { const S = this.geste_(X); met({ ou: () => this.haut ? en(this.q0, .1, .45, this.pl.haut() + 1.2) : S.ou(this, X), nom: S.nom(X), ic: S.ic || 'frappe', r: this.haut ? 1.6 : 2.6 }, 9, () => this.bati(X, S)); }
     if (this.haut) { const [x, z] = this.pl.arrivee; met({ ou: prends, nom: 'Prendre une pierre', ic: 'main', r: 1.3, si: () => !!this.bonne() }, 2, () => this.prendre()); met({ ou: () => [x - .35, this.pl.haut() + .7, z + .25], nom: 'Descendre', ic: 'marche', r: 1.1 }, 11, () => this.echelle(false)); return; }
     met({ ou: () => E[0].ou(this), nom: 'Tailler', ic: 'frappe', r: 1.9, si: () => this.peut(0) }, 0, () => this.geste(0));
     if (this.levee) met({ ou: () => E[1].ou(this), nom: 'Tirer la corde', ic: 'corde', r: 2.6, si: () => this.peut(1) }, 1, () => this.geste(1));
@@ -155,7 +169,7 @@ export class Murs extends Travail {
   /** Le bois d'abord, quand la pierre l'attend ; sinon la pierre qu'on a dans les bras ; sinon quelques pierres à tailler, à lever, puis à poser. */
   conseil1() {
     const A = this.acts, de = j => A.find(x => x.j === j && (!x.si || x.si())), pris = j => this.eq.some(q => q.a.j === j), X = this.mt; if (this.main) return [de(2), 'Portez-la jusqu’à sa place, et posez-la.'];
-    if (X && de(9)) return [de(9), SUITES[X.g].but(X)]; if (this.haut) { if (de(2) && !X) return [de(2), 'Prenez une pierre.']; return !X && pris(1) && (this.dispo(1) > 0 || pris(0)) && this.d[2] < this.plein ? [null, 'Attendez : d’autres pierres montent.'] : [de(11), X ? 'Descendez.' : 'Il n’y a plus de pierre ici. Redescendez.']; }
+    if (X && de(9)) return [de(9), this.geste_(X).but(X)]; if (this.haut) { if (de(2) && !X) return [de(2), 'Prenez une pierre.']; return !X && pris(1) && (this.dispo(1) > 0 || pris(0)) && this.d[2] < this.plein ? [null, 'Attendez : d’autres pierres montent.'] : [de(11), X ? 'Descendez.' : 'Il n’y a plus de pierre ici. Redescendez.']; }
     const E = this.E, pret = this.pretes, tas = this.dispo(1), ok = j => de(j) && this.peut(j); if (!pret) this.plein_ = 0;
     if (pret >= this.assez) this.plein_ = 1; const poser = pret && (this.etage ? de(11) : de(2)) && [this.etage ? de(11) : de(2), this.etage ? 'Montez à l’échelle pour poser les pierres.' : 'Prenez une pierre au tas.'];
     if (poser && (this.plein_ || this.eq.some(q => q.a.j < 2) && !ok(0) && !ok(1))) return poser; const lever = ok(1) && [de(1), E[1].but], tailler = ok(0) && [de(0), E[0].but];
@@ -183,7 +197,7 @@ export class Murs extends Travail {
   async prendre() { const o = this.bonne(); if (!o) return; const R = this.R; R.but(null); this.occ = true; try { this.saisie(o); await souleve(R, o); this.main = { j: 2, o, q: 1 }; this.marque = await this.vise(o.s); this.t.m0 ??= 0; } finally { this.occ = false; this.vu = null; } }
   /** Marque la place de la pierre s, et cherche d'où on la pose : le sol libre le plus commode, à un bon pas d'elle. */
   async vise(s) {
-    const R = this.R, m = R.Ma, C = this.C, u = C.U[s], c = u.c, Q = poste(u).p, large = !!m.niv?.large, cherche = () => {
+    const R = this.R, m = R.Ma, C = this.C, u = C.U[s], c = u.c, Q = C.poste(u).p, large = !!m.niv?.large, cherche = () => {
       let b = null, bs = 1e9; for (const l of [.9, 1.1, 1.3, 1.5, 1.75, 2, 2.3, 2.7, 3.1]) for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI, x = c[0] + sin(a) * l, z = c[2] + cos(a) * l, y = m.hauteur(x, z); if (!m.libre(x, z, y)) continue; const w = abs(l - 1.15) * 1.4 + (large ? abs(y - c[1]) * .25 : hypot(x - Q[0], z - Q[2]) * .5) + hypot(x - m.x, z - m.z) * .02; if (w < bs) { bs = w; b = [x, z, l]; } } return b; };
     if (large) this.pl.passe(0); let b = cherche(); if (large && (!b || b[2] > 1.6)) { const z = c[2] < -.05 ? -1 : 1; this.pl.passe(z, max(.95, min(1.7, (z > 0 ? u.hi[2] : -u.lo[2]) + .05))); b = cherche() || b; }
     const o = R.suit(new Marque(R.M, C, s)); o.c = c; o.ou = b; o.r = clamp((b?.[2] ?? 1.6) - .30, .85, 2.2); return o;
@@ -237,7 +251,7 @@ export class Murs extends Travail {
         while (!(suite || R.appuie && !R.marche())) { if (R.marche() || R.J.t - t0 > 12) return; await R.attend(.02); }
         suite = 0; await P.fait(); t.mi = i + 1; this.etat(0); t0 = R.J.t; if (t.mi % 5 === 0) R.garde();
       }
-      t.m++; t.mi = 0; this.etat(0); this.d = this.t.f.map((v, j) => max(v, this.d[j])); R.paie(X.paie); R.J.son('fini'); if (this.t.m >= this.M.length) this.fini = true; await R.attend(.35);
+      t.m++; t.mi = 0; this.etat(0); this.d = this.t.f.map((v, j) => max(v, this.d[j])); R.paie(X.paie); R.J.son('fini'); this.fini = this.complet; await R.attend(.35);
     } finally { R.geste = null; R.mainsScene = null; this.tenu = null; for (const f of Q.fin) f(); this.etat(0); if (Q.haut) await R.cligne(() => { m.defige(Q.x0, Q.z0); m.a = Q.a0; }); else m.defige(); this.occ = false; this.vu = null; }
   }
   /** Se place : p, l'œil ; v, ce qu'on regarde. De loin, d'un battement de paupières. */
@@ -294,10 +308,22 @@ export async function* tailler(R, T, j) {
 // ── Les montages ─────────────────────────────────────────────────────────────
 const MARTEAU = .40;
 /** Un coup de maillet vertical sur le point P(k) ; fn(k) : ce qu'il enfonce. */
-async function frappe(T, P, fn, son = 'bois') { const R = T.R, Q = T.quoi, mt = Q.mt ||= (Q.fin.push(() => R.jette(Q.mt)), R.chose('maillet')), q = { a: Q.a }; let e = .42, k = 0, dit = 0; mt.montre(true); R.mainsScene = Q.mains = Q.mains && Q.genre === 'mt' ? Q.mains : mains(() => Q.tape?.()); Q.genre = 'mt'; Q.tape = () => ({ d: brandit(mt, q, P(k), e) }); await R.anime(MARTEAU, v => { e = elan(v); if (v >= .5 && !dit) { dit = 1; R.J.son(son); R.M.shake = .045; } if (v >= .46) { k = clamp((v - .46) * 9); fn(k); } }, false); }
+export async function frappe(T, P, fn, son = 'bois') { const R = T.R, Q = T.quoi, mt = Q.mt ||= (Q.fin.push(() => R.jette(Q.mt)), R.chose('maillet')), q = { a: Q.a }; let e = .42, k = 0, dit = 0; mt.montre(true); R.mainsScene = Q.mains = Q.mains && Q.genre === 'mt' ? Q.mains : mains(() => Q.tape?.()); Q.genre = 'mt'; Q.tape = () => ({ d: brandit(mt, q, P(k), e) }); await R.anime(MARTEAU, v => { e = elan(v); if (v >= .5 && !dit) { dit = 1; R.J.son(son); R.M.shake = .045; } if (v >= .46) { k = clamp((v - .46) * 9); fn(k); } }, false); }
 /** Un geste où l'on tient une chose à deux mains : tiens(k) la place et rend les prises. */
-async function porte(T, s, tiens, fn, doux = false) { const R = T.R, Q = T.quoi; Q.mt?.montre(false); let k = 0; Q.genre = 'porte'; R.mainsScene = mains(() => tiens(k)); await R.anime(s, v => { k = v; fn?.(v); }, doux); R.mainsScene = null; }
-const G2 = (o, l, y = 0, z = 0, ax = [1, 0, 0]) => prises(o, { d: { g: [l, y, z], ax, dn: [0, -.3, -1] }, g: { g: [-l, y, z], ax, dn: [0, -.3, -1] } });
+export async function porte(T, s, tiens, fn, doux = false) { const R = T.R, Q = T.quoi; Q.mt?.montre(false); let k = 0; Q.genre = 'porte'; R.mainsScene = mains(() => tiens(k)); await R.anime(s, v => { k = v; fn?.(v); }, doux); R.mainsScene = null; }
+/** On dresse des perches, ou l'on pose des claies (pose), en regardant v depuis p ; bas : le plancher où l'on se tient. */
+export async function echafaude(T, pose, p, v, bas) {
+  const R = T.R, o = R.chose(pose ? 'claie' : 'etai'), a = atan2(p[0] - v[0], p[2] - v[2]), c = cos(a), s = sin(a); let dit = 0; T.quoi.fin.push(() => { if (!o.mort) R.jette(o); });
+  await porte(T, .50, k0 => {
+    if (!pose) { const u = fil(k0, [[0, 0], [.62, 1], [1, 1]]), w = fil(k0, [[.55, 0], [1, 1]]), d = lerp(.62, 1.5, w), x = p[0] - s * d, z = p[2] - c * d, y = bas + lerp(.95, 1.22, u); o.oriente(x, y, z, quat(0, a, lerp(.12, PI / 2, u))); return k0 > .82 ? {} : prises(o, { d: { g: [.22, 0, 0], ax: [1, 0, 0], dn: [0, 0, -1] }, g: { g: [-.24, 0, 0], ax: [1, 0, 0], dn: [0, 0, -1] } }); }
+    const u = fil(k0, [[0, 0], [1, 1]]), d = lerp(.60, 1.6, u); o.oriente(p[0] - s * d, bas + lerp(1.02, 1.86, u), p[2] - c * d, quat(lerp(.35, 0, u), a, 0)); return k0 > .72 ? {} : prises(o, { d: { g: [.40, 0, .36], ax: [1, 0, 0], dn: [0, .3, -1], ouv: 1 }, g: { g: [-.40, 0, .36], ax: [1, 0, 0], dn: [0, .3, -1], ouv: 1 } });
+  }, k0 => { T.etat(clamp((k0 - .45) / .55) * .999); if (k0 > .55 && !dit) { dit = 1; R.J.son(pose ? 'bois' : 'mat'); R.M.shake = .03; } }); R.jette(o);
+}
+/** On lève un bout de cintre vers v, depuis p. t : sa longueur. */
+export async function cintrer(T, p, v, t) {
+  const R = T.R, o = R.chose('solive'), w = atan2(p[0] - v[0], p[2] - v[2]), c = cos(w), sn = sin(w); let dit = 0; T.quoi.fin.push(() => { if (!o.mort) R.jette(o); });
+  await porte(T, .52, k => { const u = fil(k, [[0, 0], [1, 1]]), d = lerp(.66, 1.35, u); o.oriente(p[0] - sn * d, lerp(p[1] - .62, v[1], u), p[2] - c * d, quat(0, w + .25 * (1 - u), .30 * u), v0.set(t, .8, .8).clone()); return k > .8 ? {} : prises(o, { d: { g: [.36, -.02, .05], ax: [1, 0, 0], dn: [0, .3, -1], ouv: 1 }, g: { g: [-.36, -.02, .05], ax: [1, 0, 0], dn: [0, .3, -1], ouv: 1 } }); }, k => { T.etat(clamp((k - .4) / .6) * .999); if (k > .6 && !dit) { dit = 1; R.J.son('bois'); } }); R.jette(o);
+}
 const PRES = [[-.7, .3], [.75, -.5], [-.1, 1.0], [.5, .9], [-.8, -.9], [.3, -.1]];
 export const SUITES = {
   // le sol de la chapelle : on rejette la terre dedans, et on la dame, couche par couche
@@ -318,15 +344,7 @@ export const SUITES = {
     pas: (T, X, i) => {
       const R = T.R, k = X.k, bas = plancher(k - 1); if (i >= 12) return cheville(T, X, i - 12, k); const b = BAIES[floor(i / 2)], q = T.Q[b], pose = i % 2, o6 = b === 5; let p, v;
       if (o6) { p = [q.x - 2.7, bas + OEIL, 1.6]; v = [q.x - .4, bas + 1.35, 0]; if (k > 1) { p = [q.x - .8, bas + OEIL, 2.7]; v = [q.x - .7, bas + 1.4, 0]; } } else if (k === 1) { p = en(q, .5, 3.9, bas + OEIL); v = en(q, 0, .8, bas + 1.2); } else { const s = b ? 1 : -1, a = q.a + .62 * s; p = [43.49 + sin(a) * 4.75, bas + OEIL, cos(a) * 4.75]; v = en(q, 0, .75, bas + 1.45); }
-      const a = atan2(p[0] - v[0], p[2] - v[2]), c = cos(a), s = sin(a); return {
-        but: SUITES.etage.but(X), nom: pose ? 'Poser les claies' : 'Dresser les perches', va: () => T.campe(p, v, { haut: k > 1 }), async fait() {
-          const o = R.chose(pose ? 'claie' : 'etai'); let dit = 0; T.quoi.fin.push(() => { if (!o.mort) R.jette(o); });
-          await porte(T, .50, k0 => {
-            if (!pose) { const u = fil(k0, [[0, 0], [.62, 1], [1, 1]]), w = fil(k0, [[.55, 0], [1, 1]]), d = lerp(.62, 1.5, w), x = p[0] - s * d, z = p[2] - c * d, y = bas + lerp(.95, 1.22, u); o.oriente(x, y, z, quat(0, a, lerp(.12, PI / 2, u))); return k0 > .82 ? {} : prises(o, { d: { g: [.22, 0, 0], ax: [1, 0, 0], dn: [0, 0, -1] }, g: { g: [-.24, 0, 0], ax: [1, 0, 0], dn: [0, 0, -1] } }); }
-            const u = fil(k0, [[0, 0], [1, 1]]), d = lerp(.60, 1.6, u); o.oriente(p[0] - s * d, bas + lerp(1.02, 1.86, u), p[2] - c * d, quat(lerp(.35, 0, u), a, 0)); return k0 > .72 ? {} : prises(o, { d: { g: [.40, 0, .36], ax: [1, 0, 0], dn: [0, .3, -1], ouv: 1 }, g: { g: [-.40, 0, .36], ax: [1, 0, 0], dn: [0, .3, -1], ouv: 1 } });
-          }, k0 => { T.etat(clamp((k0 - .45) / .55) * .999); if (k0 > .55 && !dit) { dit = 1; R.J.son(pose ? 'bois' : 'mat'); R.M.shake = .03; } }); R.jette(o);
-        }
-      };
+      return { but: SUITES.etage.but(X), nom: pose ? 'Poser les claies' : 'Dresser les perches', va: () => T.campe(p, v, { haut: k > 1 }), fait: () => echafaude(T, pose, p, v, bas) };
     },
   },
   // la poulie : on l'assemble au sol, on la monte, on y passe la corde
@@ -359,7 +377,7 @@ export const SUITES = {
       if (X.genre === 'voute') { p = [43.49 + sin(.62) * 3.6, 10.7, cos(.62) * 3.6]; v = [F.c[0], 8.2 + i * .3, F.c[2]]; } else if (X.genre === 'arc') { const z = [1.1, -1.1, 1.5][i]; p = [41.0, s + OEIL + .1, z]; v = [43.1, F.c[1] + [-.5, 0, -.1][i], z * (i > 1 ? 1.1 : .5)]; } else { p = [43.49 + sin(a) * 4.75, s + OEIL, cos(a) * 4.75]; v = [F.c[0], F.c[1] + .35, F.c[2]]; }
       const w = atan2(p[0] - v[0], p[2] - v[2]), c = cos(w), sn = sin(w), va = () => { T.quoi.a = w; return T.campe(p, v, { haut: true }); };
       if (der) { const l = X.genre === 'voute' ? 1.0 : .95, B = [p[0] - sn * l, p[1] - .42, p[2] - c * l]; return { but: 'Calez-le, d’un coup de maillet.', nom: 'Caler', va, fait: () => frappe(T, () => B, k => T.etat(k * .999)) }; }
-      return { but: SUITES.cintre.but(X), nom: 'Poser le cintre', va, async fait() { const o = R.chose('solive'); let dit = 0; T.quoi.fin.push(() => { if (!o.mort) R.jette(o); }); await porte(T, .52, k => { const u = fil(k, [[0, 0], [1, 1]]), d = lerp(.66, 1.35, u), t = X.genre === 'baie' ? .42 : .62; o.oriente(p[0] - sn * d, lerp(p[1] - .62, v[1], u), p[2] - c * d, quat(0, w + .25 * (1 - u), .30 * u), v0.set(t, .8, .8).clone()); return k > .8 ? {} : prises(o, { d: { g: [.36, -.02, .05], ax: [1, 0, 0], dn: [0, .3, -1], ouv: 1 }, g: { g: [-.36, -.02, .05], ax: [1, 0, 0], dn: [0, .3, -1], ouv: 1 } }); }, k => { T.etat(clamp((k - .4) / .6) * .999); if (k > .6 && !dit) { dit = 1; R.J.son('bois'); } }); R.jette(o); } };
+      return { but: SUITES.cintre.but(X), nom: 'Poser le cintre', va, fait: () => cintrer(T, p, v, X.genre === 'baie' ? .42 : .62) };
     },
   },
   // tout est fermé : on fait tomber les coins, le bois descend, et la pierre se tient seule
@@ -369,8 +387,8 @@ export const SUITES = {
   },
 };
 /** La cheville qui lie le bras de la potence à son mât, à l'étage k : trois coups. Quand on a monté d'un étage, la potence vient d'y être hissée. */
-function cheville(T, X, i, k, but = 'Remontez la poulie, et chevillez-la.') {
-  const R = T.R, P = T.piece, q = T.Q[4], L = T.place(k), h = u => L.y - 1.12 + .36 + lerp(.24, -.06, (i + u) / 3), c = r => en(q, 0, 1.05 + .17, r); return { but, nom: 'Cheviller', va: () => { const p = en(q, -.92, 1.28, L.sol + 1.66), v = c(L.sol + 1.50); /* de côté : le mât ne cache pas la cheville */ T.quoi.a = atan2(p[0] - v[0], p[2] - v[2]); return T.campe(p, v, { haut: true }); }, fait: () => frappe(T, u => c(h(u)), u => { T.etat(u * .999); if (P.ch) P.ch.montre(true).pose(...en(q, 0, 1.05 + .17, h(u) - .36), L.a); }) };
+export function cheville(T, X, i, k, but = 'Remontez la poulie, et chevillez-la.') {
+  const P = T.piece, q = T.q0, u0 = T.u0, L = T.place(k), h = u => L.y - 1.12 + .36 + lerp(.24, -.06, (i + u) / 3), c = r => en(q, u0, 1.05 + .17, r); return { but, nom: 'Cheviller', va: () => { const p = en(q, u0 > .1 ? u0 - .92 : u0 < -.1 ? u0 + .92 : -.92, 1.28, L.sol + 1.66), v = c(L.sol + 1.50); /* de côté : le mât ne cache pas la cheville */ T.quoi.a = atan2(p[0] - v[0], p[2] - v[2]); return T.campe(p, v, { haut: true }); }, fait: () => frappe(T, u => c(h(u)), u => { T.etat(u * .999); if (P.ch) P.ch.montre(true).pose(...en(q, u0, 1.05 + .17, h(u) - .36), L.a); }) };
 }
 /** Ce qu'on entend quand la pierre attend le bois. */
 const DITS = {

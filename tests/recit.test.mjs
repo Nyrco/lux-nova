@@ -5,7 +5,7 @@ import { TRAVAUX } from '../js/recit/travaux.js'; import { gage, prixDe, seul, T
 import { LOTS, PAN, PAR, PIED, bord, dispose, semelle } from '../js/recit/lits.js'; import { LAISSE, etape, passe, reprend } from '../js/recit/passe.js'; const { floor } = Math;
 const lit = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), propre = (f, n) => ({ n, s: lit(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '') }), src = CHAPITRES.map((_, i) => propre(`js/recit/ch/ch${i + 1}.js`, 'ch' + (i + 1))), sons = new Set([...lit('js/audio/son.js').matchAll(/case '(\w+)'/g)].map(m => m[1])), dessins = lit('js/ui/dessins.js'), foule = new Set(['manant', 'femme', 'enfant', 'bourgeois', 'moine', 'clerc', 'tailleur', 'macon', 'manoeuvre', 'charpentier', 'terrassier', 'forgeron', 'verrier', 'eveque', 'garde']);
 /* les travaux payés parlent au même moteur, sous le nom de R */
-for (const n of ['fouille', 'echoppe', 'travaux', 'travaux2', 'chaine', 'metiers', 'metiers2', 'mouvement', 'travail', 'murs']) { const p = propre(`js/recit/${n}.js`, n); p.s = p.s.replace(/\bR\./g, 'Q.'); src.push(p); }
+for (const n of ['fouille', 'echoppe', 'travaux', 'travaux2', 'chaine', 'metiers', 'metiers2', 'mouvement', 'travail', 'murs', 'pan']) { const p = propre(`js/recit/${n}.js`, n); p.s = p.s.replace(/\bR\./g, 'Q.'); src.push(p); }
 const tous = (s, re) => [...s.matchAll(re)], STR = "'((?:[^'\\\\]|\\\\.)*)'";
 const chaque = (nom, f) => test(nom, () => { const L = []; for (const { n, s } of src) for (const p of f(s, n)) L.push(n + ' : ' + p); assert.deepEqual(L, []); });
 

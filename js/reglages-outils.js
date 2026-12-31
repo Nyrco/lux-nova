@@ -34,7 +34,7 @@ export const REGLAGES_OUTILS = {
 // Le prix qu'il faut payer, une seule fois, pour engager quelqu'un jusqu'à la fin de l'ouvrage (de 1 à 9999 deniers).
 // « Fait seul » : ce que l'ouvrage entier rapporte à qui fait tout de ses mains. C'est le bon repère pour doser :
 // au départ, le premier ouvrier coûte un peu moins de la moitié de cette somme, le troisième un peu plus des deux tiers
-// (sauf pour les murs de la chapelle, bien plus longs que le reste).
+// (sauf pour les murs de la chapelle, bien plus longs que le reste). Les murs se bâtissent pierre par pierre : le nombre de pierres est celui d'une église de trente mètres de haut.
 // La même personne peut avoir un prix différent d'un ouvrage à l'autre.
 
 /** Pour changer tous les prix d'un coup, en pour cent. 100 : comme écrit ci-dessous. 150 : moitié plus cher. 50 : moitié prix. */
@@ -75,17 +75,17 @@ export const REGLAGES_OUVRIERS = {
   },
 
   // ── Chapitre 3, Les murs ──
-  // Le bas des murs. Fait seul : 320 deniers.
+  // Le bas des murs, 156 pierres, une par une. Fait seul : 468 deniers.
   murs: {
-    thierry:    145, // taille
-    mathilde:   185, // porte
-    garin:      225, // pose
+    thierry:    210, // taille
+    mathilde:   270, // pose
+    garin:      330, // pose
   },
-  // Le haut des murs. Fait seul : 288 deniers.
+  // Le haut des murs, 102 pierres. Fait seul : 365 deniers.
   hauts: {
-    thierry:    130, // taille
-    guibert:    165, // tire la corde
-    garin:      200, // pose
+    thierry:    160, // taille
+    guibert:    210, // tire la corde
+    garin:      260, // pose
   },
 
   // ── Chapitre 4, Le bois et la pierre ──
@@ -95,11 +95,11 @@ export const REGLAGES_OUVRIERS = {
     aubry:      165, // monte les charges à la roue
     garin:      200, // pose
   },
-  // Les tribunes. Fait seul : 400 deniers.
+  // Le haut du grand mur, 130 pierres. Fait seul : 463 deniers.
   tribunes: {
-    thierry:    180, // taille
-    pernelle:   230, // monte les charges à la roue
-    garin:      280, // pose
+    thierry:    210, // taille
+    pernelle:   270, // monte les charges à la roue
+    garin:      320, // pose
   },
 
   // ── Chapitre 5, Le toit et la voûte ──
@@ -142,17 +142,17 @@ export const REGLAGES_OUVRIERS = {
   },
 
   // ── Chapitre 7, Le transept et la nef ──
-  // Le transept. Fait seul : 720 deniers.
+  // Le haut du transept, 97 pierres. Fait seul : 707 deniers.
   transept: {
-    colas:      325, // taille
-    pernelle:   420, // monte les charges à la roue
-    martin:     505, // pose
+    colas:      320, // taille
+    pernelle:   410, // monte les charges à la roue
+    martin:     490, // pose
   },
-  // La nef. Fait seul : 800 deniers.
+  // La grande arcade de la nef, 127 pierres. Fait seul : 917 deniers.
   nef: {
-    bastien:    360, // gâche le mortier
-    agnes:      465, // monte les charges à la roue
-    martin:     560, // pose
+    bastien:    410, // taille
+    agnes:      530, // monte les charges à la roue
+    martin:     640, // pose
   },
   // Les fondations de la façade. Fait seul : 336 deniers.
   facade: {
@@ -162,29 +162,29 @@ export const REGLAGES_OUVRIERS = {
   },
 
   // ── Chapitre 8, La façade ──
-  // Les portails. Fait seul : 770 deniers.
+  // Le portail du midi, 199 pierres sculptées. Fait seul : 1926 deniers.
   portails: {
-    colas:      345, // sculpte
-    agnes:      445, // monte les charges à la roue
-    martin:     540, // pose
+    colas:      870, // sculpte
+    agnes:      1120, // monte les charges à la roue
+    martin:     1350, // pose
   },
-  // Le mur de la façade. Fait seul : 800 deniers.
+  // Les fenêtres de la tour, 95 pierres. Fait seul : 855 deniers.
   couchant: {
-    lucie:      360, // taille
-    renart:     465, // monte les charges à la roue
-    martin:     560, // pose
+    lucie:      380, // taille
+    renart:     500, // monte les charges à la roue
+    martin:     600, // pose
   },
-  // La grande rose. Fait seul : 770 deniers.
+  // La grande rose, 146 pierres sculptées. Fait seul : 1443 deniers.
   rose: {
-    lucie:      345, // sculpte
-    renart:     445, // monte les charges à la roue
-    martin:     540, // pose
+    lucie:      650, // sculpte
+    renart:     840, // monte les charges à la roue
+    martin:     1010, // pose
   },
-  // Les tours. Fait seul : 864 deniers.
+  // Le haut du clocher, 71 pierres. Fait seul : 784 deniers.
   tours: {
-    odette:     390, // porte
-    agnes:      500, // monte les charges à la roue
-    martin:     605, // pose
+    odette:     350, // taille
+    agnes:      450, // monte les charges à la roue
+    martin:     550, // pose
   },
   // La charpente des cloches. Fait seul : 720 deniers.
   beffroi: {

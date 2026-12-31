@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GND } from '../world/terrain.js';
+import { Mason } from '../arch/builder.js';
 import { clamp } from '../core/util.js';
 const { PI, cos, sin, min, max, hypot, floor, round, atan2 } = Math, Y = new THREE.Vector3(0, 1, 0);
 
@@ -31,31 +32,53 @@ function noyees(L) {
   const dans = (q, u) => { for (let a = 0; a < 3; a++) if (q[a] < u.lo[a] || q[a] > u.hi[a]) return false; let n = 0; for (const [a, b, c] of u.t) { const A = moins(a, q), e = moins(b, a), g = moins(c, a), h = vec(D, g), d = sca(e, h); if (d > -1e-9 && d < 1e-9) continue; const w = -sca(A, h) / d; if (w < 0 || w > 1) continue; const k = vec(e, A), v = sca(D, k) / d; if (v < 0 || w + v > 1) continue; if (sca(g, k) / d > 0) n++; } return n & 1; };
   return X.map(T => { const N = new Map(); T.forEach((u, k) => { if (u.fam !== NERF && u.fam !== VOUTAIN || !u.t.length) return; let A = 0, B = 0; const qui = new Set(), pres = M.filter(({ u: m }) => m.fam < u.fam && m.lo.every((v, a) => v < u.hi[a] && m.hi[a] > u.lo[a])); for (const [a, b, c] of u.t) { const n = vec(moins(b, a), moins(c, a)), l = hypot(...n); if (l < .004) continue; const q = [0, 1, 2].map(j => (a[j] + b[j] + c[j]) / 3 + n[j] / l * .012), m = pres.filter(m => dans(q, m.u)); A += l; if (m.length) { B += l; for (const x of m) qui.add(x); } } if (A && B > .8 * A) N.set(k, [...qui].map(m => [m.i, m.k])); }); return N; });
 }
-/** Range les pierres de quelques pièces : L = [{ p: sa place dans le plan, part: sa géométrie suivie }].
- *  Rend U, les pierres à poser dans l'ordre ({ i: pièce, k: pierre, lo, hi, c: son milieu, fam, etage }), et de[i][k], le rang de chaque pierre du modèle. */
-export function ranger(L) {
-  const noyes = noyees(L);
-  const vraies = [], suivent = [];
-  L.forEach(({ p, part }, i) => {
-    const P = part.geo.attributes.position.array, id = part.sid, co = cos(p.ang), si = sin(p.ang), Q = part.loc.map((q, k) => ({ i, k, q, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], fam: famille(p.key, q.t), ouest: /^ambWall/.test(p.key) }));
-    for (let v = 0; v < id.length; v++) { const o = Q[id[v]], x = P[v * 3], z = P[v * 3 + 2], w = [co * x + si * z + p.x, P[v * 3 + 1] + p.y, co * z - si * x + p.z]; for (let a = 0; a < 3; a++) { if (w[a] < o.lo[a]) o.lo[a] = w[a]; if (w[a] > o.hi[a]) o.hi[a] = w[a]; } }
-    for (const o of Q) if (o) { const q = o.q, d = [q.s1 - q.s0, q.y1 - q.y0, q.d1 - q.d0]; o.c = o.lo.map((v, a) => (v + o.hi[a]) / 2); (q.lie || noyes[i].has(o.k) || min(...d) < .03 || d[0] * d[1] * d[2] < .009 ? suivent : vraies).push(o); }
-  });
-  for (const o of vraies) { let k = 0; if (o.fam) k = HAUT; else { while (k < HAUT && o.lo[1] >= portee(k)) k++; const f = o.q.f; if (!o.ouest && !f.ox && !f.oz && f.sx === 1) k = max(k, 1); /* les colonnettes portent sur le sol de la chapelle, qu'on ne dame qu'une fois le premier tour fermé */ } o.etage = k; }
-  // la plus proche d'abord, sans jamais laisser un lit en retard : on fait le tour, puis on revient par-dessus
-  const U = []; let der = [44, 0, 4.2]; const suite = (G, pas) => { while (G.length) { let bas = 1e9, b = 0, bs = 1e9; for (const o of G) bas = min(bas, o.lo[1]); for (let i = 0; i < G.length; i++) { const o = G[i], h = o.lo[1] - bas; if (h > pas) continue; const s = hypot(o.c[0] - der[0], o.c[2] - der[2]) + h * 3; if (s < bs) { bs = s; b = i; } } const o = G.splice(b, 1)[0]; der = o.c; o.rang = U.length; U.push(o); } };
-  for (let k = 0; k <= HAUT; k++) for (const ouest of k & 1 ? [true, false] : [false, true]) suite(vraies.filter(o => !o.fam && o.etage === k && o.ouest === ouest), .3);
-  for (const [fam, pas] of [[NERF, .35], [VOUTAIN, .3], [TOIT, .1]]) suite(vraies.filter(o => o.fam === fam), pas);
-  // une moulure vient avec le bloc où elle est taillée ; le blocage, quand tous les parements qui le touchent sont là
+/** Trop petite, trop mince, ou taillée dans une autre : elle vient avec sa voisine. */
+const seule = q => { const d = [q.s1 - q.s0, q.y1 - q.y0, q.d1 - q.d0]; return !q.lie && min(...d) >= .03 && d[0] * d[1] * d[2] >= .009; };
+/** Les pierres de chaque pièce, et leur boîte dans le chantier. */
+const boites = (L, fam) => L.map(({ p, part }, i) => {
+  const P = part.geo.attributes.position.array, id = part.sid, co = cos(p.ang), si = sin(p.ang), Q = part.loc.map((q, k) => ({ i, k, q, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], fam: fam(p.key, q.t), ouest: /^ambWall/.test(p.key) }));
+  for (let v = 0; v < id.length; v++) { const o = Q[id[v]], x = P[v * 3], z = P[v * 3 + 2], w = [co * x + si * z + p.x, P[v * 3 + 1] + p.y, co * z - si * x + p.z]; for (let a = 0; a < 3; a++) { if (w[a] < o.lo[a]) o.lo[a] = w[a]; if (w[a] > o.hi[a]) o.hi[a] = w[a]; } }
+  for (const o of Q) o.c = o.lo.map((v, a) => (v + o.hi[a]) / 2); return Q;
+});
+/** Met G à la suite de U : la plus proche d'abord, sans jamais laisser un lit en retard de plus de pas ; on fait le tour, puis on revient par-dessus. */
+const enfile = (U, G, pas, der) => { while (G.length) { let bas = 1e9, b = 0, bs = 1e9; for (const o of G) bas = min(bas, o.lo[1]); for (let i = 0; i < G.length; i++) { const o = G[i], h = o.lo[1] - bas; if (h > pas) continue; const s = hypot(o.c[0] - der[0], o.c[2] - der[2]) + h * 3; if (s < bs) { bs = s; b = i; } } const o = G.splice(b, 1)[0]; der = o.c; o.rang = U.length; U.push(o); } return der; };
+/** Une moulure vient avec le bloc où elle est taillée ; le blocage, quand tous les parements qui le touchent sont là. Rend de[i][k], le rang de chaque pierre du modèle. */
+function attache(L, U, suivent, noyes) {
   const de = L.map(({ part }) => new Int32Array(part.loc.length).fill(-1)); for (const o of U) de[o.i][o.k] = o.rang; const ecart = (a, b) => hypot(...[0, 1, 2].map(v => max(0, a.lo[v] - b.hi[v], b.lo[v] - a.hi[v]))), P = L.map((_, i) => U.filter(o => o.i === i));
   suivent.sort((a, b) => a.fam - b.fam); for (const s of suivent) {
-    let r = noyes[s.i].get(s.k); if (r) { de[s.i][s.k] = max(...r.map(([i, k]) => de[i][k])); if (de[s.i][s.k] >= 0) continue; }
-    if (s.q.hote != null) { const h = vraies.find(o => o.i === s.i && o.k === s.q.hote); if (h) { de[s.i][s.k] = h.rang; continue; } }
+    let r = noyes?.[s.i].get(s.k); if (r) { de[s.i][s.k] = max(...r.map(([i, k]) => de[i][k])); if (de[s.i][s.k] >= 0) continue; }
+    if (s.q.hote != null) { const h = P[s.i].find(o => o.k === s.q.hote); if (h) { de[s.i][s.k] = h.rang; continue; } }
     r = -1; if (!s.q.lie) for (const o of P[s.i]) if (o.rang > r && o.fam === s.fam && o.lo[1] < s.hi[1] - .03 && ecart(s, o) < .05) r = o.rang;
     if (r < 0) { let bs = 1e9; for (const o of P[s.i]) { const e = ecart(s, o) * 6 + hypot(o.c[0] - s.c[0], o.c[1] - s.c[1], o.c[2] - s.c[2]) + (o.fam === (s.q.lie === 2 ? NERF : s.fam) ? 0 : 3); if (e < bs) { bs = e; r = o.rang; } } }
     de[s.i][s.k] = r;
-  }
-  return { U, de, suivent };
+  } return de;
+}
+/** Range les pierres de quelques pièces : L = [{ p: sa place dans le plan, part: sa géométrie suivie }].
+ *  Rend U, les pierres à poser dans l'ordre ({ i: pièce, k: pierre, lo, hi, c: son milieu, fam, etage }), et de[i][k], le rang de chaque pierre du modèle. */
+export function ranger(L) {
+  const noyes = noyees(L), vraies = [], suivent = []; for (const Q of boites(L, famille)) for (const o of Q) (seule(o.q) && !noyes[o.i].has(o.k) ? vraies : suivent).push(o);
+  for (const o of vraies) { let k = 0; if (o.fam) k = HAUT; else { while (k < HAUT && o.lo[1] >= portee(k)) k++; const f = o.q.f; if (!o.ouest && !f.ox && !f.oz && f.sx === 1) k = max(k, 1); /* les colonnettes portent sur le sol de la chapelle, qu'on ne dame qu'une fois le premier tour fermé */ } o.etage = k; }
+  const U = []; let der = [44, 0, 4.2]; const suite = (G, pas) => { der = enfile(U, G, pas, der); };
+  for (let k = 0; k <= HAUT; k++) for (const ouest of k & 1 ? [true, false] : [false, true]) suite(vraies.filter(o => !o.fam && o.etage === k && o.ouest === ouest), .3);
+  for (const [fam, pas] of [[NERF, .35], [VOUTAIN, .3], [TOIT, .1]]) suite(vraies.filter(o => o.fam === fam), pas);
+  return { U, de: attache(L, U, suivent, noyes), suivent };
+}
+
+// ── Un pan dans un grand mur ─────────────────────────────────────────────────
+/** Taille une pièce du plan pour le joueur seul, pierre par pierre. dans(c, b, q, F) : la pierre est déjà là (-1), à poser (0), ou pour plus tard (1), et alors on ne la garde pas. cl : ce qu'on a répondu pour chacune. */
+export function sienne(p, dans) {
+  const a = Mason.suivi; Mason.suivi = true; let part; try { part = p.make().finish(); } finally { Mason.suivi = a; } const { geo, sid, loc } = part, P = geo.attributes.position.array, I = geo.index.array, B = loc.map(() => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);
+  for (let v = 0; v < sid.length; v++) { const b = B[sid[v]]; for (let a = 0; a < 3; a++) { const w = P[v * 3 + a]; if (w < b[a]) b[a] = w; if (w > b[a + 3]) b[a + 3] = w; } }
+  const cl = loc.map((q, k) => { if (!q || B[k][0] > 1e8) return 1; const h = q.hote != null && loc[q.hote] ? q.hote : k, b = B[h]; return dans([0, 1, 2].map(a => (b[a] + b[a + 3]) / 2), b, loc[h], part.forms); }), rg = new Int32Array(loc.length).fill(-1), L = []; cl.forEach((c, k) => { if (c < 1) { rg[k] = L.length; L.push({ ...loc[k], cl: c }); } }); for (const q of L) if (q.hote != null) q.hote = rg[q.hote] < 0 ? null : rg[q.hote];
+  // seulement les sommets et les faces des pierres qu'on garde
+  const m = new Int32Array(sid.length).fill(-1); let n = 0; for (let v = 0; v < sid.length; v++) if (rg[sid[v]] >= 0) m[v] = n++; const J = []; for (let t = 0; t < I.length; t += 3) if (m[I[t]] >= 0) J.push(m[I[t]], m[I[t + 1]], m[I[t + 2]]);
+  const g = new THREE.BufferGeometry(), id = new Uint32Array(n); for (let v = 0; v < m.length; v++) if (m[v] >= 0) id[m[v]] = rg[sid[v]]; for (const k in geo.attributes) { const a = geo.attributes[k], s = a.itemSize, T = new a.array.constructor(n * s); for (let v = 0; v < m.length; v++) if (m[v] >= 0) for (let c = 0; c < s; c++) T[m[v] * s + c] = a.array[v * s + c]; g.setAttribute(k, new THREE.BufferAttribute(T, s, a.normalized)); }
+  g.setIndex(new THREE.BufferAttribute(n > 65535 ? Uint32Array.from(J) : Uint16Array.from(J), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return { ...part, geo: g, done: g, coarse: g, mid: null, panes: [], sid: id, loc: L };
+}
+/** Range les pierres d'un pan. etage(o) : d'où on la pose ; depart : le point d'où l'on commence. vieux : celles qui sont déjà là. */
+export function rangerPan(L, { etage, depart }) {
+  const vraies = [], suivent = [], vieux = []; for (const Q of boites(L, () => MUR)) for (const o of Q) (o.q.cl < 0 ? vieux : seule(o.q) ? vraies : suivent).push(o); let der = depart, h = 0; for (const o of vraies) h = max(h, o.etage = etage(o));
+  const U = []; for (let k = 0; k <= h; k++) der = enfile(U, vraies.filter(o => o.etage === k), .3, der); return { U, de: attache(L, U, suivent), suivent, vieux };
 }
 
 /** Le milieu de la chapelle, et la ligne des échafaudages : de là partent les rayons où l'on se tient. */
@@ -87,13 +110,20 @@ export function cintres(L, U) {
 
 /** Les pierres d'un ouvrage du monde : on en prend une, on la pose, et elle se voit. */
 export class Carriere {
-  constructor(M, id) {
-    this.M = M; this.id = id; const B = M.B, L = this.L = B.by[id]; for (const it of L) if (it.part.serre) B.refais(it.part, it.p); /* une pièce resserrée se retaille */
-    const { U, de, suivent } = ranger(L), N = this.N = U.length; this.U = U; this.suite = U.map((_, i) => i); this.n = 0; this.pris = new Set(); this.la = new Uint8Array(N);
-    this.F = cintres(L, U).map(c => ({ ...c, w: M.W.forms.find(f => f.it === L[c.i] && f.une === c.f) }));
+  /** o : un pan de mur (pan.js) : ses pièces L, déjà taillées pour lui, d'où l'on pose (poste), et ce qu'il faut pour ranger. Rien : tout l'ouvrage id. */
+  constructor(M, id, o = null) {
+    this.M = M; this.id = id; const B = M.B, L = this.L = o ? o.L : B.by[id]; if (!o) for (const it of L) if (it.part.serre) B.refais(it.part, it.p); /* une pièce resserrée se retaille */
+    const { U, de, suivent, vieux = [] } = o ? rangerPan(L, o) : ranger(L), N = this.N = U.length; this.poste = o?.poste || poste; this.U = U; this.suite = U.map((_, i) => i); this.n = 0; this.pris = new Set(); this.la = new Uint8Array(N);
+    this.F = cintres(L, U); if (o) this.F = this.boise(o); for (const c of this.F) c.w = M.W.forms.find(f => f.it === L[c.i] && f.une === c.f);
     // à chaque pierre ses sommets et ses faces
     /* en main : la pierre et ses moulures ; le blocage qu'elle enferme se met en place avec elle, mais ne se porte pas */ const enMain = L.map(it => new Uint8Array(it.part.loc.length)); for (const o of U) enMain[o.i][o.k] = 1; for (const s of suivent) { const o = U[de[s.i][s.k]]; if (o.i !== s.i || o.fam !== s.fam || min(s.q.s1 - s.q.s0, s.q.y1 - s.q.y0, s.q.d1 - s.q.d0) < .03) continue; if (s.q.hote === o.k || s.lo.every((v, a) => v > o.lo[a] - .09 && s.hi[a] < o.hi[a] + .09)) enMain[s.i][s.k] = 1; }
-    this.V = U.map(() => []); this.T = U.map(() => []); this.tM = U.map(() => []); L.forEach((it, i) => { const g = it.part.geo, id = it.part.sid, I = g.index.array; for (let v = 0; v < id.length; v++) this.V[de[i][id[v]]].push(i, v); for (let t = 0; t < I.length; t += 3) { const k = id[I[t]], s = de[i][k]; if (U[s].i !== i) continue; this.T[s].push(t); if (enMain[i][k]) this.tM[s].push(t); } }); this.ordonne(0, N - 1);
+    const V0 = []; this.V = U.map(() => []); this.T = U.map(() => []); this.tM = U.map(() => []); L.forEach((it, i) => { const g = it.part.geo, id = it.part.sid, I = g.index.array; for (let v = 0; v < id.length; v++) { const s = de[i][id[v]]; if (s < 0) g.attributes.aOrder.array[v] = 1; /* déjà là */ else this.V[s].push(i, v); } for (let t = 0; t < I.length; t += 3) { const k = id[I[t]], s = de[i][k]; if (s < 0) { (V0[i] ||= new Map()).has(k) ? V0[i].get(k).push(t) : V0[i].set(k, [t]); continue; } if (U[s].i !== i) continue; this.T[s].push(t); if (enMain[i][k]) this.tM[s].push(t); } }); this.ordonne(0, N - 1);
+    /* celles d'avant, tout autour : elles peuvent cacher la vue */ this.vieux = vieux.filter(q => U.some(u => q.lo.every((v, a) => v < u.hi[a] + 1.6 && q.hi[a] > u.lo[a] - 1.6))).map(q => ({ i: q.i, lo: q.lo, hi: q.hi, T: V0[q.i]?.get(q.k) || [] })); this.fond = vieux.length > 0;
+  }
+  /** Dresse les cintres d'un pan, à la place de ceux de l'ouvrage : un par arc que le joueur ferme ; ensemble : un seul pour des arcs l'un dans l'autre ; tot : avant la première pierre. */
+  boise({ ensemble, tot, bois }) {
+    const W = this.M.W; let F = this.F.filter(f => f.r >= 0 && (!bois || bois(f.f))); this.autres = W.forms.filter(f => this.L.includes(f.it)); for (const f of this.autres) f.tenu = 0; const n = W.forms.length; this.L.forEach((it, i) => { const G = F.filter(f => f.i === i).map(f => f.f); it.part.forms = ensemble ? G.sort((a, b) => a.A.a - b.A.a) : G; it.part.ensemble = !!ensemble; if (G.length) W.addForm(it); }); this.miens = W.forms.slice(n);
+    if (ensemble && F.length) F = [{ ...F.find(f => f.f === this.L[F[0].i].part.forms[0]), r: min(...F.map(f => f.r)), a: max(...F.map(f => f.a)), genre: 'arc' }]; if (tot) for (const f of F) f.r = 0; return F;
   }
   /** Écrit dans le modèle la place des pierres de rang a à b. */
   ordonne(a, b) { const vu = new Set(); for (let r = a; r <= b; r++) { const V = this.V[this.suite[r]], o = round((r + .5) / this.N * TOUT * 65535); for (let q = 0; q < V.length; q += 2) { this.L[V[q]].part.geo.attributes.aOrder.array[V[q + 1]] = o; vu.add(V[q]); } } for (const i of vu) this.L[i].part.geo.attributes.aOrder.needsUpdate = true; }
@@ -114,7 +144,7 @@ export class Carriere {
   oeil(s, der = null) { const G = this.cherche(s, der); for (; ;) { const r = G.next(); if (r.done) return r.value; } }
   /** La même chose, une place à la fois : entre deux, on rend la main. */
   *cherche(s, der = null) {
-    const o = this.U[s], Q = poste(o), [x, y, z] = o.c, E = [Q.p], sol = o.fam ? 0 : plancher(o.etage), d = hypot(Q.p[0] - x, Q.p[2] - z), a0 = Q.a, tour = (a, l, h) => E.push([x + sin(a) * l, y + h, z + cos(a) * l]);
+    const o = this.U[s], Q = this.poste(o), [x, y, z] = o.c, E = [Q.p], sol = o.fam ? 0 : Q.y, d = hypot(Q.p[0] - x, Q.p[2] - z), a0 = Q.a, tour = (a, l, h) => E.push([x + sin(a) * l, y + h, z + cos(a) * l]);
     if (o.fam) for (const [l, h] of AUTOUR) for (const a of [0, .8, -.8, 1.57, -1.57, 2.4, -2.4, 3.14]) tour(a0 + a, l, h); else for (const [a, h] of [[.45, 0], [-.45, 0], [0, .35], [.45, .35], [-.45, .35], [.9, .1], [-.9, .1], [0, .7], [.9, .5], [-.9, .5]]) tour(a0 + a, d, min(Q.p[1] - y + h, sol + 2.75 - y));
     let b = Q.p, bs = 1e9; const W = E.map((p, i) => [p, i * .04 + (der ? min(3, hypot(p[0] - der[0], p[1] - der[1], p[2] - der[2])) * .35 : 0)]).sort((a, b) => a[1] - b[1]); for (const [p, l] of W) { if (l >= bs) break; const n = this.gene(p, o, (bs - l) / 3); if (l + n * 3 < bs) { bs = l + n * 3; b = p; } yield; } return b === Q.p ? Q : { ...Q, p: b, a: atan2(b[0] - x, b[2] - z) };
   }
@@ -126,7 +156,7 @@ export class Carriere {
   }
   /** Ce qui est à portée de regard autour de la pierre o : les pierres déjà posées, et du bois des cintres les seules faces proches. */
   autour(o) {
-    if (this.as === o.rang && this.an === this.n) return this.aL; const R = 2.2, A = []; for (let r = 0; r < this.n; r++) { const u = this.U[this.suite[r]]; if (o.c.every((v, i) => u.lo[i] < v + R && u.hi[i] > v - R)) A.push({ u, geo: this.L[u.i].part.geo, T: this.T[this.suite[r]] }); }
+    if (this.as === o.rang && this.an === this.n) return this.aL; const R = 2.2, A = []; for (let r = 0; r < this.n; r++) { const u = this.U[this.suite[r]]; if (o.c.every((v, i) => u.lo[i] < v + R && u.hi[i] > v - R)) A.push({ u, geo: this.L[u.i].part.geo, T: this.T[this.suite[r]] }); } for (const u of this.vieux) if (o.c.every((v, i) => u.lo[i] < v + R && u.hi[i] > v - R)) A.push({ u, geo: this.L[u.i].part.geo, T: u.T });
     for (const f of this.F) if (f.w?.tenu > .01) { const { p } = this.L[f.i], co = cos(p.ang), si = sin(p.ang), geo = f.w.m.geometry, P = geo.attributes.position.array, I = geo.index.array, dx = o.c[0] - p.x, dz = o.c[2] - p.z, q = [co * dx - si * dz, o.c[1] - p.y, co * dz + si * dx], T = []; T.i = f.i; for (let t = 0; t < I.length; t += 3) { let ok = 1; for (let a = 0; a < 3 && ok; a++) { const x = P[I[t] * 3 + a], y = P[I[t + 1] * 3 + a], z = P[I[t + 2] * 3 + a]; if (min(x, y, z) > q[a] + R || max(x, y, z) < q[a] - R) ok = 0; } if (ok) T.push(t); } if (T.length) A.push({ geo, T }); }
     this.as = o.rang; this.an = this.n; return this.aL = A;
   }
@@ -146,7 +176,7 @@ export class Carriere {
   /** La pierre s est à sa place. */
   pose(s) { const p = this.suite.indexOf(s); this.pris.delete(s); this.la[s] = 1; if (p > this.n) { this.suite.splice(p, 1); this.suite.splice(this.n, 0, s); this.ordonne(this.n, p); } this.n++; }
   /** Montre ce qui est posé ; k < 1 : la dernière descend encore à sa place. */
-  montre(k = 1) { const N = this.N, v = (this.n - (1 - k) * .5) / N * TOUT; for (const it of this.L) it.pas = k < 1 ? .5 / N * TOUT : 1e-5; this.M.B.tiens(this.id, () => this.n ? v : 0); }
+  montre(k = 1) { const N = this.N, v = (this.n - (1 - k) * .5) / N * TOUT; for (const it of this.L) it.pas = k < 1 ? .5 / N * TOUT : 1e-5; this.M.B.tiens(this.id, it => this.L.includes(it) ? this.n ? v : this.fond ? .2 / N * TOUT : 0 : undefined); }
   /** La pierre s toute seule, autour de son milieu, pour la tenir en main ; a : le cap de sa pièce. */
   forme(s) {
     const o = this.U[s], it = this.L[o.i], g = it.part.geo, I = g.index.array, m = new Map(), J = []; for (const t of this.tM[s]) for (let k = 0; k < 3; k++) { const v = I[t + k]; let j = m.get(v); if (j == null) m.set(v, j = m.size); J.push(j); }
@@ -166,5 +196,5 @@ export class Carriere {
     g.computeBoundingSphere(); g.computeBoundingBox(); const q = ang.multiply(B.clone().invert()); return { s, g, graine: F.graine, info: [...g.attributes.aInfo.array.slice(0, 4)], demi: D.map(d => d * e / 2), q, p: c.applyQuaternion(q).add(v.set(...o.c)).toArray(), e: 1 / e };
   }
   /** On rend tout au chantier. */
-  lache() { for (const it of this.L) delete it.pas; for (const f of this.F) if (f.w) f.w.tenu = null; this.M.B.tiens(this.id, null); }
+  lache() { const { W, B, P } = this.M; for (const it of this.L) delete it.pas; for (const f of this.F) if (f.w) f.w.tenu = null; if (this.miens) { for (const f of this.miens) P.remove(f.m); W.forms = W.forms.filter(f => !this.miens.includes(f)); for (const f of this.autres) f.tenu = null; } B.tiens(this.id, null); if (this.miens) for (const it of this.L) B.prete(it); }
 }
